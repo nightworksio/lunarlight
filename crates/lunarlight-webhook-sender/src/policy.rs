@@ -13,7 +13,7 @@ use crate::messages;
 /// A subscriber writes its own address, so it is one anybody may choose.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum Unheld {
+pub enum PolicyError {
     /// It lets a request lead to an internal address, or to a host of the
     /// network by a name it lets in.
     Inward,
@@ -30,7 +30,7 @@ pub enum Unheld {
     Untimed,
 }
 
-impl Unheld {
+impl PolicyError {
     /// The kind's name, in `snake_case`, the one a caller matches.
     #[must_use]
     pub const fn kind(self) -> &'static str {
@@ -45,25 +45,25 @@ impl Unheld {
 
 /// The longest one request may take through `client`, its connection's
 /// opening among it, where a webhook may be sent through it.
-pub(crate) fn longest<H, R: Resolver>(client: &Egress<H, R>) -> Result<Duration, Unheld> {
+pub(crate) fn longest<H, R: Resolver>(client: &Egress<H, R>) -> Result<Duration, PolicyError> {
     let policy = client.policy();
     let inward = policy.outward == Outward::InternalAllowed
         || policy.special_use != SpecialUse::Refused
         || policy.one_label != OneLabel::NONE;
     if inward {
-        return Err(Unheld::Inward);
+        return Err(PolicyError::Inward);
     }
     if policy.outward == Outward::NamesUnchecked && client.can_check_names() {
-        return Err(Unheld::Unchecked);
+        return Err(PolicyError::Unchecked);
     }
     if policy.redirects > 0 {
-        return Err(Unheld::Following);
+        return Err(PolicyError::Following);
     }
-    let total = policy.total.ok_or(Unheld::Untimed)?;
+    let total = policy.total.ok_or(PolicyError::Untimed)?;
     Ok(policy.connect.get().saturating_add(total.get()))
 }
 
-impl Unheld {
+impl PolicyError {
     const fn message(self) -> Message<'static> {
         match self {
             Self::Inward => messages::unheld_inward(),
@@ -74,9 +74,9 @@ impl Unheld {
     }
 }
 
-lunarlight_said::says!(Unheld);
+lunarlight_said::says!(PolicyError);
 
-impl std::error::Error for Unheld {}
+impl std::error::Error for PolicyError {}
 
 #[cfg(test)]
 mod tests {
@@ -87,7 +87,7 @@ mod tests {
     use super::*;
 
     /// What a client held to `policy` that looks names up may take.
-    fn longest_of(policy: Policy) -> Result<Duration, Unheld> {
+    fn longest_of(policy: Policy) -> Result<Duration, PolicyError> {
         longest(&Egress::new((), FakeResolver::default(), policy))
     }
 

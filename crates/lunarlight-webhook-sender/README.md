@@ -54,7 +54,7 @@ What is here:
   subscriber is switched off, with `OffKind`, why.
 - `Record`, what is written down of a delivery, and `RecordState`,
   what came of it.
-- `Unheld`, why a client is one no webhook is sent through.
+- `PolicyError`, why a client is one no webhook is sent through.
 
 ## What is sent
 

@@ -6,11 +6,11 @@
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::messages;
-use crate::policy::Unheld;
+use crate::policy::PolicyError;
 use crate::webhooks::{RunError, Unsignable};
 
 /// A client no webhook is sent through.
-impl Explain for Unheld {
+impl Explain for PolicyError {
     fn explain(&self, code: Code) -> Problem {
         let mended = match self {
             Self::Inward => messages::explained_unheld_inward(),
@@ -74,10 +74,10 @@ mod tests {
     #[test]
     fn each_error_says_what_it_is_and_how_it_is_mended() {
         let unheld = [
-            Unheld::Inward,
-            Unheld::Unchecked,
-            Unheld::Following,
-            Unheld::Untimed,
+            PolicyError::Inward,
+            PolicyError::Unchecked,
+            PolicyError::Following,
+            PolicyError::Untimed,
         ];
         let mut mended: Vec<String> = Vec::new();
         for one in unheld {
