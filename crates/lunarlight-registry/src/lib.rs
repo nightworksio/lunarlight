@@ -147,8 +147,8 @@ pub use elsewhere::Elsewhere;
 pub use error::{Error, Kind};
 pub use hub::TagOrder;
 pub use limits::{
-    Limits, MOST_LISTED, MOST_METADATA_BYTES, MOST_PACKUMENT_BYTES, MOST_PAGE, MOST_PAGE_BYTES,
-    MOST_PAGES, MOST_PROJECT_BYTES, MOST_TOKEN_BYTES, MOST_VERSIONS,
+    LISTED, Limits, MOST_METADATA_BYTES, MOST_PACKUMENT_BYTES, MOST_PAGE, MOST_PAGE_BYTES,
+    MOST_PROJECT_BYTES, MOST_TOKEN_BYTES, PAGES, VERSIONS,
 };
 pub use name::{MOST_NAME, OFFICIAL, normalized_project};
 pub use namespace::{Listed, Namespace, Packages};
