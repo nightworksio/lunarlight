@@ -1,0 +1,43 @@
+{
+  "case": "inbox/rfc9421/named-ecdsa-p256-sha256",
+  "component": "activitypub",
+  "expect": {
+    "ok": {
+      "actor": "https://keys.example/actors/ana",
+      "key_id": "https://keys.example/keys/7",
+      "name": "a41acbc645a001a1c979e3328328dacb865f4bf26c5eb9c21e5ba0e3c914190b",
+      "type": "Announce"
+    }
+  },
+  "input": {
+    "body": "{\"@context\":\"https://www.w3.org/ns/activitystreams\",\"actor\":\"https://keys.example/actors/ana\",\"object\":\"https://mastodon.example/users/ana/statuses/1\",\"type\":\"Announce\"}",
+    "headers": [
+      [
+        "Host",
+        "inbox.example"
+      ],
+      [
+        "Content-Type",
+        "application/activity+json"
+      ],
+      [
+        "Content-Digest",
+        "sha-256=:0FFVq0n+ifNeTfSBKisxVpyFpZRTj7VilzOK1V/j2+8=:"
+      ],
+      [
+        "Signature-Input",
+        "sig1=(\"@method\" \"@target-uri\" \"content-digest\");created=1800000000;keyid=\"https://keys.example/keys/7\";alg=\"ecdsa-p256-sha256\""
+      ],
+      [
+        "Signature",
+        "sig1=:iaUjJeBn25HjIVO0itIg1FMJ0SHgUQtyy10ipkzTMVunBMtdku9nsFmGK54hBdTLltIrsYwWEBGIHIHj20wPkA==:"
+      ]
+    ],
+    "host": "inbox.example",
+    "key_document": "{\"@context\":[\"https://www.w3.org/ns/activitystreams\",\"https://w3id.org/security/v1\"],\"id\":\"https://keys.example/keys/7\",\"owner\":\"https://keys.example/actors/ana\",\"publicKeyPem\":\"-----BEGIN PUBLIC KEY-----\\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEf83OJ3D2xF1Bg8vub9tLe1gHMzV7\\n6e8Tus9uPHvRVEXH8UTNG72bfocs3+257rn0s2ldbqkLJK2KRiMohYjlrQ==\\n-----END PUBLIC KEY-----\\n\",\"type\":\"Key\"}",
+    "method": "POST",
+    "now": "2027-01-15T08:00:00Z",
+    "owner_document": "{\"@context\":[\"https://www.w3.org/ns/activitystreams\",\"https://w3id.org/security/v1\"],\"id\":\"https://keys.example/actors/ana\",\"inbox\":\"https://keys.example/actors/ana/inbox\",\"publicKey\":[{\"id\":\"https://keys.example/keys/7\",\"owner\":\"https://keys.example/actors/ana\"}],\"type\":\"Application\"}",
+    "path": "/inbox"
+  }
+}

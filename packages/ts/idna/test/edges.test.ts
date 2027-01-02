@@ -35,6 +35,17 @@ test('STD3 takes letters, digits and the hyphen of ASCII, and says nothing of th
     expect(read('b\u00fccher', std3)).toBe('xn--bcher-kva');
 });
 
+test('each character of ASCII is held to STD3', () => {
+    const std3 = { ...STRICT, checkHyphens: false, verifyDnsLength: false };
+    for (let code = 0; code < 128; code++) {
+        const character = String.fromCharCode(code);
+        // A letter in upper case is mapped first, and the dot is between two labels.
+        const written = character.toLowerCase();
+        const taken = 'abcdefghijklmnopqrstuvwxyz0123456789-.'.includes(written);
+        expect(read(character, std3), String(code)).toBe(taken ? written : 'std3');
+    }
+});
+
 test('a syllable of Hangul is joined by a consonant after it, whole or in its jamo', () => {
     const whole = toAscii('\uac01');
     for (const written of ['\uac00\u11a8', '\u1100\u1161\u11a8']) {

@@ -69,7 +69,8 @@ lunarlight-pace.workspace = true
 lunarlight-redact.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-store.workspace = true
-lunarlight-testkit.workspace = true
+# A timer that stands still, which a request's limits are held to.
+lunarlight-testkit = { workspace = true, features = ["clock"] }
 # The shared vectors of which addresses are public, as they are written.
 serde_json.workspace = true
 
