@@ -206,22 +206,27 @@ fn each_part_begins_with_the_one_before_and_a_services_words_are_private() {
         said(&Error::refused(None, None, Some(7))),
         part("number", &format!(r#"{refused},"number":7"#))
     );
-    let coded = part(
-        "code_and_number",
-        &format!(r#"{refused},"code":null,"number":7"#),
-    );
+    // The status is said around the reason, by http's message, before what
+    // the service named it by.
+    let answered = |name, status: u16| {
+        format!(
+            r#""what":{{"id":"http.answer.status","arguments":{{"fault":{{"id":"oauth.reason.{name}","arguments":{{}}}},"status":{status}}}}}"#
+        )
+    };
     assert_eq!(
         said(&Error::refused(Some(400), Some("invalid_grant"), Some(7))),
-        part("status", &format!(r#""what":{coded},"status":400"#))
+        part(
+            "code_and_number",
+            &format!(r#"{},"code":null,"number":7"#, answered("refused", 400))
+        )
     );
-    let status = part("status", &format!(r#"{},"status":503"#, reason("busy")));
     assert_eq!(
         said(&Error::waiting(
             Reason::Busy,
             503,
             Some(Duration::from_secs(7))
         )),
-        part("wait", &format!(r#""what":{status},"seconds":7"#))
+        part("wait", &format!(r#"{},"seconds":7"#, answered("busy", 503)))
     );
     let crypto = CryptoError::Unsupported {
         algorithm: Algorithm::Ed25519,
