@@ -766,8 +766,8 @@ runtime and the kit's Workers adapters.
   `work_within` says. Past it the work is dropped and said on the console by
   the dispatch's name and sequence number, and the serving that is current
   keeps the place after it, so it counts as handled.
-- **A dispatch that may come twice.** One that takes longer than some 100
-  seconds has its serving lapse, and the next hands it over again. A third
+- **A dispatch that may come twice.** One that takes longer than a minute
+  may have its serving lapse, and the next hands it over again. A third
   does not, and waits: whichever serving's bot is done with it is done with
   it for all. An object let go of knows nothing of this, and begins anew.
 - **An app's session in an object.** `SlackGateway` is an `Alarm` as
@@ -785,7 +785,8 @@ runtime and the kit's Workers adapters.
   it is told of a connection or a failure. Past it the work is dropped, its
   place is free and a line on the console says so.
 - **What Slack's serving claims.** It says for half a minute at a time that it
-  runs, and only as its driver waits for a frame. One kept from reading lapses
+  runs, and only as its driver waits for a frame or has just read one, as a
+  busy one's next is there before it waits. Discord's says so too. One kept from reading lapses
   a minute after, and the alarm begins another: the first hands over the
   envelope it holds, and stops.
 - **One alarm for both.** `(A, B)` is an `Alarm` where each is, the two done

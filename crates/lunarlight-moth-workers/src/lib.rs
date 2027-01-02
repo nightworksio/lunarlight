@@ -495,7 +495,7 @@
 //! taken as cut off. The application sets the first alarm; clearing it
 //! stops the session being taken up again.
 //!
-//! **A dispatch that takes longer than some 100 seconds may come twice**, as
+//! **A dispatch that takes longer than a minute may come twice**, as
 //! its serving reads nothing meanwhile and is taken as cut off. The bot has
 //! fifteen minutes for it from the first time, `DISCORD_WORK_WITHIN`, or
 //! what `work_within` says. Past it the work is dropped, the console is

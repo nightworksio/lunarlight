@@ -107,7 +107,7 @@ fn work_that_does_not_end_is_dropped_in_time_and_its_serving_lapses_until_then()
     let Raced::Other(seen) = held.raced(&app, &sockets, &opening(), generation, beside) else {
         panic!("the session stopped")
     };
-    // It last waited for a frame at the start, for half a minute at its word
+    // It last read a frame at the start, for half a minute at its word
     // and a minute's grace, and waits for one again once there is room.
     let (full, one) = (MOST_AT_ONCE, MOST_AT_ONCE + 1);
     assert_eq!(
@@ -142,6 +142,34 @@ fn a_serving_runs_while_it_reads_beside_work_that_does_not_end_and_no_longer() {
     assert!(!lapsed());
     held.clock.advance(Duration::from_millis(1));
     assert!(lapsed());
+    assert_eq!(sockets.finish(), Ok(()));
+}
+
+#[test]
+fn a_serving_whose_next_frame_is_always_there_runs_though_it_never_waits_for_one() {
+    let held = Held::new();
+    let app = Slow::new(&held, SECOND, Flow::On);
+    let mut socket = ScriptedWebSocket::default().receives(text(HELLO));
+    // Two minutes of commands, each answered in a second.
+    for number in 0..120 {
+        let id = format!("c-{number}");
+        let sent = format!(r#"{{"envelope_id":"{id}","payload":"late"}}"#);
+        socket = socket.receives(command(&id)).expects(&sent);
+    }
+    let socket = socket.receives(text(r#"{"type":"disconnect","reason":"link_disabled"}"#));
+    let sockets = ScriptedWebSockets::default().opening(ADDRESS, socket);
+    let generation = held.live.begin(held.clock.now());
+    let lapsed = Mutex::new(Vec::new());
+    let beside = async {
+        let look = || held.live.lapsed(held.clock.now(), STALE);
+        let seen = looked(&held, &[61, 91, 119], look).await;
+        *lapsed.lock().unwrap() = seen;
+        pending::<()>().await;
+    };
+    let served = held.raced(&app, &sockets, &opening(), generation, beside);
+    assert!(matches!(served, Raced::One(Err(_))), "{served:?}");
+    assert_eq!(app.done().len(), 120);
+    assert_eq!(*lapsed.lock().unwrap(), [false; 3]);
     assert_eq!(sockets.finish(), Ok(()));
 }
 

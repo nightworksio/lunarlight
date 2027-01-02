@@ -8,7 +8,7 @@ use std::task::{Context, Poll, Wake, Waker};
 
 use lunarlight_gateway::discord::Effect;
 use lunarlight_port::poll_once;
-use lunarlight_testkit::gateway::discord::HELLO;
+use lunarlight_testkit::gateway::discord::{HELLO, IDENTIFY, READY};
 
 use super::*;
 
@@ -208,6 +208,52 @@ fn a_dispatch_that_hangs_serving_after_serving_is_dropped_in_time_and_counts_as_
     let dropped = Dropped::of(&dispatch("MESSAGE_CREATE", Some(2)), WORK_WITHIN);
     assert_eq!(held.keep.told(), [dropped], "it is told once");
     assert!(!held.live.lapsed(held.clock.now(), STALE));
+    assert_eq!(sockets.finish(), Ok(()));
+}
+
+#[test]
+fn a_serving_whose_next_frame_is_always_there_runs_though_it_never_waits_for_one() {
+    let held = Held::new(WORK_WITHIN, SECOND * 10, Flow::On);
+    // Two minutes of messages, ten seconds each, and no beat due in them.
+    let mut socket = ScriptedWebSocket::default()
+        .receives(text(r#"{"op":10,"d":{"heartbeat_interval":3600000}}"#))
+        .expects(IDENTIFY)
+        .receives(text(READY));
+    for sequence in 2..14 {
+        let message = format!(r#"{{"op":0,"s":{sequence},"t":"MESSAGE_CREATE","d":{{}}}}"#);
+        socket = socket.receives(text(&message));
+    }
+    let socket = socket.receives(Received::Closed(Some(4004)));
+    let sockets = ScriptedWebSockets::default().opening(GATEWAY, socket);
+    let lapsed = Mutex::new(Vec::new());
+    let beside = async {
+        for wait in [61, 30, 28] {
+            held.timer.sleep(Duration::from_secs(wait)).await;
+            let looked = held.live.lapsed(held.clock.now(), STALE);
+            lapsed.lock().unwrap().push(looked);
+        }
+        pending::<()>().await;
+    };
+    let served = held.timer.ran(first(held.first(&sockets), beside)).unwrap();
+    assert!(matches!(served, Raced::One(Err(_))), "{served:?}");
+    assert_eq!(held.worked(), (12, 12));
+    assert_eq!(*lapsed.lock().unwrap(), [false; 3]);
+    assert_eq!(sockets.finish(), Ok(()));
+}
+
+#[test]
+fn a_dispatch_read_in_a_wait_takes_nothing_off_it() {
+    let held = Held::new(WORK_WITHIN, Duration::from_hours(2), Flow::On);
+    // Read after twenty seconds of a wait of thirty, which the bot is long over.
+    let socket = greeted().receives_at(text(CREATED), SECOND * 20, &held.timer);
+    let sockets = ScriptedWebSockets::default().opening(GATEWAY, socket);
+    let ran = first(held.first(&sockets), held.timer.sleep(SECOND * 90));
+    assert_eq!(held.timer.ran(ran).unwrap(), Raced::Other(()));
+    assert_eq!(held.worked(), (1, 0));
+    let lapsed = || held.live.lapsed(held.clock.now(), STALE);
+    assert!(!lapsed(), "the wait's end, and a minute's grace");
+    held.clock.advance(Duration::from_millis(1));
+    assert!(lapsed());
     assert_eq!(sockets.finish(), Ok(()));
 }
 
