@@ -70,7 +70,7 @@ message = """
 1 {{een document bevat meer dan {$limit :integer useGrouping=never} knoop}}
 * {{een document bevat meer dan {$limit :integer useGrouping=never} knopen}}
 """
-state = "draft"
+state = "reviewed"
 source = "4d0058655cbd2ca1"
 
 [unwritable]
