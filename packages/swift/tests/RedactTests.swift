@@ -306,7 +306,7 @@ final class RedactTests: XCTestCase {
 
     func testTheConstantsAreTheCrates() throws {
         let tables = try Vectors.tables("redact")
-        XCTAssertEqual(tables["LONGEST"]?.asInt, Redactor.longestLine)
+        XCTAssertEqual(tables["LONGEST_LINE"]?.asInt, Redactor.longestLine)
         XCTAssertEqual(tables["MOST_BYTES"]?.asInt, Reference.mostBytes)
         XCTAssertEqual(tables["MOST_WORD_BYTES"]?.asInt, Reference.mostWordBytes)
         let names = (tables["SHAPES"]?.items ?? []).map { $0.items?.first?.asText }
