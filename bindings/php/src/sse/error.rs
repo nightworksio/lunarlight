@@ -79,7 +79,7 @@ impl SseError {
     /// The limit the stream passed, in bytes: for `Reason::LineTooLong`,
     /// `Reason::EventTooLarge` and `Reason::HeldTooMuch` alone.
     #[php(getter)]
-    pub fn get_limit(&self) -> Option<i64> {
+    pub fn get_most(&self) -> Option<i64> {
         self.limit.map(whole)
     }
 
@@ -102,9 +102,9 @@ impl SseError {
     pub(crate) fn thrown(error: Error) -> PhpException {
         let unknown = error.kind();
         let limit = match error {
-            Error::LineTooLong { limit }
-            | Error::EventTooLarge { limit }
-            | Error::HeldTooMuch { limit } => Some(limit),
+            Error::LineTooLong { most: limit }
+            | Error::EventTooLarge { most: limit }
+            | Error::HeldTooMuch { most: limit } => Some(limit),
             _ => None,
         };
         let made = Reason::try_from(error.kind()).ok().map(|reason| {
@@ -127,9 +127,9 @@ impl SseError {
             None => 0,
         };
         match self.reason {
-            Reason::LineTooLong => Error::LineTooLong { limit },
-            Reason::EventTooLarge => Error::EventTooLarge { limit },
-            Reason::HeldTooMuch => Error::HeldTooMuch { limit },
+            Reason::LineTooLong => Error::LineTooLong { most: limit },
+            Reason::EventTooLarge => Error::EventTooLarge { most: limit },
+            Reason::HeldTooMuch => Error::HeldTooMuch { most: limit },
             Reason::IdBreaksLine => Error::IdBreaksLine,
             Reason::IdHoldsNull => Error::IdHoldsNull,
             Reason::IdUnsendable => Error::IdUnsendable,

@@ -238,7 +238,7 @@ fn a_stream_too_short_to_tell_a_byte_order_mark_holds_its_bytes() {
         Limits::default().line(1).event(9).held(9),
         &[b"\xEF", b"\xBBx"],
     );
-    assert_eq!(outcome, Err(Error::LineTooLong { limit: 1 }));
+    assert_eq!(outcome, Err(Error::LineTooLong { most: 1 }));
 }
 
 #[test]
@@ -282,11 +282,11 @@ fn a_line_longer_than_a_line_may_be_is_refused_before_its_end_arrives() {
     assert_eq!(parser.feed(b"data: 1234", &mut events), Ok(()));
     assert_eq!(
         parser.feed(b"5", &mut events),
-        Err(Error::LineTooLong { limit: 10 })
+        Err(Error::LineTooLong { most: 10 })
     );
     assert_eq!(
         parser.feed(b"\n\n", &mut events),
-        Err(Error::LineTooLong { limit: 10 })
+        Err(Error::LineTooLong { most: 10 })
     );
     assert_eq!(events, []);
 }
@@ -307,7 +307,7 @@ fn an_event_larger_than_an_event_may_be_is_refused_before_it_completes() {
         Limits::default().line(100).event(10).held(100),
         &[b"data: done\n\ndata: 12345\ndata: 1234\n", b"data: 6\n"],
     );
-    assert_eq!(outcome, Err(Error::EventTooLarge { limit: 10 }));
+    assert_eq!(outcome, Err(Error::EventTooLarge { most: 10 }));
     assert_eq!(
         events.iter().map(shown).collect::<Vec<_>>(),
         [message("done")]
@@ -335,7 +335,7 @@ fn what_is_held_at_once_is_bounded_and_names_the_limit_passed_first() {
         Limits::default().line(100).event(100).held(20),
         &[gathered, b"data: x\n"],
     );
-    assert_eq!(outcome, Err(Error::HeldTooMuch { limit: 20 }));
+    assert_eq!(outcome, Err(Error::HeldTooMuch { most: 20 }));
     let (_, outcome, _) = fed(
         Limits::default().line(100).event(100).held(20),
         &[gathered, b"id:12\n\n"],
@@ -350,17 +350,17 @@ fn what_is_held_at_once_is_bounded_and_names_the_limit_passed_first() {
         Limits::default().line(10).event(100).held(20),
         &[gathered, comment],
     );
-    assert_eq!(outcome, Err(Error::HeldTooMuch { limit: 20 }));
+    assert_eq!(outcome, Err(Error::HeldTooMuch { most: 20 }));
     let (_, outcome, _) = fed(
         Limits::default().line(10).event(100).held(25),
         &[gathered, comment],
     );
-    assert_eq!(outcome, Err(Error::LineTooLong { limit: 10 }));
+    assert_eq!(outcome, Err(Error::LineTooLong { most: 10 }));
     let (_, outcome, _) = fed(
         Limits::default().line(10).event(100).held(30),
         &[gathered, comment],
     );
-    assert_eq!(outcome, Err(Error::LineTooLong { limit: 10 }));
+    assert_eq!(outcome, Err(Error::LineTooLong { most: 10 }));
 }
 
 #[test]

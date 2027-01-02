@@ -290,7 +290,7 @@ impl Parser {
         match (too_long, too_much) {
             (true, true) if room < self.limits.line => Err(self.held_too_much()),
             (true, _) => Err(Error::LineTooLong {
-                limit: self.limits.line,
+                most: self.limits.line,
             }),
             (false, true) => Err(self.held_too_much()),
             (false, false) => Ok(()),
@@ -299,7 +299,7 @@ impl Parser {
 
     const fn held_too_much(&self) -> Error {
         Error::HeldTooMuch {
-            limit: self.limits.held,
+            most: self.limits.held,
         }
     }
 
@@ -327,7 +327,7 @@ impl Parser {
                 // this value after it.
                 if self.data.len().saturating_add(value.len()) > self.limits.event {
                     return Err(Error::EventTooLarge {
-                        limit: self.limits.event,
+                        most: self.limits.event,
                     });
                 }
                 self.data.extend_from_slice(value);
