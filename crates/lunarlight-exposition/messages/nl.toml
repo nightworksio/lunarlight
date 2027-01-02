@@ -95,32 +95,32 @@ source = "1cec3e9557cb044a"
 
 [write_kind.empty_name]
 message = "de familie heeft geen naam"
-state = "draft"
+state = "reviewed"
 source = "333e39ee6059b7da"
 
 [write_kind.name_label]
 message = "een label wordt geschreven als __name__, dat de naam van de metriek bevat"
-state = "draft"
+state = "reviewed"
 source = "c0289925da422984"
 
 [write_kind.written_alike]
 message = "de naam van de familie wordt geschreven als die van een eerdere familie"
-state = "draft"
+state = "reviewed"
 source = "b4e786fc60942b44"
 
 [write_kind.empty_label]
 message = "een label heeft geen naam"
-state = "draft"
+state = "reviewed"
 source = "64fc0e4e11bf2e61"
 
 [write_kind.foreign_part]
 message = "een sample is een deel dat het type van de familie niet heeft"
-state = "draft"
+state = "reviewed"
 source = "b39e0728c00ab824"
 
 [in_family]
 message = "familie {$family :integer useGrouping=never}: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "7748a3918d0c1f18"
 
 [explained.what]
@@ -165,15 +165,15 @@ source = "cbdb0a1f29049e6a"
 
 [explained.unwritten.what]
 message = "De metrieken kunnen niet worden geschreven."
-state = "draft"
+state = "reviewed"
 source = "806a0a777f34c4d2"
 
 [explained.unwritten.means]
 message = "Er is geen metriek aangeboden."
-state = "draft"
+state = "reviewed"
 source = "d10828d55ff28546"
 
 [explained.unwritten.todo]
 message = "Herstel de familie in het programma dat haar maakt."
-state = "draft"
+state = "reviewed"
 source = "77cde59de48761cc"
