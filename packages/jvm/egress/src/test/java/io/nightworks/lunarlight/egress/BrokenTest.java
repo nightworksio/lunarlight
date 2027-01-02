@@ -1,15 +1,17 @@
 package io.nightworks.lunarlight.egress;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.nightworks.lunarlight.LunarlightException;
+import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** An engine that breaks off while a resolver looks a name up loses the question it asked. */
+/** What a caller is told where a name is not looked up, by its resolver or by the engine. */
 class BrokenTest {
     private static final List<String> FOUND = Collections.singletonList("192.88.99.10");
 
@@ -23,6 +25,24 @@ class BrokenTest {
                                     throw new OutOfMemoryError("no room");
                                 }));
         return FOUND;
+    }
+
+    @Test
+    void whatAResolverFailedOfIsTheCauseOfTheRefusal() {
+        IOException down = new IOException("no answer");
+        try (Egress egress = new Egress(Policy.STANDARD)) {
+            LunarlightException refused =
+                    assertThrows(
+                            LunarlightException.class,
+                            () ->
+                                    egress.dialing(
+                                            Dial.of("api.out-there", 443).tls(),
+                                            host -> {
+                                                throw down;
+                                            }));
+            assertEquals("unresolved", refused.kind());
+            assertSame(down, refused.getCause());
+        }
     }
 
     @Test
