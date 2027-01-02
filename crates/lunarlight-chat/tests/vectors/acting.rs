@@ -128,7 +128,7 @@ struct Status {
     _call: String,
     target: Aimed,
     text: String,
-    statuses: Option<common::Written>,
+    statuses: Option<common::Writing>,
     replying_to: Option<String>,
     key: Option<String>,
     #[serde(default)]
