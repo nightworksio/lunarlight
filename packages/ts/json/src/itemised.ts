@@ -15,10 +15,10 @@ import { Limits, parseObject, parseUnique } from './parse.ts';
 
 const QUOTE = 0x22;
 const BACKSLASH = 0x5c;
-/** `[` and `{`. */
-const OPENS: readonly number[] = [0x5b, 0x7b];
-/** `]` and `}`. */
-const CLOSES: readonly number[] = [0x5d, 0x7d];
+/** `[` and `{`. A byte past a text's end is neither. */
+const OPENS: readonly (number | undefined)[] = [0x5b, 0x7b];
+/** `]` and `}`, likewise. */
+const CLOSES: readonly (number | undefined)[] = [0x5d, 0x7d];
 
 /** Where a value is: its first byte, and past its last. */
 type Span = readonly [number, number];
@@ -230,7 +230,7 @@ function heldIn(source: Uint8Array, [start, end]: Span): Span[] {
     let open = 0;
     let from = 0;
     for (let at = start; at < end; at += 1) {
-        const byte = source[at] as number;
+        const byte = source[at];
         if (byte === QUOTE) {
             at = closing(source, at, end);
         } else if (OPENS.includes(byte)) {
