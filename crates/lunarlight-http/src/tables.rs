@@ -95,12 +95,7 @@ fn the_tables_are_the_constants() {
                 "SCHEMES": crate::withheld::SCHEMES,
                 "WORDS": crate::withheld::WORDS,
             },
-            "FORM": {
-                "LIMITS": {
-                    "bytes": form::Limits::new().most_bytes(),
-                    "fields": form::Limits::new().most_fields(),
-                },
-            },
+            "FORM": form_limits(),
             "FORM_KINDS": forms,
             "FORWARDING": forwarding,
             "HEADER_KINDS": headers,
@@ -209,6 +204,12 @@ fn cookie() -> Value {
         "MOST_MAX_AGE": cookie::MOST_MAX_AGE,
         "SAME_SITE": same_site,
     })
+}
+
+/// What a form is read within, where a caller asks for no other limits.
+fn form_limits() -> Value {
+    let limits = form::Limits::new();
+    json!({ "LIMITS": { "bytes": limits.most_bytes(), "fields": limits.most_fields() } })
 }
 
 /// A host name's bounds and its kinds of fault.
