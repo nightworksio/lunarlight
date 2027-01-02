@@ -1,5 +1,6 @@
 package io.nightworks.lunarlight.vectors;
 
+import io.nightworks.lunarlight.LunarlightException;
 import io.nightworks.lunarlight.internal.Json;
 import io.nightworks.lunarlight.redact.Alike;
 import io.nightworks.lunarlight.redact.Checksum;
