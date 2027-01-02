@@ -13,7 +13,7 @@ use lunarlight_store::{Current, Kv, Stamped, StoreError, Write};
 
 use super::{Came, Engine, Kept, ROOT, Ran, UNREAD, key};
 use crate::name::{InstanceId, WorkflowName};
-use crate::stop::Stop;
+use crate::stop::StopError;
 use crate::workflow::Workflows;
 
 /// The part of the key the entries of a workflow's open instances are under.
@@ -91,10 +91,10 @@ where
         workflow: &WorkflowName,
         say: &(dyn Fn(&str) + Sync),
         ran: &mut Ran,
-    ) -> Option<Stop> {
+    ) -> Option<StopError> {
         let left = self.left_over(workflow.as_str()).await;
         let looked = self.looked_over(workflow.as_str()).await;
-        let mut first = left.map_err(Stop::unreached).and(looked).err();
+        let mut first = left.map_err(StopError::unreached).and(looked).err();
         let under = index(workflow.as_str());
         let mut reading = Reading::new(&*self.kv, under.clone(), self.now(), usize::MAX);
         let mut runs: u32 = 0;
@@ -102,7 +102,7 @@ where
             let entry = match reading.read().await {
                 Ok(Some(entry)) => entry,
                 Ok(None) => return first,
-                Err(error) => return first.or(Some(Stop::unreached(error))),
+                Err(error) => return first.or(Some(StopError::unreached(error))),
             };
             let came = self
                 .entered(workflows, workflow, [&under, &entry], say, &mut runs)
@@ -125,14 +125,14 @@ where
         [under, at]: [&[String]; 2],
         say: &(dyn Fn(&str) + Sync),
         runs: &mut u32,
-    ) -> Result<Came, Stop> {
+    ) -> Result<Came, StopError> {
         let id = match at.strip_prefix(under) {
             Some([_, id, _]) => InstanceId::new(id).ok(),
             _ => None,
         };
         if let Some(id) = id {
             let record = key(workflow.as_str(), "instances", id.as_str());
-            let found = self.kv.get(&record).await.map_err(Stop::unreached)?;
+            let found = self.kv.get(&record).await.map_err(StopError::unreached)?;
             // A record this version does not read is run all the same, and
             // its run refuses it, so that the pass says so.
             let leads = |found: &Stamped| {
@@ -152,24 +152,24 @@ where
     /// Looks over the next few open instances of `workflow`, from where the
     /// last look stopped, and writes the entry of one that has none, as its
     /// runner stopped once it had written its record.
-    async fn looked_over(&self, workflow: &str) -> Result<(), Stop> {
+    async fn looked_over(&self, workflow: &str) -> Result<(), StopError> {
         let [under, place] =
             ["instances", LOOKED].map(|part| [ROOT, workflow, part].map(str::to_owned));
         let stretch = Stretch::next(&*self.kv, &under, &place, LOOKS).await;
         let mut unread = None;
-        for record in stretch.map_err(Stop::unreached)?.keys {
+        for record in stretch.map_err(StopError::unreached)?.keys {
             let Some([id]) = record.strip_prefix(&under[..]) else {
                 continue;
             };
-            let Some(found) = self.kv.get(&record).await.map_err(Stop::unreached)? else {
+            let Some(found) = self.kv.get(&record).await.map_err(StopError::unreached)? else {
                 continue;
             };
             let Some(kept) = Kept::read(&found.value) else {
-                unread = Some(Stop::unreadable(UNREAD));
+                unread = Some(StopError::unreadable(UNREAD));
                 continue;
             };
             let entry = entry(workflow, id, &kept);
-            let kept = self.kv.get(&entry).await.map_err(Stop::unreached)?;
+            let kept = self.kv.get(&entry).await.map_err(StopError::unreached)?;
             if kept.is_none() {
                 self.reindexed(None, Some(&entry)).await;
             }

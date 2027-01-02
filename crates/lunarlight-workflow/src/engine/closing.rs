@@ -10,7 +10,7 @@ use lunarlight_store::{
 use super::index::entry;
 use super::{Engine, Kept, Mark, key};
 use crate::name::{InstanceId, WorkflowName};
-use crate::stop::Stop;
+use crate::stop::StopError;
 
 /// How many of an instance's steps are read at a time as they are let go of.
 const PAGE: usize = 100;
@@ -42,7 +42,7 @@ where
         versionstamp: Versionstamp,
         to: &[String],
         values: &[Vec<u8>],
-    ) -> Result<bool, Stop> {
+    ) -> Result<bool, StopError> {
         let at = key(workflow, "instances", id);
         let mut refused = None;
         for value in values {
@@ -58,7 +58,7 @@ where
                 },
             ];
             let made = Together::made(&*self.kv, writes).await;
-            let closed = if let Some(closed) = made.map_err(Stop::unreached)? {
+            let closed = if let Some(closed) = made.map_err(StopError::unreached)? {
                 closed
             } else {
                 let written = match self.kv.set_if(to, value.clone(), None).await {
@@ -66,7 +66,7 @@ where
                         refused = Some(error);
                         continue;
                     }
-                    written => written.map_err(Stop::unreached)?,
+                    written => written.map_err(StopError::unreached)?,
                 };
                 self.moved(&at, versionstamp, &kept.start, to, written)
                     .await?
@@ -76,7 +76,7 @@ where
             }
             return Ok(closed);
         }
-        Err(refused.map_or_else(Stop::lost, Stop::unreached))
+        Err(refused.map_or_else(StopError::lost, StopError::unreached))
     }
 
     /// Deletes the open record at `at`, read at `versionstamp` and of the
@@ -100,14 +100,14 @@ where
         start: &str,
         to: &[String],
         written: Option<Versionstamp>,
-    ) -> Result<bool, Stop> {
+    ) -> Result<bool, StopError> {
         let moved = self
             .kv
             .delete_if(at, versionstamp)
             .await
-            .map_err(Stop::unreached)?;
+            .map_err(StopError::unreached)?;
         if !moved && let Some(written) = written {
-            let there = self.kv.get(at).await.map_err(Stop::unreached)?;
+            let there = self.kv.get(at).await.map_err(StopError::unreached)?;
             let ours = there
                 .and_then(|there| Kept::read(&there.value))
                 .is_some_and(|there| there.start == start);

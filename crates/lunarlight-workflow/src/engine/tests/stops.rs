@@ -16,11 +16,11 @@ use super::unread::{Older, one_unread, passed, waits};
 use super::*;
 
 /// A branch of a body.
-type Branch = Boxed<'static, Result<(), Stop>>;
+type Branch = Boxed<'static, Result<(), StopError>>;
 
 /// Whether all of `branches` came to their end, asked for at once: the first
 /// that stops has the others let go of.
-async fn all<const N: usize>(branches: [Branch; N]) -> Result<(), Stop> {
+async fn all<const N: usize>(branches: [Branch; N]) -> Result<(), StopError> {
     let mut branches = branches.map(Some);
     poll_fn(move |context| {
         for one in &mut branches {
@@ -139,7 +139,7 @@ fn branches_let_go_of_as_they_wait_for_the_lease_s_gate_hang_nothing() {
         let outer = [inner, sleeping(&steps, "nap", 5)];
         Box::pin(async move {
             let came = together(outer).await;
-            came.into_iter().collect::<Result<(), Stop>>()
+            came.into_iter().collect::<Result<(), StopError>>()
         })
     });
     // The nap was handed to the body, so the instance is open until it is over.
@@ -318,7 +318,7 @@ fn a_body_that_refunds_a_charge_that_waits_is_stopped_before_it_does() {
             let charge = |_: Attempt| std::future::ready(Ok::<Older, WorkError>(Older));
             if steps.run("charge", TRIES, charge).await.is_err() {
                 refund.await.ok();
-                return Err(Stop::failed("the charge was refunded"));
+                return Err(StopError::failed("the charge was refunded"));
             }
             Ok(())
         })

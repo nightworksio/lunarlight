@@ -28,13 +28,17 @@ impl Journal for Forgetful {
         "s1"
     }
 
-    async fn record(&self, _: &str, work: Work) -> Result<Vec<u8>, Stop> {
+    async fn record(&self, _: &str, work: Work) -> Result<Vec<u8>, StopError> {
         Ok(work.done().await)
     }
 
-    fn sleep(&self, step: &str, wait: Duration) -> impl Future<Output = Result<(), Stop>> + Send {
+    fn sleep(
+        &self,
+        step: &str,
+        wait: Duration,
+    ) -> impl Future<Output = Result<(), StopError>> + Send {
         self.slept.lock().unwrap().push((step.to_owned(), wait));
-        std::future::ready(Err(Stop::asleep(SystemTime::UNIX_EPOCH)))
+        std::future::ready(Err(StopError::asleep(SystemTime::UNIX_EPOCH)))
     }
 }
 

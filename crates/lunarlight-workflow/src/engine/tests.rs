@@ -600,7 +600,7 @@ fn kept_at(kv: &FakeKv, key: &[String]) -> Option<Stamped> {
 }
 
 /// The tests' workflow, whose body comes to `came` at once, with no step.
-fn at_once(came: fn() -> Result<(), Stop>) -> Workflows {
+fn at_once(came: fn() -> Result<(), StopError>) -> Workflows {
     let body = move |_: Steps, _: String| std::future::ready(came());
     Workflows::new()
         .with(Workflow::new(Flow::new(name()), body))

@@ -21,7 +21,7 @@ use crate::journal::DynJournal;
 use crate::messages;
 use crate::name::{InstanceId, WorkflowName};
 use crate::steps::Steps;
-use crate::stop::Stop;
+use crate::stop::StopError;
 
 /// A workflow by its name and the type of its input: what an application
 /// starts an instance of, and what its [`Workflow`] is declared for.
@@ -101,18 +101,18 @@ impl<I: Record> Flow<I> {
 ///
 /// A body is the application's own code, as often a closure as not, so
 /// its future is a type of its own, which any closure makes.
-pub struct Running(Boxed<'static, Result<(), Stop>>);
+pub struct Running(Boxed<'static, Result<(), StopError>>);
 
 impl Running {
     /// The run `future` makes.
     #[must_use]
-    pub fn new(future: impl Future<Output = Result<(), Stop>> + Send + 'static) -> Self {
+    pub fn new(future: impl Future<Output = Result<(), StopError>> + Send + 'static) -> Self {
         Self(Box::pin(future))
     }
 }
 
 impl Future for Running {
-    type Output = Result<(), Stop>;
+    type Output = Result<(), StopError>;
 
     fn poll(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
         self.0.as_mut().poll(context)
@@ -144,7 +144,7 @@ pub trait Body<I>: Send + Sync {
 impl<I, F, Fut> Body<I> for F
 where
     F: Fn(Steps, I) -> Fut + Send + Sync,
-    Fut: Future<Output = Result<(), Stop>> + Send + 'static,
+    Fut: Future<Output = Result<(), StopError>> + Send + 'static,
 {
     fn run(&self, steps: Steps, input: I) -> Running {
         Running::new(self(steps, input))

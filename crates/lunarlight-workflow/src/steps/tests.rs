@@ -49,9 +49,9 @@ impl Journal for Notebook {
         "s1"
     }
 
-    async fn record(&self, step: &str, work: Work) -> Result<Vec<u8>, Stop> {
+    async fn record(&self, step: &str, work: Work) -> Result<Vec<u8>, StopError> {
         if *self.away.lock().unwrap() == Some(step) {
-            return Err(Stop::unreached("the store went away"));
+            return Err(StopError::unreached("the store went away"));
         }
         let found = self.records.lock().unwrap().get(step).cloned();
         if let Some(found) = found {
@@ -62,22 +62,26 @@ impl Journal for Notebook {
         Ok(record)
     }
 
-    fn sleep(&self, step: &str, wait: Duration) -> impl Future<Output = Result<(), Stop>> + Send {
+    fn sleep(
+        &self,
+        step: &str,
+        wait: Duration,
+    ) -> impl Future<Output = Result<(), StopError>> + Send {
         self.slept.lock().unwrap().push((step.to_owned(), wait));
         let dawns = self.dawns.load(Ordering::SeqCst);
         self.dawns.store(dawns.saturating_sub(1), Ordering::SeqCst);
         std::future::ready(if self.awake.load(Ordering::SeqCst) || dawns > 0 {
             Ok(())
         } else {
-            Err(Stop::asleep(SystemTime::UNIX_EPOCH))
+            Err(StopError::asleep(SystemTime::UNIX_EPOCH))
         })
     }
 
-    fn note(&self, step: &str, said: &str) -> impl Future<Output = Result<(), Stop>> + Send {
+    fn note(&self, step: &str, said: &str) -> impl Future<Output = Result<(), StopError>> + Send {
         let noted = (step.to_owned(), said.to_owned());
         self.noted.lock().unwrap().push(noted);
         std::future::ready(if self.lost.load(Ordering::SeqCst) {
-            Err(Stop::lost())
+            Err(StopError::lost())
         } else {
             Ok(())
         })

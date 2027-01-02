@@ -7,7 +7,7 @@ use lunarlight_queue::{Consumer, Envelope, Message, Queue, QueueName, Received, 
 use lunarlight_rand::Undrawn;
 use lunarlight_schedule::{Cron, Schedule};
 use lunarlight_testkit::answered;
-use lunarlight_workflow::{Flow, Steps, Stop, Workflow, WorkflowName};
+use lunarlight_workflow::{Flow, Steps, StopError, Workflow, WorkflowName};
 
 use super::*;
 
@@ -71,7 +71,7 @@ fn it_has_the_consumers_of_its_queues_where_it_consumes_any() {
 fn it_has_its_workflows_and_none_where_it_keeps_none() {
     assert_eq!(kept().workflows().names().count(), 0);
     let flow: Flow<String> = Flow::new(WorkflowName::new("orders").unwrap());
-    let body = |_: Steps, _: String| async { Ok::<(), Stop>(()) };
+    let body = |_: Steps, _: String| async { Ok::<(), StopError>(()) };
     let workflows = Workflows::new().with(Workflow::new(flow, body)).unwrap();
     let app: Box<dyn Application> = Box::new(App::new(()).keep_workflows(workflows));
     let workflows = app.workflows();
