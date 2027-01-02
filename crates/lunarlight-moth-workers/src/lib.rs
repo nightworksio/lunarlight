@@ -456,7 +456,7 @@
 //! answered and what the object does. `Env::calls` is the Worker's end and
 //! `Worker::calls` the object's, so both are held to the one type. A call and
 //! its reply cross as JSON, as a queue's messages do. One is made once, and
-//! `Uncalled` says on which side it stopped.
+//! `CallError` says on which side it stopped.
 //!
 //! While Cloudflare rolls a Worker out, a Worker and an object of two versions
 //! call each other: `Calls` says how a call, a reply and a failure change so
@@ -546,8 +546,8 @@ mod wasm;
 pub use crate::pure::{unbound::Unbound, unsent::Unsent};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use crate::wasm::{
-    ALARM_RETRIES, Alarm, Analytics, Calls, Connections, Console, Env, Handled, Object, Objects,
-    Opened, Said, Socket, Uncalled, Unset, Woken, Worker, WorkersQueues, WorkersTimer,
+    ALARM_RETRIES, Alarm, AlarmError, Analytics, CallError, Calls, Connections, Console, Env,
+    Handled, Object, Objects, Opened, Said, Socket, Woken, Worker, WorkersQueues, WorkersTimer,
     WorkersWorkflows, Working, Written, d1, durable_object, files_r2, http, sockets,
 };
 #[cfg(all(feature = "gateway", target_family = "wasm", target_os = "unknown"))]

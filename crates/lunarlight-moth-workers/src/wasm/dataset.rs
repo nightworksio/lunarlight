@@ -34,7 +34,7 @@ extern "C" {
 pub struct Written {
     /// Points the dataset was written.
     pub written: u64,
-    /// Points of a metric no data point holds, as `Unwritable` says, and
+    /// Points of a metric no data point holds, as `PointsError` says, and
     /// those past the most one invocation writes.
     pub refused: u64,
     /// Points the runtime threw at.

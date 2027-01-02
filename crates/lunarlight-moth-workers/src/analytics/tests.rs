@@ -241,13 +241,13 @@ fn attributes_past_the_bytes_a_data_point_holds_are_refused() {
 
 #[test]
 fn each_refusal_names_its_metric_and_its_kind() {
-    let made: [fn(String) -> Unwritable; 6] = [
-        |metric| Unwritable::Cumulative { metric },
-        |metric| Unwritable::IndexTooLong { metric },
-        |metric| Unwritable::TooManyBlobs { metric },
-        |metric| Unwritable::BlobsTooLong { metric },
-        |metric| Unwritable::TooManyDoubles { metric },
-        |metric| Unwritable::Key { metric },
+    let made: [fn(String) -> PointsError; 6] = [
+        |metric| PointsError::Cumulative { metric },
+        |metric| PointsError::IndexTooLong { metric },
+        |metric| PointsError::TooManyBlobs { metric },
+        |metric| PointsError::BlobsTooLong { metric },
+        |metric| PointsError::TooManyDoubles { metric },
+        |metric| PointsError::Key { metric },
     ];
     let kinds: Vec<&str> = made
         .iter()

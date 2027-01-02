@@ -16,7 +16,7 @@ use wasm_bindgen_futures::JsFuture;
 use worker::worker_sys::DurableObjectNamespace;
 
 use crate::pure::alarm::Woken;
-use crate::pure::called::{Uncalled, asked, read, refused, replied, taken};
+use crate::pure::called::{CallError, asked, read, refused, replied, taken};
 use crate::wasm::connections::Object;
 
 /// The method of the object's class a call is made to.
@@ -44,21 +44,21 @@ pub type Working<'a, T = ()> = Pin<Box<dyn Future<Output = Result<T, Failure>> +
 ///
 /// - **A call.** An object reads what the version before it wrote. What a call
 ///   newly asks is read by every object first, in one deployment, and asked by
-///   the next: an older object answers it [`Uncalled::Refused`], and does
+///   the next: an older object answers it [`CallError::Refused`], and does
 ///   nothing.
 /// - **A reply.** A Worker reads what the version before it answered, and
 ///   passes over a member it does not know. A reply it cannot read is
-///   [`Uncalled::Unread`] once the work was done, so what is new in one that is
+///   [`CallError::Unread`] once the work was done, so what is new in one that is
 ///   answered to a call of before is read by every Worker first.
 /// - **A failure.** Its kinds are this crate's: one an older Worker does not
-///   know is [`Uncalled::Unknown`], and no reply. A failure's reason is for a
+///   know is [`CallError::Unknown`], and no reply. A failure's reason is for a
 ///   person to read, and no caller goes by its words.
 /// - Nothing is taken away, renamed or given another meaning while a version
 ///   that writes or reads it may run.
 ///
 /// A call and a reply are each JSON of 1 MiB at most and 128 deep. A longer
 /// call is refused before it is done; a longer reply is
-/// [`Uncalled::Unread`], after it was.
+/// [`CallError::Unread`], after it was.
 pub trait Calls: 'static {
     /// What is asked.
     type Call: Message + 'static;
@@ -69,7 +69,7 @@ pub trait Calls: 'static {
     ///
     /// An object takes another call while this one waits for something that is
     /// not its storage. The failure it answers is the caller's to read, as
-    /// [`Uncalled::Failed`]: nothing here tries it again.
+    /// [`CallError::Failed`]: nothing here tries it again.
     fn called<'a>(&'a self, object: &'a Object, call: Self::Call) -> Working<'a, Self::Reply>;
 }
 
@@ -165,15 +165,15 @@ impl<K: Calls> Objects<K> {
     ///
     /// # Errors
     ///
-    /// [`Uncalled`] says which side it stopped on, and why.
+    /// [`CallError`] says which side it stopped on, and why.
     pub fn call(
         &self,
         object: &str,
         call: &K::Call,
-    ) -> impl Future<Output = Result<K::Reply, Uncalled>> + Send + use<K> {
+    ) -> impl Future<Output = Result<K::Reply, CallError>> + Send + use<K> {
         let (namespace, object, call) = (self.namespace.clone(), object.to_owned(), asked(call));
         SendWrapper::new(async move {
-            let thrown = |thrown: JsValue| Uncalled::Unreached(Quoted::new(message(&thrown)));
+            let thrown = |thrown: JsValue| CallError::Unreached(Quoted::new(message(&thrown)));
             // A stub made in one request cannot be used in another, so each
             // call makes its own.
             let stub: JsValue = namespace.get_by_name(&object).map_err(thrown)?.into();

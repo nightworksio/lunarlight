@@ -25,7 +25,7 @@ use lunarlight_withheld::Quoted;
 /// Why a call to an object was not answered with its reply.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Uncalled {
+pub enum CallError {
     /// The object was not reached, or did not answer. It may have done what it
     /// was asked all the same, so a call made again is one the object can
     /// tell, by an id the call carries.
@@ -49,7 +49,7 @@ pub enum Uncalled {
     Unread(Quoted),
 }
 
-impl Uncalled {
+impl CallError {
     /// The error's kind, in `snake_case`: `unreached`, `failed`, `unknown`,
     /// `refused` or `unread`.
     #[must_use]
@@ -64,7 +64,7 @@ impl Uncalled {
     }
 }
 
-impl fmt::Display for Uncalled {
+impl fmt::Display for CallError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Unreached(said) => write!(f, "the object did not answer the call: {said}"),
@@ -79,7 +79,7 @@ impl fmt::Display for Uncalled {
     }
 }
 
-impl std::error::Error for Uncalled {}
+impl std::error::Error for CallError {}
 
 /// `value`, compact: the method alone names one lifetime.
 fn compact(value: &New<'_>) -> String {
@@ -129,19 +129,19 @@ pub(crate) fn refused(why: &str) -> String {
 
 /// The failure `node` is, by the `kind` its other side named it: one this side
 /// does not know is told by its kind and its reason.
-fn failure(kind: &str, node: Node<'_>) -> Uncalled {
+fn failure(kind: &str, node: Node<'_>) -> CallError {
     let reason = node.get(Step::Key("reason"));
     let reason = reason.and_then(|reason| reason.as_str());
     let wait = node.get(Step::Key("wait")).and_then(|wait| wait.as_u64());
     match (kind, reason, wait) {
-        ("again", Some(reason), _) => Uncalled::Failed(Failure::again(reason)),
-        ("never", Some(reason), _) => Uncalled::Failed(Failure::never(reason)),
+        ("again", Some(reason), _) => CallError::Failed(Failure::again(reason)),
+        ("never", Some(reason), _) => CallError::Failed(Failure::never(reason)),
         ("after", Some(reason), Some(wait)) => {
-            Uncalled::Failed(Failure::after(reason, Duration::from_millis(wait)))
+            CallError::Failed(Failure::after(reason, Duration::from_millis(wait)))
         }
         (kind, reason, _) => {
             let reason = reason.unwrap_or("it gives no reason");
-            Uncalled::Unknown(Quoted::new(format!("{kind}: {reason}")))
+            CallError::Unknown(Quoted::new(format!("{kind}: {reason}")))
         }
     }
 }
@@ -150,10 +150,10 @@ fn failure(kind: &str, node: Node<'_>) -> Uncalled {
 ///
 /// # Errors
 ///
-/// [`Uncalled::Failed`], [`Uncalled::Unknown`] and [`Uncalled::Refused`] as the
-/// object said, and [`Uncalled::Unread`] where it said none, nor a reply.
-pub(crate) fn read<M: Message>(text: &str) -> Result<M, Uncalled> {
-    let unread = |why: Quoted| Uncalled::Unread(why);
+/// [`CallError::Failed`], [`CallError::Unknown`] and [`CallError::Refused`] as the
+/// object said, and [`CallError::Unread`] where it said none, nor a reply.
+pub(crate) fn read<M: Message>(text: &str) -> Result<M, CallError> {
+    let unread = |why: Quoted| CallError::Unread(why);
     let document = parse_unique(text, &Options::new());
     let document = document.map_err(|error| unread(Quoted::new(error)))?;
     let root = document.root();
@@ -162,7 +162,7 @@ pub(crate) fn read<M: Message>(text: &str) -> Result<M, Uncalled> {
         return M::read(reply).map_err(|unfit| unread(Quoted::new(unfit)));
     }
     if let Some(why) = member("refused").and_then(|why| why.as_str()) {
-        return Err(Uncalled::Refused(Quoted::new(why)));
+        return Err(CallError::Refused(Quoted::new(why)));
     }
     if let Some(kind) = member("failed").and_then(|kind| kind.as_str()) {
         return Err(failure(kind, root));
@@ -214,7 +214,7 @@ mod tests {
             Failure::never("gone"),
         ] {
             let crossed = read::<Name>(&replied::<Name>(Err(failure.clone())));
-            assert_eq!(crossed, Err(Uncalled::Failed(failure)));
+            assert_eq!(crossed, Err(CallError::Failed(failure)));
         }
     }
 
@@ -223,9 +223,9 @@ mod tests {
         let long = "busy ".repeat(1 << 19);
         let cut = &long[..MOST_REASON_CHARS];
         let crossed = read::<Name>(&replied::<Name>(Err(Failure::never(&long))));
-        assert_eq!(crossed, Err(Uncalled::Failed(Failure::never(cut))));
+        assert_eq!(crossed, Err(CallError::Failed(Failure::never(cut))));
         let crossed = read::<Name>(&refused(&long));
-        assert_eq!(crossed, Err(Uncalled::Refused(Quoted::new(cut))));
+        assert_eq!(crossed, Err(CallError::Refused(Quoted::new(cut))));
     }
 
     #[test]
@@ -233,12 +233,12 @@ mod tests {
         let forever = Failure::after("busy", Duration::MAX);
         let longest = Failure::after("busy", Duration::from_millis(u64::MAX));
         let crossed = read::<Name>(&replied::<Name>(Err(forever)));
-        assert_eq!(crossed, Err(Uncalled::Failed(longest)));
+        assert_eq!(crossed, Err(CallError::Failed(longest)));
     }
 
     #[test]
     fn what_is_no_answer_is_unread_and_a_refusal_says_why() {
-        let why = Uncalled::Refused(Quoted::new("it takes no calls"));
+        let why = CallError::Refused(Quoted::new("it takes no calls"));
         assert_eq!(read::<Name>(&refused("it takes no calls")), Err(why));
         for text in [
             "",
@@ -262,7 +262,7 @@ mod tests {
                 "after: busy",
             ),
         ] {
-            let unknown = Uncalled::Unknown(Quoted::new(said));
+            let unknown = CallError::Unknown(Quoted::new(said));
             assert_eq!(read::<Name>(text), Err(unknown), "{text}");
         }
     }
@@ -283,13 +283,13 @@ mod tests {
         let tea = || Name("tea".to_owned());
         let answers = [
             Ok(tea()),
-            Err(Uncalled::Failed(Failure::again("busy"))),
-            Err(Uncalled::Failed(Failure::after(
+            Err(CallError::Failed(Failure::again("busy"))),
+            Err(CallError::Failed(Failure::after(
                 "busy",
                 Duration::from_millis(1_500),
             ))),
-            Err(Uncalled::Failed(Failure::never("gone"))),
-            Err(Uncalled::Refused(Quoted::new("it takes no calls"))),
+            Err(CallError::Failed(Failure::never("gone"))),
+            Err(CallError::Refused(Quoted::new("it takes no calls"))),
         ];
         for (kept, answer) in FIRST.into_iter().zip(answers) {
             // Every member the first version reads is written, and those a
@@ -297,7 +297,7 @@ mod tests {
             let members = kept.strip_suffix('}').unwrap();
             let written = match &answer {
                 Ok(reply) => replied(Ok(Name(reply.0.clone()))),
-                Err(Uncalled::Failed(failure)) => replied::<Name>(Err(failure.clone())),
+                Err(CallError::Failed(failure)) => replied::<Name>(Err(failure.clone())),
                 Err(uncalled) => {
                     assert_eq!(uncalled.kind(), "refused");
                     refused("it takes no calls")
@@ -316,14 +316,14 @@ mod tests {
     fn each_error_says_what_it_is_and_no_credential() {
         let said = || Quoted::new("password=hunter2");
         for (error, kind) in [
-            (Uncalled::Unreached(said()), "unreached"),
+            (CallError::Unreached(said()), "unreached"),
             (
-                Uncalled::Failed(Failure::again("password=hunter2")),
+                CallError::Failed(Failure::again("password=hunter2")),
                 "failed",
             ),
-            (Uncalled::Unknown(said()), "unknown"),
-            (Uncalled::Refused(said()), "refused"),
-            (Uncalled::Unread(said()), "unread"),
+            (CallError::Unknown(said()), "unknown"),
+            (CallError::Refused(said()), "refused"),
+            (CallError::Unread(said()), "unread"),
         ] {
             assert_eq!(error.kind(), kind);
             assert!(error.to_string().starts_with("the object"), "{error}");
