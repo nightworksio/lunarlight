@@ -355,7 +355,7 @@ impl SelfSigned {
     ///
     /// [`MadeError::CommonName`] where it is empty, longer than
     /// [`MOST_COMMON_NAME`] characters, or holds a control character.
-    pub fn with_common_name(mut self, name: &str) -> Result<Self, MadeError> {
+    pub fn common_name(mut self, name: &str) -> Result<Self, MadeError> {
         self.common_name = Some(common_name(name)?);
         Ok(self)
     }

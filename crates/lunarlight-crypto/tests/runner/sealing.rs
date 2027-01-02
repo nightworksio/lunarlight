@@ -27,7 +27,7 @@ fn cipher(input: &Value) -> Cipher {
 
 pub(super) fn seal(input: &Value) -> Result<Value, &'static str> {
     let bound = bytes(&input["bound"]);
-    let sealing = Sealing::new(text(&input["purpose"]), &bound).with_cipher(cipher(input));
+    let sealing = Sealing::new(text(&input["purpose"]), &bound).cipher(cipher(input));
     pure(unhex(&input["drawn"]))
         .sealed(&shared(input), sealing, &bytes(&input["plain"]))
         .map(|sealed| json!(encode_base64(&sealed)))
@@ -36,7 +36,7 @@ pub(super) fn seal(input: &Value) -> Result<Value, &'static str> {
 
 pub(super) fn open(input: &Value) -> Result<Value, &'static str> {
     let bound = bytes(&input["bound"]);
-    let sealing = Sealing::new(text(&input["purpose"]), &bound).with_cipher(cipher(input));
+    let sealing = Sealing::new(text(&input["purpose"]), &bound).cipher(cipher(input));
     pure(Vec::new())
         .opened(&shared(input), sealing, &bytes(&input["sealed"]))
         .map(|plain| json!(encode_base64(plain.expose())))
@@ -45,7 +45,7 @@ pub(super) fn open(input: &Value) -> Result<Value, &'static str> {
 
 pub(super) fn open_earlier(input: &Value) -> Result<Value, &'static str> {
     let bound = bytes(&input["bound"]);
-    let sealing = Sealing::new(text(&input["purpose"]), &bound).with_cipher(cipher(input));
+    let sealing = Sealing::new(text(&input["purpose"]), &bound).cipher(cipher(input));
     pure(Vec::new())
         .opened_earlier(&shared(input), sealing, &bytes(&input["sealed"]))
         .map(|plain| json!(encode_base64(plain.expose())))

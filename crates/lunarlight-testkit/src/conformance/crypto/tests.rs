@@ -265,7 +265,7 @@ impl Sealer for Flawed {
         plain: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
         let sealing = if self.is(Flaw::IgnoresTheCipher) {
-            sealing.with_cipher(Cipher::Aes256Gcm)
+            sealing.cipher(Cipher::Aes256Gcm)
         } else {
             sealing
         };
@@ -302,7 +302,7 @@ impl Sealer for Flawed {
         let sealing = if self.is(Flaw::IgnoresTheSealing) {
             super::sealing(sealing.cipher)
         } else if self.is(Flaw::IgnoresTheCipher) {
-            sealing.with_cipher(Cipher::Aes256Gcm)
+            sealing.cipher(Cipher::Aes256Gcm)
         } else {
             sealing
         };

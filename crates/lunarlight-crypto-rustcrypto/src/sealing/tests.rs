@@ -156,7 +156,7 @@ const SEALED_WITH_CHACHA: &str = "000102030405060708090a0b0c0d0e0f10111213141516
 fn a_value_is_sealed_with_chacha20_poly1305_as_openssl_seals_it() {
     let chosen = RustCrypto::new(FakeRandom::of(drawn()));
     let key = key("the App's key");
-    let token = Sealing::new("token", b"bound").with_cipher(Cipher::ChaCha20Poly1305);
+    let token = Sealing::new("token", b"bound").cipher(Cipher::ChaCha20Poly1305);
     let sealed = chosen.sealed(&key, token, b"ghs_minted").unwrap();
     assert_eq!(hex(&sealed), SEALED_WITH_CHACHA);
     let opened = chosen.opened(&key, token, &sealed).unwrap();
@@ -168,7 +168,7 @@ fn a_value_opens_only_with_the_cipher_it_was_sealed_with() {
     let pure = pure();
     let key = key("the App's key");
     let aes = Sealing::new("token", b"bound");
-    let chacha = aes.with_cipher(Cipher::ChaCha20Poly1305);
+    let chacha = aes.cipher(Cipher::ChaCha20Poly1305);
     let refused = Err(CryptoError::Unsealed {
         name: Some("APP".to_owned()),
     });
@@ -231,7 +231,7 @@ fn a_value_of_the_earlier_form_opens_by_name_alone_and_as_it_was_sealed() {
     let pure = pure();
     let key = key("the App's key");
     let aes = Sealing::new("token", b"bound");
-    let chacha = aes.with_cipher(Cipher::ChaCha20Poly1305);
+    let chacha = aes.cipher(Cipher::ChaCha20Poly1305);
     let refused = CryptoError::Unsealed {
         name: Some("APP".to_owned()),
     };

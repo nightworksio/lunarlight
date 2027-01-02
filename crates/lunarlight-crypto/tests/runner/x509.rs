@@ -202,7 +202,7 @@ fn asked(input: &Value) -> Result<SelfSigned, MadeError> {
     let names = input["names"].as_array().unwrap().iter().map(named);
     let mut asked = SelfSigned::new(names.collect::<Result<Vec<_>, _>>()?)?;
     if let Some(name) = input.get("common_name") {
-        asked = asked.with_common_name(text(name))?;
+        asked = asked.common_name(text(name))?;
     }
     if let Some(from) = input.get("not_before") {
         let to = input["not_after"].as_i64().unwrap();
@@ -264,7 +264,7 @@ fn authority_asked(input: &Value) -> Result<SelfSignedAuthority, MadeError> {
         None => SelfSignedAuthority::of_any_name(name)?,
     };
     if let Some(longest) = input.get("path_length") {
-        asked = asked.with_path_length(longest.as_u64().unwrap().try_into().unwrap());
+        asked = asked.path_length(longest.as_u64().unwrap().try_into().unwrap());
     }
     if let Some(from) = input.get("not_before") {
         let to = input["not_after"].as_i64().unwrap();

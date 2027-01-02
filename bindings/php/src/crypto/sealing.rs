@@ -109,7 +109,7 @@ impl Sealing {
 impl Sealing {
     /// The crate's sealing this is.
     pub(crate) fn read(&self) -> lunarlight_crypto::Sealing<'_> {
-        lunarlight_crypto::Sealing::new(&self.purpose, &self.bound).with_cipher(self.cipher.read())
+        lunarlight_crypto::Sealing::new(&self.purpose, &self.bound).cipher(self.cipher.read())
     }
 }
 
