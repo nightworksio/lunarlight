@@ -127,7 +127,7 @@ const ELSEWHERE: &str = "break-out-of-loop";
 /// How far the arguments of a directive Blade does not know may reach. They
 /// are searched for the parenthesis that closes them, and one that is never
 /// closed is searched for again from each directive inside it.
-const FURTHEST: usize = 1024;
+const MOST_REACH: usize = 1024;
 
 /// The function a part of a template is the arguments of, in the PHP it is
 /// read as. Its call is taken out of the facts, and its arguments are those
@@ -429,7 +429,7 @@ impl<'template> Reader<'template> {
             self.source.len()
         } else {
             self.source
-                .floor_char_boundary(open.saturating_add(FURTHEST))
+                .floor_char_boundary(open.saturating_add(MOST_REACH))
         };
         let reached = self.source.get(..reach).unwrap_or_default();
         let close = opened.then(|| closing(reached, open));

@@ -218,16 +218,16 @@ fn whole(source: &str) -> bool {
 
 #[test]
 fn a_source_may_weigh_the_most_and_no_more() {
-    assert!(whole(&"[".repeat(MOST)));
-    assert!(!whole(&"[".repeat(MOST + 1)));
+    assert!(whole(&"[".repeat(MOST_BRACKETS)));
+    assert!(!whole(&"[".repeat(MOST_BRACKETS + 1)));
     let inserted = |around: usize| whole(&format!("{}\"{{$a}}\"", "[".repeat(around)));
-    assert!(inserted(MOST - INSERTED));
-    assert!(!inserted(MOST - INSERTED + 1));
+    assert!(inserted(MOST_BRACKETS - INSERTED));
+    assert!(!inserted(MOST_BRACKETS - INSERTED + 1));
 }
 
 #[test]
 fn the_code_inside_a_string_weighs_too() {
-    let deep = format!("[{}", "[".repeat(MOST));
+    let deep = format!("[{}", "[".repeat(MOST_BRACKETS));
     for (before, after, read) in [
         ("\"{$a", "}\"", false),
         ("\"${a", "}\"", false),
@@ -250,7 +250,7 @@ fn the_code_inside_a_string_weighs_too() {
 fn a_string_inside_a_string_weighs_more_than_a_bracket() {
     let nested =
         |often: usize| (0..often).fold("$a".to_owned(), |inner, _| format!("\"{{$a {inner}}}\""));
-    let most = MOST / INSERTED;
+    let most = MOST_BRACKETS / INSERTED;
     assert!(whole(&nested(most)));
     assert!(!whole(&nested(most + 1)));
 }

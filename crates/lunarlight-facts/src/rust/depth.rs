@@ -15,7 +15,7 @@ use proc_macro2::{Delimiter, Span, TokenStream, TokenTree, token_stream::IntoIte
 /// megabyte, which is all a wasm module has: `tests/stack.rs` reads the deepest
 /// sources on one. Of 32,463 published sources, one
 /// weighs more, a generated table.
-pub(super) const MOST: usize = 2560;
+pub(super) const MOST_WEIGHT: usize = 2560;
 
 /// What a bracket weighs, and an angle bracket.
 const BRACKET: usize = 24;

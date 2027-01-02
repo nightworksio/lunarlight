@@ -89,7 +89,7 @@ pub fn tree(source: &str) -> Result<syn::File, Error> {
                 error.span(),
             )
         })?;
-    if let Some(span) = depth::too_deep(tokens.clone(), depth::MOST) {
+    if let Some(span) = depth::too_deep(tokens.clone(), depth::MOST_WEIGHT) {
         return Err(wrong(ErrorKind::NestingTooDeep, Reason::TooDeep, span));
     }
     syn::parse2(tokens)

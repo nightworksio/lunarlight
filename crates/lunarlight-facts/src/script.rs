@@ -232,7 +232,7 @@ impl Reader<'_, '_> {
         kind: SourceType,
     ) -> Result<&'part str, Error> {
         let (jsx, types) = (kind.is_jsx(), kind.is_typescript());
-        match nesting::safe(source, jsx, types, nesting::MOST) {
+        match nesting::safe(source, jsx, types, nesting::MOST_WEIGHT) {
             Ok(end) => Ok(source.get(..end).unwrap_or(source)),
             Err(at) => {
                 let at = base.saturating_add(at);
