@@ -11,7 +11,7 @@ use lunarlight_files_r2::{R2Files, R2Objects};
 use lunarlight_queue::QueueName;
 use lunarlight_secret::Secret;
 use lunarlight_store_d1::D1Sql;
-use lunarlight_store_durable_object::Reached;
+use lunarlight_store_durable_object::ReachedSql;
 use lunarlight_store_js::member;
 use wasm_bindgen::prelude::*;
 
@@ -96,9 +96,9 @@ impl Env {
         &self,
         namespace: &str,
         object: impl Into<String>,
-    ) -> Result<Reached, Unbound> {
+    ) -> Result<ReachedSql, Unbound> {
         self.binding(namespace)
-            .map(|namespace| Reached::new(namespace, object))
+            .map(|namespace| ReachedSql::new(namespace, object))
     }
 
     /// The Durable Objects of the namespace bound as `namespace`, whose class

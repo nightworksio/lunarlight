@@ -47,7 +47,7 @@ mod worker {
     use lunarlight_moth_queue::AppQueues;
     use lunarlight_moth_webhook::{AppWebhooks, Sending};
     use lunarlight_moth_workers::d1::D1Sql;
-    use lunarlight_moth_workers::durable_object::Reached;
+    use lunarlight_moth_workers::durable_object::ReachedSql;
     use lunarlight_moth_workers::files_r2::R2Files;
     use lunarlight_moth_workers::{
         Analytics, Console, Env, Object, Worker, WorkersQueues, WorkersWorkflows, serve,
@@ -93,7 +93,7 @@ mod worker {
         queues: WorkersQueues,
         outbox: Arc<Words>,
         paid: Topic<Word>,
-        kept: Reached,
+        kept: ReachedSql,
         orders: Flow<String>,
         flows: WorkersWorkflows,
         sessions: Sessions,

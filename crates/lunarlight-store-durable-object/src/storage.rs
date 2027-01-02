@@ -56,11 +56,11 @@ extern "C" {
 /// - An integer past [`EXACT_INTEGER`](lunarlight_store::EXACT_INTEGER) is refused.
 /// - A transaction that changes anything reads each table that has a foreign key
 ///   `DEFERRABLE INITIALLY DEFERRED`, whole. Large tables are better without one.
-pub struct DurableObject {
+pub struct DurableObjectSql {
     storage: SendWrapper<Storage>,
 }
 
-impl DurableObject {
+impl DurableObjectSql {
     /// The database in `storage`, as the object's `ctx.storage` is.
     ///
     /// It is used on the thread it was made on, which in a Worker is the only one.
@@ -71,7 +71,7 @@ impl DurableObject {
         }
     }
 
-    /// Runs the statements a Worker sent through [`Reached`](crate::Reached) in
+    /// Runs the statements a Worker sent through [`ReachedSql`](crate::ReachedSql) in
     /// one transaction, as [`transaction`](Sql::transaction) runs them, and
     /// answers what is sent back: the answers, or the error in its parts.
     ///
@@ -102,17 +102,17 @@ impl DurableObject {
     }
 }
 
-impl fmt::Debug for DurableObject {
+impl fmt::Debug for DurableObjectSql {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("DurableObject").finish_non_exhaustive()
+        f.debug_struct("DurableObjectSql").finish_non_exhaustive()
     }
 }
 
 /// An object's storage is private to it, and Cloudflare calls it strongly
 /// consistent.
-impl Current for DurableObject {}
+impl Current for DurableObjectSql {}
 
-impl Sql for DurableObject {
+impl Sql for DurableObjectSql {
     fn dialect(&self) -> Dialect {
         Dialect::Sqlite
     }

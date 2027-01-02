@@ -17,7 +17,7 @@ use lunarlight_gateway::slack::{Driven, Handler, Session, Settings};
 use lunarlight_queue::WorkError;
 use lunarlight_rand::SystemRandom;
 use lunarlight_secret::Secret;
-use lunarlight_store_durable_object::DurableObject;
+use lunarlight_store_durable_object::DurableObjectSql;
 use wasm_bindgen_futures::spawn_local;
 
 use super::{GATEWAY_EVERY, lapsed};
@@ -187,7 +187,7 @@ impl<H: Handler + 'static> Alarm for SlackGateway<H> {
 }
 
 /// The object's database, where each envelope handed over is marked.
-struct Stored(DurableObject);
+struct Stored(DurableObjectSql);
 
 impl Marks for Stored {
     async fn first(&self, name: &str) -> bool {

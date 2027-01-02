@@ -9,7 +9,7 @@ pub(crate) mod worker {
     use lunarlight_store::{
         Answer, Column, FailedKind, Said, Sql, Statement, StoreError, Unreadable, Value,
     };
-    use lunarlight_store_durable_object::{DurableObject, Reached};
+    use lunarlight_store_durable_object::{DurableObjectSql, ReachedSql};
     use lunarlight_testkit::conformance::{sql_conformance, sql_kv_conformance};
     use lunarlight_testkit::hosted::{CONFORMS, kind_alone, said};
     use wasm_bindgen::prelude::*;
@@ -17,7 +17,7 @@ pub(crate) mod worker {
     /// Runs the suites over `storage`, in the object, and answers what failed.
     #[wasm_bindgen]
     pub async fn conformance(storage: JsValue) -> String {
-        suites(&DurableObject::new(storage), "DurableObject").await
+        suites(&DurableObjectSql::new(storage), "DurableObject").await
     }
 
     /// Runs the suites over the object `reached` of `namespace`, from the
@@ -25,13 +25,13 @@ pub(crate) mod worker {
     /// the object's class lacks is answered by none.
     #[wasm_bindgen]
     pub async fn reached(namespace: JsValue) -> String {
-        let elsewhere = Reached::new(namespace.clone(), "reached").calling("elsewhere");
+        let elsewhere = ReachedSql::new(namespace.clone(), "reached").calling("elsewhere");
         let select = vec![Statement::query("SELECT 1", Vec::new())];
         let called = match elsewhere.transaction(select).await {
             Ok(_) => Err("a stub calling a method its class lacks was answered".to_owned()),
             Err(_) => Ok(()),
         };
-        let ran = suites(&Reached::new(namespace, "reached"), "Reached").await;
+        let ran = suites(&ReachedSql::new(namespace, "reached"), "Reached").await;
         said(
             [called]
                 .into_iter()
@@ -123,7 +123,7 @@ pub(crate) mod worker {
             Statement::change("INSERT INTO crossed VALUES (?1, ?2, ?3, ?4)", row()),
             Statement::query("SELECT id, words, bytes, none FROM crossed", Vec::new()),
         ];
-        Reached::new(namespace, "crossed")
+        ReachedSql::new(namespace, "crossed")
             .transaction(statements)
             .await
     }
@@ -131,13 +131,15 @@ pub(crate) mod worker {
     /// What the object of `namespace` answers a query for a fraction.
     async fn halved(namespace: JsValue) -> Result<Vec<Answer>, StoreError> {
         let select = vec![Statement::query("SELECT 0.5 AS half", Vec::new())];
-        Reached::new(namespace, "crossed").transaction(select).await
+        ReachedSql::new(namespace, "crossed")
+            .transaction(select)
+            .await
     }
 
     /// What the object answers a Worker's transaction with.
     #[wasm_bindgen]
     pub fn answer(storage: JsValue, asked: &JsValue) -> JsValue {
-        DurableObject::new(storage).answer(asked)
+        DurableObjectSql::new(storage).answer(asked)
     }
 
     /// Runs the suites over `sql`, and answers what failed, and whether it

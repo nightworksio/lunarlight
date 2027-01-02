@@ -15,7 +15,7 @@ use js_sys::{Date, Object as Dictionary, Promise, Uint8Array};
 use lunarlight_clock::{Clock as _, SystemClock};
 use lunarlight_moth::{Publisher, Refusal, Wiring};
 use lunarlight_moth_fetch_handler::instant;
-use lunarlight_store_durable_object::DurableObject;
+use lunarlight_store_durable_object::DurableObjectSql;
 use lunarlight_store_js::message;
 use lunarlight_withheld::Quoted;
 use wasm_bindgen::JsValue;
@@ -334,9 +334,9 @@ impl Object {
 
     /// The object's own SQLite database, where its storage can be reached.
     #[must_use]
-    pub fn sql(&self) -> Option<DurableObject> {
+    pub fn sql(&self) -> Option<DurableObjectSql> {
         let storage = self.state.storage().ok()?;
-        Some(DurableObject::new(storage.into()))
+        Some(DurableObjectSql::new(storage.into()))
     }
 }
 
