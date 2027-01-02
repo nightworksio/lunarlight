@@ -8,7 +8,7 @@
 //! is held as one it writes, and is left as it was.
 
 use lunarlight_store::{
-    FailedKind, Kv, Stamped, StoreError, Together, Versionstamp, Write, key_held, value_held,
+    Kv, Stamped, StoreError, Together, Versionstamp, Write, key_held, value_held,
 };
 
 use super::bounds::{longer, refused_as, tried};
@@ -22,11 +22,6 @@ const WHOLE: usize = 3;
 /// The most writes a store may make together for the case that gives it
 /// one more: past it, a store is taken to make as many as it is given.
 const TRIED: usize = 1000;
-
-/// Whether `answered` is a refusal.
-fn refused<T>(answered: &Result<T, StoreError>) -> bool {
-    matches!(answered, Err(error) if error.failed() == FailedKind::Refused)
-}
 
 /// A write that makes `key` with `value`.
 fn making(key: &[String], value: &[u8]) -> Write {
@@ -81,7 +76,7 @@ pub(super) async fn a_store_that_writes_nothing_together_refuses_a_batch_and_kee
     let key = under(&root, &["a"]);
     let answered = kv.write_together(vec![making(&key, b"a")]).await;
     ensure(
-        refused(&answered),
+        answered.is_err_and(|error| error.is_refused()),
         "a store that writes nothing together did not refuse a batch",
     )?;
     ensure(
@@ -311,7 +306,9 @@ pub(super) async fn a_batch_writes_each_key_once<K: Kv>(kv: &K) -> Result<(), Fa
     let key = under(&root, &["a"]);
     let twice = vec![making(&key, b"one"), making(&key, b"other")];
     ensure(
-        refused(&kv.write_together(twice).await),
+        kv.write_together(twice)
+            .await
+            .is_err_and(|error| error.is_refused()),
         "a batch that writes a key twice was not refused",
     )?;
     ensure(
@@ -331,7 +328,9 @@ pub(super) async fn a_batch_of_more_writes_than_the_store_makes_together_is_refu
     let keys = (0..=most).map(|number| under(&root, &[number.to_string().as_str()]));
     let writes = keys.map(|key| making(&key, b"1")).collect();
     ensure(
-        refused(&kv.write_together(writes).await),
+        kv.write_together(writes)
+            .await
+            .is_err_and(|error| error.is_refused()),
         "a batch of more writes than the store makes together was not refused",
     )?;
     ensure(
