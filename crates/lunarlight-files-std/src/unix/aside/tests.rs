@@ -10,7 +10,7 @@ use rustix::fs::{Gid, Mode, Uid, fstat};
 use rustix::io::Errno;
 
 use super::{Calls, Hidden, SYSTEM, hand, lies_in, still, take_old, take_old_through};
-use crate::Directory;
+use crate::StdFiles;
 use crate::aside::{Misplaced, Plan, Restored};
 use crate::tests::{below, names, scratch};
 use crate::unix::tests::mode;
@@ -28,7 +28,7 @@ fn plan() -> Plan {
 /// A hidden directory in `to` below `root`, filled, and where it is.
 fn filled(root: &Path, kept: Kept) -> (Hidden, PathBuf) {
     let to = below("to");
-    let hidden = Hidden::make(&Directory::new(root), Place::Below(&to), kept);
+    let hidden = Hidden::make(&StdFiles::new(root), Place::Below(&to), kept);
     let hidden = hidden.unwrap().unwrap();
     assert_eq!(hidden.stood, 1);
     for (path, holds) in [("a", "a"), ("d/in/x", "x"), ("d/y", "y"), ("z", "z")] {
@@ -222,7 +222,7 @@ fn a_directory_gone_into_is_held_to_be_the_writer_s_own_by_the_handle_it_is_gone
     }
     let dir = scratch("aside-owned-way");
     std::fs::create_dir(dir.path().join("to")).unwrap();
-    let (files, to) = (Directory::new(dir.path()), below("to"));
+    let (files, to) = (StdFiles::new(dir.path()), below("to"));
     let writer = move || other;
     let calls = Calls {
         writer: &writer,
@@ -269,7 +269,7 @@ fn another_directory_put_at_the_hidden_name_as_it_is_made_is_refused_and_left() 
             writer: &writer,
             ..SYSTEM
         };
-        let hidden = Hidden::make_through(&Directory::new(root), Place::Root, Kept::SHARED, &calls);
+        let hidden = Hidden::make_through(&StdFiles::new(root), Place::Root, Kept::SHARED, &calls);
         assert_eq!(
             hidden.err().unwrap().reason(),
             FilesErrorKind::Escaped,
@@ -387,7 +387,7 @@ fn a_directory_put_at_a_name_after_the_move_keeps_its_mode() {
 fn a_tree_is_swept_as_it_was_looked_at_and_another_at_its_name_is_left() {
     let dir = scratch("aside-old");
     let root = dir.path();
-    let files = Directory::new(root);
+    let files = StdFiles::new(root);
     let (old, later) = (below("old"), SystemTime::now() + Duration::from_hours(1));
     std::fs::create_dir_all(root.join("old/in")).unwrap();
     std::fs::write(root.join("old/in/a"), "a").unwrap();
@@ -510,7 +510,7 @@ fn what_was_taken_away_since_its_name_was_read_is_nothing_and_no_other_refusal_i
 #[test]
 fn a_hidden_name_that_is_taken_is_told_from_one_that_is_refused() {
     let dir = scratch("aside-made");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let made = |error: Errno| {
         let calls = Calls {
             make: &move |_, _, _| Err(error),

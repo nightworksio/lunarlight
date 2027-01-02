@@ -9,7 +9,7 @@ use super::*;
 #[tokio::test(flavor = "current_thread")]
 async fn a_directory_on_blocking_threads_passes_again_and_again() {
     let made = Scratch::new("lunarlight-moth-tokio-files").unwrap();
-    let files = TokioFiles::new(Directory::new(made.path()));
+    let files = TokioFiles::new(StdFiles::new(made.path()));
     assert_eq!(files.directory().root(), made.path());
     for _ in 0..2 {
         assert_eq!(files_conformance().run(&files).await, Ok(()));
@@ -33,7 +33,7 @@ async fn a_call_whose_thread_panicked_is_refused_naming_the_path() {
 #[tokio::test(flavor = "current_thread")]
 async fn the_rest_of_the_port_is_done_as_the_directory_does_it() {
     let made = Scratch::new("lunarlight-moth-tokio-files-rest").unwrap();
-    let files = TokioFiles::new(Directory::new(made.path()));
+    let files = TokioFiles::new(StdFiles::new(made.path()));
     let below = |path: &str| Below::new(path).unwrap();
     let names = |listed: Vec<Entry>| -> Vec<String> {
         listed.iter().map(|entry| entry.name().to_owned()).collect()
@@ -138,7 +138,7 @@ async fn a_listing_is_handed_the_place_it_was_asked_for() {
 #[test]
 fn a_file_let_go_of_is_taken_away_by_a_thread_for_blocking_work() {
     let made = Scratch::new("lunarlight-moth-tokio-files-let-go").unwrap();
-    let files = TokioFiles::new(Directory::new(made.path()));
+    let files = TokioFiles::new(StdFiles::new(made.path()));
     let at = Below::new("photo.png").unwrap();
     let left = || made.path().read_dir().unwrap().count();
     let runtime = tokio::runtime::Builder::new_current_thread()
@@ -164,7 +164,7 @@ fn a_file_let_go_of_is_taken_away_by_a_thread_for_blocking_work() {
 #[tokio::test(flavor = "current_thread")]
 async fn a_file_let_go_of_half_written_is_taken_from_the_disk() {
     let made = Scratch::new("lunarlight-moth-tokio-files-staged").unwrap();
-    let files = TokioFiles::new(Directory::new(made.path()));
+    let files = TokioFiles::new(StdFiles::new(made.path()));
     let files = files.writing_as("notes").unwrap();
     let at = Below::new("photo.png").unwrap();
     let mut staged = files.stage(&at, Kept::PRIVATE).await.unwrap();
@@ -193,7 +193,7 @@ async fn a_sweep_takes_away_what_its_directory_was_told_is_its_own() {
         .unwrap()
         .checked_add(std::time::Duration::from_hours(1))
         .unwrap();
-    let files = TokioFiles::new(Directory::new(made.path()));
+    let files = TokioFiles::new(StdFiles::new(made.path()));
     let unnamed = files.sweep(later, 9).await;
     assert_eq!(unnamed.unwrap_err().kind(), "unsupported");
     let misnamed = files.clone().writing_as("no.tes");
@@ -206,7 +206,7 @@ async fn a_sweep_takes_away_what_its_directory_was_told_is_its_own() {
 #[test]
 fn a_file_whose_read_nobody_waited_for_is_read_no_more() {
     let made = Scratch::new("lunarlight-moth-tokio-files-opened").unwrap();
-    let files = TokioFiles::new(Directory::new(made.path()));
+    let files = TokioFiles::new(StdFiles::new(made.path()));
     let at = Below::new("photo.png").unwrap();
     let runtime = tokio::runtime::Builder::new_current_thread()
         .max_blocking_threads(1)

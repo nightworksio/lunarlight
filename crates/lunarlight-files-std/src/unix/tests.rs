@@ -13,7 +13,7 @@ use super::{
     Calls, READING, SYSTEM, opened_where, read, remove, remove_directory, removed, write, written,
 };
 use crate::tests::{below, names, project, scratch, untouched};
-use crate::{Directory, MOST_ATTEMPTS};
+use crate::{MOST_ATTEMPTS, StdFiles};
 
 /// A pipe at `at`, which is neither a file nor a directory.
 pub(crate) fn pipe(at: &Path) {
@@ -33,7 +33,7 @@ fn a_link_at_the_files_name_is_neither_read_nor_followed() {
     let (_dir, root, elsewhere) = project("link-at-name");
     std::fs::remove_file(root.join("config/kept.json")).unwrap();
     symlink(elsewhere.join("kept.json"), root.join("config/kept.json")).unwrap();
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
 
     let refused = files
         .read_blocking(&below("config/kept.json"), 64)
@@ -47,7 +47,7 @@ fn a_link_at_the_files_name_is_neither_read_nor_followed() {
 fn a_link_on_the_way_is_refused_for_every_call() {
     let (_dir, root, elsewhere) = project("link-on-the-way");
     symlink(&elsewhere, root.join("linked")).unwrap();
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     let at = below("linked/kept.json");
 
     for refused in [
@@ -67,7 +67,7 @@ fn a_write_replaces_a_link_at_its_name_rather_than_writing_through_it() {
     let (_dir, root, elsewhere) = project("replace-link");
     std::fs::remove_file(root.join("config/kept.json")).unwrap();
     symlink(elsewhere.join("kept.json"), root.join("config/kept.json")).unwrap();
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
 
     files
         .write_blocking(&below("config/kept.json"), b"ours", Kept::OWNER)
@@ -86,7 +86,7 @@ fn a_write_replaces_a_link_at_its_name_rather_than_writing_through_it() {
 fn a_link_taken_away_leaves_what_it_points_at() {
     let (_dir, root, elsewhere) = project("remove-link");
     symlink(elsewhere.join("kept.json"), root.join("pointer")).unwrap();
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
 
     assert_eq!(files.remove_blocking(&below("pointer")), Ok(true));
 
@@ -103,7 +103,7 @@ fn a_pipe_at_the_files_name_is_refused_without_waiting_on_it() {
         .status()
         .unwrap();
     assert!(made.success());
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
 
     let refused = files.read_blocking(&below("config/pipe"), 64).unwrap_err();
 
@@ -117,8 +117,8 @@ fn a_file_with_a_second_name_is_refused_unless_the_caller_lets_it_be_read() {
     std::fs::hard_link(elsewhere.join("kept.json"), root.join("linked.json")).unwrap();
     let at = below("linked.json");
 
-    let refused = Directory::new(&root).read_blocking(&at, 64).unwrap_err();
-    let read = Directory::new(&root)
+    let refused = StdFiles::new(&root).read_blocking(&at, 64).unwrap_err();
+    let read = StdFiles::new(&root)
         .refusing_hard_links(false)
         .read_blocking(&at, 64);
 
@@ -126,7 +126,7 @@ fn a_file_with_a_second_name_is_refused_unless_the_caller_lets_it_be_read() {
     assert_eq!(refused.detail(), "it has more than one name");
     assert_eq!(read, Ok(Some(b"SECRET=kept".to_vec())));
     assert_eq!(
-        Directory::new(&root).read_blocking(&below("config/kept.json"), 64),
+        StdFiles::new(&root).read_blocking(&below("config/kept.json"), 64),
         Ok(Some(b"state".to_vec()))
     );
 }
@@ -134,7 +134,7 @@ fn a_file_with_a_second_name_is_refused_unless_the_caller_lets_it_be_read() {
 #[test]
 fn a_file_and_the_directories_made_for_it_have_their_modes_exactly() {
     let dir = scratch("modes");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
 
     files
         .write_blocking(&below("private/state/kept"), b"x", Kept::OWNER)
@@ -163,7 +163,7 @@ fn a_file_and_the_directories_made_for_it_have_their_modes_exactly() {
 #[test]
 fn a_file_written_again_takes_the_mode_of_the_write_and_a_directory_there_keeps_its_own() {
     let dir = scratch("modes-again");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     std::fs::create_dir(dir.path().join("there")).unwrap();
     std::fs::set_permissions(
         dir.path().join("there"),
@@ -188,7 +188,7 @@ fn a_write_asked_to_be_in_the_writers_own_refuses_somebody_elses_directory() {
         return;
     }
     // `/usr` is the system's, below a root that is the system's too.
-    let files = Directory::new("/");
+    let files = StdFiles::new("/");
     let refused = files
         .write_blocking(
             &below("usr/lunarlight-files-never-written"),
@@ -199,7 +199,7 @@ fn a_write_asked_to_be_in_the_writers_own_refuses_somebody_elses_directory() {
     assert_eq!(refused.reason(), FilesErrorKind::NotOwned, "{refused}");
 
     let dir = scratch("owned");
-    Directory::new(dir.path())
+    StdFiles::new(dir.path())
         .write_blocking(&below("mine/kept"), b"x", Kept::OWNER)
         .unwrap();
 }
@@ -216,7 +216,7 @@ fn a_write_the_platform_refuses_says_so_in_its_words() {
     if rustix::process::geteuid().is_root() {
         return;
     }
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
 
     let refused = files
         .write_blocking(&below("closed/kept"), b"x", Kept::SHARED)
@@ -238,7 +238,7 @@ fn a_write_the_platform_refuses_says_so_in_its_words() {
 #[test]
 fn a_root_that_is_a_file_is_refused() {
     let (_dir, root, _elsewhere) = project("root-file");
-    let files = Directory::new(root.join("config/kept.json"));
+    let files = StdFiles::new(root.join("config/kept.json"));
     let refused = files.read_blocking(&below("x"), 8).unwrap_err();
     assert_eq!(refused.reason(), FilesErrorKind::Escaped);
 }
@@ -252,13 +252,7 @@ fn a_link_swapped_in_for_the_file_after_its_directory_was_reached_is_not_read() 
         symlink(elsewhere.join("kept.json"), root.join("config/kept.json")).unwrap();
     };
 
-    let refused = read(
-        &Directory::new(&root),
-        &below("config/kept.json"),
-        64,
-        &swap,
-    )
-    .unwrap_err();
+    let refused = read(&StdFiles::new(&root), &below("config/kept.json"), 64, &swap).unwrap_err();
 
     assert_eq!(refused.reason(), FilesErrorKind::Escaped);
     assert!(untouched(&elsewhere));
@@ -273,12 +267,7 @@ fn a_link_swapped_in_above_the_file_after_it_was_reached_reaches_nothing_outside
         symlink(&elsewhere, root.join("config")).unwrap();
     };
 
-    let read = read(
-        &Directory::new(&root),
-        &below("config/kept.json"),
-        64,
-        &swap,
-    );
+    let read = read(&StdFiles::new(&root), &below("config/kept.json"), 64, &swap);
 
     assert_eq!(
         read,
@@ -297,7 +286,7 @@ fn a_write_after_a_link_was_swapped_in_above_lands_where_the_walk_reached() {
     };
 
     write(
-        &Directory::new(&root),
+        &StdFiles::new(&root),
         &below("config/kept.json"),
         b"ours",
         Kept::OWNER,
@@ -318,7 +307,7 @@ fn a_link_planted_at_the_name_while_writing_is_replaced_and_not_followed() {
     };
 
     write(
-        &Directory::new(&root),
+        &StdFiles::new(&root),
         &below("config/kept.json"),
         b"ours",
         Kept::OWNER,
@@ -343,7 +332,7 @@ fn a_removal_after_a_link_was_swapped_in_above_takes_nothing_outside() {
         symlink(&elsewhere, root.join("config")).unwrap();
     };
 
-    let removed = remove(&Directory::new(&root), &below("config/kept.json"), &swap);
+    let removed = remove(&StdFiles::new(&root), &below("config/kept.json"), &swap);
 
     assert_eq!(removed, Ok(true));
     assert!(!aside.join("kept.json").exists());
@@ -356,7 +345,7 @@ fn a_link_at_a_directory_s_name_or_on_its_way_is_neither_taken_away_nor_followed
     let hollow = dir.path().join("hollow");
     std::fs::create_dir_all(hollow.join("inner")).unwrap();
     symlink(&hollow, root.join("linked")).unwrap();
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
 
     for at in ["linked", "linked/inner"] {
         let refused = files.remove_directory_blocking(&below(at)).unwrap_err();
@@ -378,7 +367,7 @@ fn a_directory_taken_away_after_a_link_was_swapped_in_above_is_the_one_reached()
         symlink(&elsewhere, root.join("config")).unwrap();
     };
 
-    let removed = remove_directory(&Directory::new(&root), &below("config/empty"), &swap);
+    let removed = remove_directory(&StdFiles::new(&root), &below("config/empty"), &swap);
 
     assert_eq!(removed, Ok(true));
     assert_eq!(names(&aside), ["kept.json"]);
@@ -390,7 +379,7 @@ fn a_file_that_grew_past_the_bound_after_its_directory_was_reached_is_refused() 
     let (_dir, root, _elsewhere) = project("growing");
     let grow = || std::fs::write(root.join("config/kept.json"), "state grown long").unwrap();
 
-    let refused = read(&Directory::new(&root), &below("config/kept.json"), 5, &grow);
+    let refused = read(&StdFiles::new(&root), &below("config/kept.json"), 5, &grow);
 
     assert_eq!(refused.unwrap_err().reason(), FilesErrorKind::TooLarge);
 }
@@ -398,7 +387,7 @@ fn a_file_that_grew_past_the_bound_after_its_directory_was_reached_is_refused() 
 /// A write of `config/kept.json` below `root`, through `calls`.
 fn written_through(root: &Path, calls: &Calls<'_>) -> Result<(), lunarlight_files::FilesError> {
     written(
-        &Directory::new(root),
+        &StdFiles::new(root),
         &below("config/kept.json"),
         b"ours",
         Kept::OWNER,
@@ -582,7 +571,7 @@ fn a_file_that_still_has_its_hidden_name_is_read_and_one_linked_to_elsewhere_is_
     let config = root.join("config");
     let hidden = config.join(".kept.json.notes.1.2.writing");
     std::fs::hard_link(config.join("kept.json"), &hidden).unwrap();
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     let at = below("config/kept.json");
     let shared = |bits| {
         let bits = std::os::unix::fs::PermissionsExt::from_mode(bits);
@@ -631,7 +620,7 @@ fn a_file_is_written_over_where_it_stands_and_keeps_all_but_what_it_holds() {
     let kept = root.join("config/kept.json");
     let before = std::fs::metadata(&kept).unwrap();
     std::fs::set_permissions(&kept, std::os::unix::fs::PermissionsExt::from_mode(0o640)).unwrap();
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     let at = below("config/kept.json");
     for contents in [&b"a longer state"[..], b"short", b""] {
         assert_eq!(files.overwrite_blocking(&at, contents), Ok(true));
@@ -672,7 +661,7 @@ fn a_write_flushes_each_directory_it_made_and_says_where_one_was_not() {
             ..SYSTEM
         };
         let path = below(&format!("{failing}/new"));
-        let files = Directory::new(&root);
+        let files = StdFiles::new(&root);
         written(&files, &path, b"x", Kept::OWNER, &|| (), &calls)
     };
     for failing in ["root", "last"] {
@@ -685,7 +674,7 @@ fn a_write_flushes_each_directory_it_made_and_says_where_one_was_not() {
 #[test]
 fn a_removal_is_flushed_and_one_that_is_not_is_said_once_it_is_done() {
     let (_dir, root, _elsewhere) = project("remove-flushed");
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     let flushed = std::cell::Cell::new(0_u32);
     let counts = |_: &_| {
         flushed.set(flushed.get() + 1);

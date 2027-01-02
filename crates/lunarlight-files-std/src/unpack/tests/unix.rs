@@ -13,7 +13,7 @@ fn mode(path: &Path) -> u32 {
 #[test]
 fn a_file_and_a_directory_are_made_with_the_modes_the_caller_keeps() {
     let dir = scratch("unpack-modes");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let packed = archive(&[
         directory("d/"),
         file_as("d/tool", 0o4777, b"#!"),
@@ -27,7 +27,7 @@ fn a_file_and_a_directory_are_made_with_the_modes_the_caller_keeps() {
     assert_eq!(mode(&dir.path().join("d/text")), 0o644);
 
     let dir = scratch("unpack-modes-owner");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let how = Unpack::new().kept(Kept::OWNER).replacing(true);
     files.unpack(&packed, Place::Root, how).unwrap();
 
@@ -44,7 +44,7 @@ fn nothing_is_unpacked_through_a_link_that_stands_on_the_way() {
     std::fs::create_dir(&root).unwrap();
     std::fs::create_dir(&elsewhere).unwrap();
     symlink(&elsewhere, root.join("logs")).unwrap();
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     let packed = archive(&[file("logs/passwd", b"root::0:0::/:/bin/sh\n")]);
 
     for how in [Unpack::new(), Unpack::new().replacing(true)] {
@@ -65,7 +65,7 @@ fn a_link_an_archive_names_is_never_made_so_what_follows_it_stays_below() {
     let elsewhere = dir.path().join("elsewhere");
     std::fs::create_dir(&root).unwrap();
     std::fs::create_dir(&elsewhere).unwrap();
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     let packed = archive(&[
         other("logs", EntryKind::SymbolicLink),
         file("logs/passwd", b"inside"),
@@ -94,7 +94,7 @@ fn a_file_is_never_written_through_a_link_that_stands_at_its_name() {
     std::fs::create_dir(&elsewhere).unwrap();
     std::fs::write(elsewhere.join("kept"), "kept").unwrap();
     symlink(elsewhere.join("kept"), root.join("a")).unwrap();
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     let packed = archive(&[file("a", b"new")]);
 
     let refused = files.unpack(&packed, Place::Root, Unpack::new());
@@ -120,7 +120,7 @@ fn the_archive_s_permissions_are_taken_where_that_is_asked_for_and_no_other_bit_
         shut,
     ]);
     let dir = scratch("unpack-permissions");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     for (into, asked, modes) in [
         ("taken", true, [0o777, 0o755, 0o600, 0o440, 0o500]),
         ("kept", false, [0o755, 0o755, 0o644, 0o644, 0o755]),
@@ -150,7 +150,7 @@ fn a_name_that_is_no_text_is_made_as_it_is_where_the_caller_asks_and_the_disk_ta
         file("text", b"text"),
     ]);
     let dir = scratch("unpack-no-text");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let refused = files.unpack(&packed, Place::Root, Unpack::new());
     assert_eq!(refused.unwrap_err().kind(), "archive");
 
@@ -207,7 +207,7 @@ fn a_name_that_is_no_text_is_made_as_it_is_where_the_caller_asks_and_the_disk_ta
 #[test]
 fn a_name_that_is_no_text_is_held_to_every_rule_of_a_name() {
     let dir = scratch("unpack-no-text-rules");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let how = Unpack::new().no_text(NoTextNames::Made);
     for path in [&b"\xe9."[..], b"\xe9:x", b"a/\xe9 ", b"a\x01\xe9"] {
         let packed = archive(&[Entry::file(path, 0o644, b"x").unwrap()]);
@@ -222,7 +222,7 @@ fn a_name_that_is_no_text_is_held_to_every_rule_of_a_name() {
 #[test]
 fn an_owner_an_archive_names_is_held_to_be_one_there_can_be() {
     let dir = scratch("unpack-owned");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let of = |user, group| archive(&[file("x", b"x").owned_by(Owner { user, group })]);
     let (nobody, past) = (u64::from(u32::MAX), 1 << 32);
     let how = Unpack::new().owners(true);
@@ -265,7 +265,7 @@ fn root_gives_each_entry_to_whom_the_archive_says() {
         file("loose/b", b"b").owned_by(of(1005, 1006)),
     ]);
     let dir = scratch("unpack-owners");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     for asked in [true, false] {
         let into = below(if asked { "given" } else { "root" });
         let how = Unpack::new().owners(asked).permissions(true);
@@ -303,7 +303,7 @@ fn root_gives_what_it_makes_to_the_owner_of_the_directory_it_is_in() {
     let root = dir.path().join("theirs");
     std::fs::create_dir(&root).unwrap();
     std::os::unix::fs::chown(&root, Some(1001), Some(1002)).unwrap();
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     let kept = Kept::OWNER.inheriting_owner(true);
     files.write_blocking(&below("made/a"), b"a", kept).unwrap();
     files.create_blocking(&below("made/b"), b"b", kept).unwrap();

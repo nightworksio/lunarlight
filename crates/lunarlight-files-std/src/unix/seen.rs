@@ -12,13 +12,13 @@ use rustix::io::Errno;
 
 use super::made::plain;
 use super::{refused, refused_at, stepped, walked};
-use crate::{Directory, NoText, failed, found, no_text};
+use crate::{NoText, StdFiles, failed, found, no_text};
 
 /// Whether a plain file or a directory stands at `path` below `directory`,
 /// as `Files::exists` says, with `meanwhile` run between reaching its
 /// directory and looking at it.
 pub(crate) fn exists(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     meanwhile: &dyn Fn(),
 ) -> Result<bool, FilesError> {
@@ -29,7 +29,7 @@ pub(crate) fn exists(
 /// `Files::modified` says, with `meanwhile` run between reaching its
 /// directory and looking at it.
 pub(crate) fn modified(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     meanwhile: &dyn Fn(),
 ) -> Result<Option<SystemTime>, FilesError> {
@@ -43,7 +43,7 @@ pub(crate) fn modified(
 /// opened, so a pipe or a device put there is never waited on; nothing
 /// where nothing stands there or a directory on the way is missing.
 fn looked(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     meanwhile: &dyn Fn(),
 ) -> Result<Option<Stat>, FilesError> {
@@ -98,7 +98,7 @@ pub(super) fn changed(looked: &Stat) -> Option<SystemTime> {
 /// `Files::list` says, with `meanwhile` run between reaching the directory
 /// and reading it.
 pub(crate) fn list(
-    directory: &Directory,
+    directory: &StdFiles,
     place: Place<'_>,
     most: usize,
     meanwhile: &dyn Fn(),

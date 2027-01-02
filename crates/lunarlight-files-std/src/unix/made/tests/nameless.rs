@@ -25,7 +25,7 @@ fn a_name_that_is_taken_first_and_refused_is_refused_as_any_other() {
         create: &create,
         ..SYSTEM
     };
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     let made = |kept| {
         let made = created_new(&files, &below("claim"), b"ours", kept, &|| (), &calls);
         made.unwrap_err().to_string()

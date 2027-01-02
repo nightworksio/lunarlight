@@ -17,7 +17,7 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::task::Poll;
 
-use lunarlight_files_std::Directory;
+use lunarlight_files_std::StdFiles;
 use lunarlight_moth_cli::{Outcome, moth};
 
 #[expect(
@@ -42,7 +42,7 @@ where
     I: IntoIterator<Item = A>,
     A: Into<OsString> + Clone,
 {
-    let files = Directory::new(directory);
+    let files = StdFiles::new(directory);
     let run = moth(args, &files, |name| occupied(&directory.join(name)));
     match lunarlight_port::poll_once(run) {
         Poll::Ready(outcome) => Ok(outcome),

@@ -14,7 +14,7 @@ use lunarlight_files::{Below, FilesError, FilesErrorKind, Kept, Place, Separator
 use super::more::{self, Placed, What, placed};
 use super::{Calls, SYSTEM, io, walked};
 use crate::aside::{Misplaced, Plan, joined};
-use crate::{Directory, found, unready};
+use crate::{StdFiles, found, unready};
 
 /// The hidden directory an archive is made in, and the directory it was made
 /// in, which the archive goes into.
@@ -23,7 +23,7 @@ use crate::{Directory, found, unready};
 /// reach what is in a directory by. So whoever may rename it in the directory
 /// above can put another at its name between two calls.
 pub(crate) struct Hidden {
-    directory: Directory,
+    directory: StdFiles,
     at: Below,
     /// How many steps of the way to the archive's place were there.
     pub(crate) stood: usize,
@@ -39,7 +39,7 @@ impl Hidden {
     /// A directory made under a hidden name in the deepest on the way to
     /// `into` that is there; nothing where that name is taken.
     pub(crate) fn make(
-        directory: &Directory,
+        directory: &StdFiles,
         into: Place<'_>,
         kept: Kept,
     ) -> Result<Option<Self>, FilesError> {
@@ -136,7 +136,7 @@ impl Hidden {
 /// Takes away the directory `path` with all it holds, following no link, where
 /// the newest of that was changed before `before`, and answers whether it did.
 pub(crate) fn take_old(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     before: SystemTime,
 ) -> Result<bool, FilesError> {

@@ -15,7 +15,7 @@ mod program;
 #[cfg(test)]
 mod new {
     use lunarlight_files::{Below, Files as _};
-    use lunarlight_files_std::Directory;
+    use lunarlight_files_std::StdFiles;
     use lunarlight_moth_cli::{Starter, StarterHost};
     use lunarlight_testkit::{Scratch, answered};
 
@@ -25,7 +25,7 @@ mod new {
 
     /// The text of the file at `path` below `made`, where there is one.
     fn read(made: &Scratch, path: &str) -> Option<String> {
-        let files = Directory::new(made.path());
+        let files = StdFiles::new(made.path());
         let path = Below::new(path).unwrap();
         let read = answered(files.read(&path, u64::MAX)).unwrap().unwrap();
         read.map(|bytes| String::from_utf8(bytes).unwrap())

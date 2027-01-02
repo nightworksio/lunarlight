@@ -7,7 +7,7 @@ use lunarlight_files::{EntryKind, FilesError, FilesErrorKind, Kept, Place};
 use rustix::fs::{CWD, Mode, OFlags, openat};
 
 use super::{at, entered, exists, list, modified, told, whole};
-use crate::Directory;
+use crate::StdFiles;
 use crate::tests::{below, project, scratch, shown, untouched};
 use crate::unix::tests::pipe;
 
@@ -24,13 +24,13 @@ fn too_long() -> String {
 #[test]
 fn a_file_and_a_directory_stand_at_their_names_and_nothing_at_any_other() {
     let (_dir, root, _elsewhere) = project("exists");
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     assert_eq!(files.exists_blocking(&below("config/kept.json")), Ok(true));
     assert_eq!(files.exists_blocking(&below("config")), Ok(true));
     assert_eq!(files.exists_blocking(&below("config/absent")), Ok(false));
     assert_eq!(files.exists_blocking(&below("nowhere/absent")), Ok(false));
     assert_eq!(
-        Directory::new(root.join("absent")).exists_blocking(&below("kept")),
+        StdFiles::new(root.join("absent")).exists_blocking(&below("kept")),
         Ok(false)
     );
 }
@@ -41,7 +41,7 @@ fn a_link_or_a_pipe_at_the_name_is_refused_and_never_opened() {
     symlink(elsewhere.join("kept.json"), root.join("pointer")).unwrap();
     symlink(&elsewhere, root.join("linked")).unwrap();
     pipe(&root.join("pipe"));
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
 
     let link = files.exists_blocking(&below("pointer")).unwrap_err();
     assert_eq!(
@@ -78,7 +78,7 @@ fn a_link_or_a_pipe_at_the_name_is_refused_and_never_opened() {
 #[test]
 fn a_look_the_platform_refuses_says_so() {
     let (_dir, root, _elsewhere) = project("exists-refused");
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     let long = below(&format!("config/{}", too_long()));
     assert_eq!(
         reason(files.exists_blocking(&long)),
@@ -98,7 +98,7 @@ fn a_link_swapped_in_at_the_name_after_its_directory_was_reached_is_refused() {
         std::fs::rename(root.join("config/kept.json"), &aside).unwrap();
         symlink(elsewhere.join("kept.json"), root.join("config/kept.json")).unwrap();
     };
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     let seen = exists(&files, &below("config/kept.json"), &swap);
     assert_eq!(reason(seen), FilesErrorKind::Escaped);
     assert!(untouched(&elsewhere));
@@ -113,7 +113,7 @@ fn a_link_swapped_in_above_after_it_was_reached_shows_nothing_outside() {
         std::fs::rename(root.join("config"), &aside).unwrap();
         symlink(&elsewhere, root.join("config")).unwrap();
     };
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     assert_eq!(
         exists(&files, &below("config/only-there"), &swap),
         Ok(false)
@@ -126,7 +126,7 @@ fn a_link_swapped_in_above_after_it_was_reached_shows_nothing_outside() {
 #[test]
 fn a_time_is_told_as_the_platform_keeps_it_before_1970_too() {
     let (_dir, root, _elsewhere) = project("modified");
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     let kept = below("config/kept.json");
     let file = std::fs::File::options()
         .write(true)
@@ -154,7 +154,7 @@ fn a_link_swapped_in_at_the_name_is_told_no_time() {
         std::fs::rename(root.join("config/kept.json"), &aside).unwrap();
         symlink(elsewhere.join("kept.json"), root.join("config/kept.json")).unwrap();
     };
-    let told = modified(&Directory::new(&root), &below("config/kept.json"), &swap);
+    let told = modified(&StdFiles::new(&root), &below("config/kept.json"), &swap);
     assert_eq!(reason(told), FilesErrorKind::Escaped);
 }
 
@@ -199,7 +199,7 @@ fn a_directory_is_listed_by_name_with_what_stands_at_each_and_nothing_followed()
     symlink(&elsewhere, root.join("linked")).unwrap();
     symlink(elsewhere.join("kept.json"), root.join("a-pointer")).unwrap();
     pipe(&root.join("pipe"));
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
 
     let listed = files.list_blocking(Place::Root, 6).unwrap().unwrap();
 
@@ -226,7 +226,7 @@ fn a_directory_is_listed_by_name_with_what_stands_at_each_and_nothing_followed()
 #[test]
 fn a_listing_takes_at_most_its_bound() {
     let dir = scratch("list-bound");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     for name in ["a", "b", "c"] {
         std::fs::write(dir.path().join(name), name).unwrap();
     }
@@ -259,7 +259,7 @@ fn a_listing_takes_at_most_its_bound() {
 fn what_is_no_directory_is_not_listed() {
     let (_dir, root, elsewhere) = project("list-refused");
     symlink(&elsewhere, root.join("linked")).unwrap();
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     for (at, why) in [
         ("config/absent", None),
         ("nowhere/absent", None),
@@ -278,10 +278,10 @@ fn what_is_no_directory_is_not_listed() {
         }
     }
     assert_eq!(
-        Directory::new(root.join("absent")).list_blocking(Place::Root, 8),
+        StdFiles::new(root.join("absent")).list_blocking(Place::Root, 8),
         Ok(None)
     );
-    let file_root = Directory::new(root.join("config/kept.json")).list_blocking(Place::Root, 8);
+    let file_root = StdFiles::new(root.join("config/kept.json")).list_blocking(Place::Root, 8);
     let refused = file_root.unwrap_err();
     assert_eq!(
         (refused.reason(), refused.path()),
@@ -297,7 +297,7 @@ fn a_name_that_is_no_text_refuses_the_listing() {
     if std::fs::write(unnamed, "x").is_err() {
         return;
     }
-    let refused = Directory::new(dir.path())
+    let refused = StdFiles::new(dir.path())
         .list_blocking(Place::Root, 8)
         .unwrap_err();
     assert_eq!(refused.reason(), FilesErrorKind::Refused);
@@ -316,7 +316,7 @@ fn a_directory_swapped_for_a_link_after_it_was_reached_lists_what_was_reached() 
         symlink(&elsewhere, root.join("config")).unwrap();
     };
     let config = below("config");
-    let listed = list(&Directory::new(&root), Place::Below(&config), 8, &swap)
+    let listed = list(&StdFiles::new(&root), Place::Below(&config), 8, &swap)
         .unwrap()
         .unwrap();
     assert_eq!(shown(&listed), [("kept.json", EntryKind::File)]);
@@ -341,7 +341,7 @@ fn a_name_taken_away_since_it_was_read_is_not_listed_and_a_refused_look_is_said(
 #[test]
 fn a_time_before_now_is_told_of_a_file_just_written() {
     let dir = scratch("modified-now");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     files
         .write_blocking(&below("kept"), b"x", Kept::OWNER)
         .unwrap();

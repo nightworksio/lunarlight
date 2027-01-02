@@ -22,7 +22,7 @@ use super::{
     step, stepped, stepped_from, walked,
 };
 use crate::aside::{Misplaced, OWNERS, Plan, Restored, joined};
-use crate::{Directory, failed, found};
+use crate::{StdFiles, failed, found};
 
 /// The calls by which what is aside is made. Each directory in it is flushed
 /// once, when all it holds is there, and not for each name.
@@ -62,7 +62,7 @@ impl Hidden {
     /// A directory made under a hidden name in the deepest on the way to
     /// `into` that is there; nothing where that name is taken.
     pub(crate) fn make(
-        directory: &Directory,
+        directory: &StdFiles,
         into: Place<'_>,
         kept: Kept,
     ) -> Result<Option<Self>, FilesError> {
@@ -71,7 +71,7 @@ impl Hidden {
 
     /// [`Hidden::make`], through `calls`.
     fn make_through(
-        directory: &Directory,
+        directory: &StdFiles,
         into: Place<'_>,
         kept: Kept,
         calls: &Calls<'_>,
@@ -325,7 +325,7 @@ fn emptied(here: &OwnedFd, deep: usize) -> rustix::io::Result<()> {
 /// was changed before `before`, and answers whether it did: one directory,
 /// looked at and emptied by one handle.
 pub(crate) fn take_old(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     before: SystemTime,
 ) -> Result<bool, FilesError> {
@@ -334,7 +334,7 @@ pub(crate) fn take_old(
 
 /// [`take_old`], with `meanwhile` run between looking at it and emptying it.
 fn take_old_through(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     before: SystemTime,
     meanwhile: &dyn Fn(),

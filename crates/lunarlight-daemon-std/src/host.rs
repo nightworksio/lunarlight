@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use lunarlight_clock::Timer;
 use lunarlight_daemon::{Installer, Manager, Name, Scope};
-use lunarlight_files_std::Directory;
+use lunarlight_files_std::StdFiles;
 use lunarlight_said::Message;
 use lunarlight_withheld::Quoted;
 
@@ -55,7 +55,7 @@ pub fn installer<T: Timer>(
     owner: Name,
     scope: Scope,
     timer: T,
-) -> Result<Installer<Directory, StdCommands, T>, ManagerError> {
+) -> Result<Installer<StdFiles, StdCommands, T>, ManagerError> {
     #[cfg(unix)]
     let person = rustix::process::getuid().as_raw();
     // Windows has no number for whoever runs this, and nothing asks for one
@@ -73,7 +73,7 @@ fn over<T: Timer>(
     directory: &Path,
     owner: Name,
     timer: T,
-) -> Result<Installer<Directory, StdCommands, T>, ManagerError> {
+) -> Result<Installer<StdFiles, StdCommands, T>, ManagerError> {
     // The directory of the machine's own definitions comes with its manager,
     // and so does Task Scheduler's.
     if matches!(
@@ -87,7 +87,7 @@ fn over<T: Timer>(
         .to_str()
         .ok_or(ManagerError::Unwritable)?
         .to_owned();
-    let (files, programs) = (Directory::new(directory), StdCommands::new());
+    let (files, programs) = (StdFiles::new(directory), StdCommands::new());
     Ok(Installer::new(
         manager, owner, files, shown, programs, timer,
     ))

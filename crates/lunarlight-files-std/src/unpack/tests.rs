@@ -76,7 +76,7 @@ fn each_below(paths: &[&str]) -> Vec<Below> {
 #[test]
 fn an_archive_is_unpacked_into_its_files_and_directories() {
     let dir = scratch("unpack-whole");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let packed = archive(&[
         directory("app/"),
         file("app/a.txt", b"first"),
@@ -104,7 +104,7 @@ fn an_archive_is_unpacked_into_its_files_and_directories() {
 #[test]
 fn an_archive_of_nothing_makes_nothing() {
     let dir = scratch("unpack-nothing");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
 
     let unpacked = files.unpack(&archive(&[]), Place::Root, Unpack::new());
 
@@ -115,7 +115,7 @@ fn an_archive_of_nothing_makes_nothing() {
 #[test]
 fn an_archive_is_unpacked_below_the_place_it_is_handed() {
     let dir = scratch("unpack-place");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let into = below("releases/one");
     let packed = archive(&[directory("bin/"), file("bin/tool", b"#!")]);
 
@@ -132,7 +132,7 @@ fn an_archive_is_unpacked_below_the_place_it_is_handed() {
 #[test]
 fn a_name_that_is_taken_ends_the_unpacking_and_is_left_as_it_is() {
     let dir = scratch("unpack-taken");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     std::fs::write(dir.path().join("b"), "kept").unwrap();
     let packed = archive(&[file("a", b"new"), file("b", b"new"), file("c", b"new")]);
 
@@ -148,7 +148,7 @@ fn a_name_that_is_taken_ends_the_unpacking_and_is_left_as_it_is() {
 #[test]
 fn a_name_that_is_taken_is_written_over_where_the_caller_says_so() {
     let dir = scratch("unpack-replace");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     std::fs::write(dir.path().join("b"), "kept").unwrap();
     let packed = archive(&[file("a", b"new"), file("b", b"newer"), file("c", b"new")]);
 
@@ -166,13 +166,13 @@ fn a_path_named_twice_is_refused_at_the_second_unless_files_are_replaced() {
     let packed = archive(&[file("a", b"first"), file("a", b"second")]);
 
     let dir = scratch("unpack-twice");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let refused = files.unpack(&packed, Place::Root, Unpack::new());
     assert_eq!(refused, Err(UnpackError::Taken(below("a"))));
     assert_eq!(names(dir.path()), Vec::<String>::new());
 
     let dir = scratch("unpack-twice-replaced");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let unpacked = files
         .unpack(&packed, Place::Root, Unpack::new().replacing(true))
         .unwrap();
@@ -191,7 +191,7 @@ fn an_archive_with_a_link_a_device_or_a_pipe_is_refused_before_anything_is_made(
     ];
     for kind in kinds {
         let dir = scratch(&format!("unpack-other-{}", kind.name()));
-        let files = Directory::new(dir.path());
+        let files = StdFiles::new(dir.path());
         let packed = archive(&[file("a", b"a"), other("b/other", kind), file("c", b"c")]);
 
         let refused = files.unpack(&packed, Place::Root, Unpack::new());
@@ -208,7 +208,7 @@ fn an_archive_with_a_link_a_device_or_a_pipe_is_refused_before_anything_is_made(
 #[test]
 fn a_link_a_device_and_a_pipe_are_passed_over_and_told_where_the_caller_says_so() {
     let dir = scratch("unpack-passed");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let packed = archive(&[
         file("a", b"a"),
         other("soft", EntryKind::SymbolicLink),
@@ -247,7 +247,7 @@ fn an_archive_that_is_not_read_makes_nothing() {
     let dir = scratch("unpack-hostile");
     let root = dir.path().join("root");
     std::fs::create_dir(&root).unwrap();
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     // The second header is the third block: one that names `xx/outside`
     // is made to name a path no entry that is written has.
     let two = archive(&[file("a", b"a"), file("xx/outside", b"x")]);
@@ -276,7 +276,7 @@ fn an_archive_that_is_not_read_makes_nothing() {
 #[test]
 fn an_archive_is_read_within_the_limits_the_caller_names() {
     let dir = scratch("unpack-limits");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let packed = archive(&[file("a", b"a"), file("b", b"b")]);
     let one = Unpack::new().limits(Limits::new().entries(1));
     let two = Unpack::new().limits(Limits::new().entries(2));
@@ -304,7 +304,7 @@ fn the_first_segments_of_every_path_are_left_out_where_the_caller_says_so() {
     ]);
 
     let dir = scratch("unpack-strip-one");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let unpacked = files
         .unpack(&packed, Place::Root, Unpack::new().stripping(1))
         .unwrap();
@@ -320,7 +320,7 @@ fn the_first_segments_of_every_path_are_left_out_where_the_caller_says_so() {
     assert_eq!(text(&dir.path().join("d/b")), "b");
 
     let dir = scratch("unpack-strip-two");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let into = below("into");
     let unpacked = files
         .unpack(&packed, Place::Below(&into), Unpack::new().stripping(2))
@@ -347,7 +347,7 @@ fn a_name_not_every_file_system_takes_is_refused_unless_the_caller_takes_any() {
     ];
     for (at, (path, segment)) in cases.into_iter().enumerate() {
         let dir = scratch(&format!("unpack-portable-{at}"));
-        let files = Directory::new(dir.path());
+        let files = StdFiles::new(dir.path());
         let packed = archive(&[file("fine", b"f"), file(path, b"x")]);
 
         let refused = files.unpack(&packed, Place::Root, Unpack::new());
@@ -377,7 +377,7 @@ fn a_name_not_every_file_system_takes_is_refused_unless_the_caller_takes_any() {
     }
     // The place unpacked into is held to the same names with the path.
     let dir = scratch("unpack-portable-place");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let into = below("a\u{202e}b");
     let packed = archive(&[file("fine", b"f")]);
     let refused = files.unpack(&packed, Place::Below(&into), Unpack::new());
@@ -398,7 +398,7 @@ fn a_name_that_is_not_seen_as_it_is_written_is_refused_on_every_platform() {
     ];
     for (at, (path, segment)) in cases.into_iter().enumerate() {
         let dir = scratch(&format!("unpack-unseen-{at}"));
-        let files = Directory::new(dir.path());
+        let files = StdFiles::new(dir.path());
         let packed = archive(&[file("fine", b"f"), file(path, b"x")]);
 
         let refused = files.unpack(&packed, Place::Root, Unpack::new());
@@ -430,7 +430,7 @@ fn a_name_of_any_script_is_unpacked_unless_the_caller_asks_for_ascii() {
         "\u{ff23}\u{ff2f}\u{ff2e}",
     ];
     let dir = scratch("unpack-scripts");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let entries: Vec<Entry<'_>> = paths.iter().map(|path| file(path, b"x")).collect();
     let packed = archive(&entries);
 
@@ -445,7 +445,7 @@ fn a_name_of_any_script_is_unpacked_unless_the_caller_asks_for_ascii() {
     // made of an archive with any other name.
     for (at, path) in paths.into_iter().enumerate() {
         let dir = scratch(&format!("unpack-ascii-{at}"));
-        let files = Directory::new(dir.path());
+        let files = StdFiles::new(dir.path());
         let packed = archive(&[file("fine", b"f"), file(path, b"x")]);
         let strict = Unpack::new().names(Names::Portable);
         let refused = files.unpack(&packed, Place::Root, strict);
@@ -465,7 +465,7 @@ fn two_names_the_disk_holds_to_be_one_file_never_leave_the_second_over_the_first
     let pairs = [("Readme", "README"), ("caf\u{e9}", "cafe\u{301}")];
     for (at, (first, second)) in pairs.into_iter().enumerate() {
         let dir = scratch(&format!("unpack-one-file-{at}"));
-        let files = Directory::new(dir.path());
+        let files = StdFiles::new(dir.path());
         let packed = archive(&[file(first, b"first"), file(second, b"second")]);
 
         let unpacked = files.unpack(&packed, Place::Root, Unpack::new());
@@ -488,7 +488,7 @@ fn two_names_the_disk_holds_to_be_one_file_never_leave_the_second_over_the_first
         // Where the caller has files replaced, the last one named is
         // what its own name reads, on either disk.
         let dir = scratch(&format!("unpack-one-file-replaced-{at}"));
-        let files = Directory::new(dir.path());
+        let files = StdFiles::new(dir.path());
         let replacing = Unpack::new().replacing(true);
         let made = files.unpack(&packed, Place::Root, replacing).unwrap();
         assert_eq!(made.files(), each_below(&[first, second]));
@@ -526,7 +526,7 @@ fn a_path_is_read_by_the_platform_s_own_rules_whatever_names_are_asked_for() {
 #[test]
 fn a_gzipped_archive_is_read_out_within_bounds_and_unpacked_in_one_call() {
     let dir = scratch("unpack-gzip");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let tar = archive(&[directory("d/"), file("d/a", b"first"), file("b", b"second")]);
     let packed = gzipped(&tar);
     let own = lunarlight_gzip::Limits::new().ratio(2);
@@ -591,7 +591,7 @@ fn the_tar_limits_bound_what_is_read_out_of_gzip_and_hold_again_after() {
     // An archive larger than the tar limits take is refused as it is read
     // out, and one within them is held to them again by tar.
     let dir = scratch("unpack-gzip-limits");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let big = vec![b'x'; 20_000];
     let packed = gzipped(&archive(&[file("big", &big)]));
     let gzip = own.ratio(2);
@@ -627,7 +627,7 @@ fn the_tar_limits_bound_what_is_read_out_of_gzip_and_hold_again_after() {
 #[test]
 fn a_directory_named_where_a_file_stands_is_refused_and_nothing_is_made() {
     let dir = scratch("unpack-file-in-the-way");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let packed = archive(&[file("a", b"a"), directory("a/"), file("b", b"b")]);
 
     let refused = files
@@ -646,7 +646,7 @@ fn a_directory_named_where_a_file_stands_is_refused_and_nothing_is_made() {
 #[test]
 fn a_directory_that_is_already_there_is_told_and_left() {
     let dir = scratch("unpack-directory-there");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     std::fs::create_dir(dir.path().join("d")).unwrap();
     std::fs::write(dir.path().join("d/kept"), "kept").unwrap();
     let packed = archive(&[directory("d/"), file("d/new", b"new")]);
@@ -789,7 +789,7 @@ fn only_whether_a_file_is_run_is_taken_from_an_archives_mode() {
 fn a_directory_that_is_to_be_there_is_held_to_be_where_none_is_made_for_a_file() {
     let dir = scratch("unpack-unmade");
     std::fs::create_dir(dir.path().join("there")).unwrap();
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let how = Unpack::new().kept(Kept::SHARED.making(false));
     let unpacked = |entries: &[Entry<'_>]| files.unpack(&archive(entries), Place::Root, how);
     let refused = unpacked(&[file("missing/a", b"a")]).unwrap_err();

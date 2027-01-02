@@ -3,7 +3,7 @@
 Layer 3, edges, adapter: the `Files` port of `lunarlight-files` over a
 directory of the host's file system.
 
-`Directory` is rooted at a directory the caller names and trusts, and
+`StdFiles` is rooted at a directory the caller names and trusts, and
 reaches nothing outside it. The root is opened as it is named, links in
 its own path included; every step below it is opened through the handle
 of the one above it and never through a link, so a link put on the way,
@@ -18,7 +18,7 @@ later may pass; every other is refused in its words.
   and reads at most the bound it is handed, refusing a larger file
   rather than cutting it short. A file with more than one name is
   refused unless the caller lets it be read
-  (`Directory::refusing_hard_links`): a hard link is a way to hand a
+  (`StdFiles::refusing_hard_links`): a hard link is a way to hand a
   reader a file it may read and the link's writer may not.
 - A write makes a new file under a hidden name of its own beside the
   target, gives it its mode exactly, flushes it, renames it over the
@@ -42,13 +42,13 @@ later may pass; every other is refused in its words.
   that was put at a name meanwhile is given away.
 - The hidden name is `.<name>.<writer>.<process>.<count>.writing`, the
   file's own name cut where that would be too long. The writer is who
-  `Directory::writing_as` says the program is, and `_` where nothing
+  `StdFiles::writing_as` says the program is, and `_` where nothing
   does. No file is written, made or moved to a name of that form, so
   nobody's file is taken for one.
 - One left by a process that died mid-write holds a copy of what it was
-  writing, made as the write asked. `Directory::sweep_blocking` takes
+  writing, made as the write asked. `StdFiles::sweep_blocking` takes
   away, once it is old, one of the program's own writer: another's stays,
-  unless `Directory::sweeping_every_writer` asks for them all.
+  unless `StdFiles::sweeping_every_writer` asks for them all.
 - A file staged is written a piece at a time under such a name, held open
   beside its place, and lands as a write does: flushed, renamed over the
   target, and its directory flushed. One let go of before is taken away at
@@ -61,7 +61,7 @@ later may pass; every other is refused in its words.
 - A removal takes the name away through its directory's handle, and flushes
   the directory.
 - A file is written over where it stands by
-  `Directory::overwrite_blocking` alone, for one that cannot be
+  `StdFiles::overwrite_blocking` alone, for one that cannot be
   replaced: through no link, once its handle is known to be of a plain
   file. That one write may be seen half done.
 - A file made only where none is is written whole under a hidden name,
@@ -86,7 +86,7 @@ later may pass; every other is refused in its words.
 - A listing reads the names of a directory reached as every step is,
   holds them to a bound as it reads, and names what stands at each
   without following it. One of a directory with a name that is no text is
-  refused, unless `Directory::with_no_text` has such a name passed
+  refused, unless `StdFiles::with_no_text` has such a name passed
   over or told.
 - A walk lists the directory and, where it goes deep, each directory
   below it in turn, and names the files in the order of the bytes of
@@ -99,14 +99,14 @@ later may pass; every other is refused in its words.
   refuse it. The cursor of a page is bound to the root's
   path as it was given, which is written in no cursor.
 
-Beside the ports, `Directory::create_open` makes a file only where none
+Beside the ports, `StdFiles::create_open` makes a file only where none
 is and hands back its handle, for a caller that writes more than it
 holds in memory. That file stands at its name from the start and fills
 as it is written, so a reader may see part of it.
 
-`Directory::unpack` unpacks a tar archive below the directory, or
+`StdFiles::unpack` unpacks a tar archive below the directory, or
 a gzipped one where the caller says so, read out of gzip within bounds
-first. `Directory::unpacking` takes one as it arrives, by the same rules.
+first. `StdFiles::unpacking` takes one as it arrives, by the same rules.
 
 Either puts all of an archive in its place, or nothing. Each entry is made
 under a hidden directory first, where nobody else reads it, and is moved
@@ -166,7 +166,7 @@ the name, and none shows a file half written.
    - So is a file made new, in a directory somebody else may write: a name of
      theirs could pass for the hidden one. Whoever keeps files such a directory
      shares, as a claim of several users, reads them with
-     `Directory::refusing_hard_links``(false)`.
+     `StdFiles::refusing_hard_links``(false)`.
 2. **The name taken first**, by an empty file or directory made only
    where nothing stands, and then the rename over that. It is for a
    directory, which has no hard links, and for a file system without

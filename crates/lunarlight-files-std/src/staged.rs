@@ -10,18 +10,18 @@ use lunarlight_files::{
 };
 
 use crate::hidden::{unhidden, writer_of};
-use crate::{Directory, failed, platform};
+use crate::{StdFiles, failed, platform};
 
 /// How many levels below the root a sweep looks: past any tree a program
 /// keeps, and a bound all the same.
 const MOST_DEPTH: usize = 256;
 
-/// A file being written below a [`Directory`], which
-/// [`Directory::stage_blocking`] made: under a hidden name beside its place,
+/// A file being written below a [`StdFiles`], which
+/// [`StdFiles::stage_blocking`] made: under a hidden name beside its place,
 /// held open, until it lands.
 ///
 /// Let go of before it landed, it is taken away at once. A process that dies
-/// leaves it, and [`Directory::sweep_blocking`] takes it away.
+/// leaves it, and [`StdFiles::sweep_blocking`] takes it away.
 pub struct StagedFile {
     path: Below,
     /// The file, until it landed or was given up on.
@@ -126,7 +126,7 @@ fn flushed_or_not(removed: Result<bool, FilesError>) -> Result<bool, FilesError>
     }
 }
 
-impl Directory {
+impl StdFiles {
     /// Whether a sweep takes away a file called `name`, once it is old.
     fn sweeps(&self, name: &str) -> bool {
         writer_of(name).is_some_and(|by| self.every || self.writer.as_deref() == Some(by))
@@ -227,7 +227,7 @@ impl Directory {
     }
 }
 
-impl StagedFiles for Directory {
+impl StagedFiles for StdFiles {
     fn stage(
         &self,
         path: &Below,

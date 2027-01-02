@@ -4,7 +4,7 @@
 
 #[cfg(test)]
 mod conformance {
-    use lunarlight_files_std::Directory;
+    use lunarlight_files_std::StdFiles;
     use lunarlight_testkit::conformance::{
         files_conformance, opened_conformance, staged_conformance,
     };
@@ -13,7 +13,7 @@ mod conformance {
     #[test]
     fn a_directory_passes_again_and_again() {
         let made = Scratch::new("lunarlight-files-std-conformance").unwrap();
-        let files = Directory::new(made.path());
+        let files = StdFiles::new(made.path());
         for _ in 0..2 {
             assert_eq!(answered(files_conformance().run(&files)).unwrap(), Ok(()));
             assert_eq!(answered(staged_conformance().run(&files)).unwrap(), Ok(()));

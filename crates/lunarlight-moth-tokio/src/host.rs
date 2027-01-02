@@ -11,7 +11,7 @@ use lunarlight_clock::{Clock as _, SystemClock};
 use lunarlight_egress::Egress;
 use lunarlight_egress_reqwest::ReqwestHttp;
 use lunarlight_egress_tokio::{SystemResolver, TokioDialer};
-use lunarlight_files_std::Directory;
+use lunarlight_files_std::StdFiles;
 use lunarlight_ledger::Ledger;
 use lunarlight_log::Line;
 use lunarlight_moth::{App, Hold, Runs};
@@ -181,7 +181,7 @@ impl Host {
     /// own left from what another program is writing.
     #[must_use]
     pub fn files(&self, root: impl Into<PathBuf>) -> TokioFiles {
-        TokioFiles::new(Directory::new(root))
+        TokioFiles::new(StdFiles::new(root))
     }
 
     /// Its clock: the machine's.
