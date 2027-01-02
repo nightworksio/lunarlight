@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import pickle
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -15,7 +16,7 @@ from lunarlight.secret import Secret
 from lunarlight_testing import raising
 
 VALUE = "not-a-real-token-made-for-this-test"
-AT = "2026-12-14T13:00:00Z"
+AT = datetime(2026, 12, 14, 13, tzinfo=UTC)
 RULES = Rules(issuers=["https://issuer.example"], audiences=["app"], access_token=Secret(VALUE))
 
 
@@ -59,7 +60,7 @@ def test_no_traceback_of_a_refusal_shows_a_credential(call: Callable[[], object]
 
 
 def test_no_traceback_of_a_clock_that_raises_shows_a_credential() -> None:
-    def stopped() -> str:
+    def stopped() -> datetime:
         raise OSError("the clock is not reachable")
 
     calls: list[Callable[[], object]] = [

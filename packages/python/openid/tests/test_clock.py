@@ -20,11 +20,11 @@ KEYS = '{"keys":[]}'
 class Counted:
     """A clock stopped at ``at``, which counts how often it is asked."""
 
-    def __init__(self, at: datetime | str) -> None:
+    def __init__(self, at: datetime) -> None:
         self.at = at
         self.asked = 0
 
-    def __call__(self) -> datetime | str:
+    def __call__(self) -> datetime:
         self.asked += 1
         return self.at
 
@@ -37,14 +37,13 @@ CHECKS: dict[str, Callable[[Clock], object]] = {
 
 @pytest.mark.parametrize("name", list(CHECKS))
 def test_every_check_asks_its_clock_once(name: str) -> None:
-    for at in (AT, "2027-01-15T08:00:00Z"):
-        clock = Counted(at)
-        with pytest.raises(Refused) as refused:
-            CHECKS[name](clock)
-        assert refused.value.reason == "malformed"
-        assert isinstance(refused.value.what, str)
-        assert refused.value.timing is None
-        assert clock.asked == 1
+    clock = Counted(AT)
+    with pytest.raises(Refused) as refused:
+        CHECKS[name](clock)
+    assert refused.value.reason == "malformed"
+    assert isinstance(refused.value.what, str)
+    assert refused.value.timing is None
+    assert clock.asked == 1
 
 
 @pytest.mark.parametrize("name", list(CHECKS))
@@ -54,6 +53,13 @@ def test_a_clock_that_tells_no_instant_is_refused_before_the_engine_is_asked(nam
         with pytest.raises(ValueError, match="no instant"):
             CHECKS[name](clock)
         assert clock.asked == 1
+
+
+@pytest.mark.parametrize("name", list(CHECKS))
+def test_a_clock_past_the_last_instant_is_refused(name: str) -> None:
+    with pytest.raises(ValueError, match=r".") as refused:
+        CHECKS[name](lambda: datetime.max.replace(tzinfo=UTC))
+    assert not isinstance(refused.value, Refused)
 
 
 def test_what_a_clock_raises_is_raised_from_the_check() -> None:

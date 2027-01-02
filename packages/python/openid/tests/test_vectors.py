@@ -9,6 +9,7 @@ token whose vector says ``screen`` is screened first, with no keys."""
 from __future__ import annotations
 
 import ast
+from datetime import datetime
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
@@ -38,9 +39,9 @@ RULED: tuple[str, ...] = (
 
 
 def stopped(given: dict[str, Any]) -> Clock:
-    """A clock stopped at the vector's ``now``, as its text, which keeps a
-    precision past the microsecond."""
-    told: str = given["now"]
+    """A clock stopped at the vector's ``now``, which RFC 3339 writes in
+    either case of its letters."""
+    told = datetime.fromisoformat(given["now"].upper())
     return lambda: told
 
 

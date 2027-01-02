@@ -38,9 +38,9 @@ name no `sub` or `iat`.
   as JWS names it.
 
 Every check reads the time through its `clock`, a `Clock`: a function of
-nothing that answers a `datetime` with its offset from UTC, or the RFC
-3339 text of one. It is asked once, and it is the host's clock where none
-is given.
+nothing that answers a `datetime` with its offset from UTC, of which a part
+of a millisecond is cut toward the past. It is asked once, and it is the
+host's clock where none is given.
 
 A refusal raises `Refused`, by a `Reason` every language shares, with
 `what` it is about and the `Timing` that is not accepted. Every answer is

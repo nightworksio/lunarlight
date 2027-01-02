@@ -29,8 +29,8 @@ from enum import Enum, StrEnum
 from typing import Any, Final, NamedTuple, TypeAlias, final
 
 import lunarlight_native
-from lunarlight.secret import Secret, instant
-from lunarlight_native import Failed, Refusal, Refusing, shown, whole
+from lunarlight.secret import Secret
+from lunarlight_native import Failed, Refusal, Refusing, instant_written, moment_of, shown, whole
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -138,27 +138,15 @@ _REFUSALS: Final[Mapping[str, Callable[[Failed], Refused]]] = {reason.value: _re
 _refusing: Final = Refusing(_REFUSALS)
 
 
-Clock: TypeAlias = Callable[[], datetime | str]
+Clock: TypeAlias = Callable[[], datetime]
 """What a check reads the time from: called with nothing, it answers the
-instant it is, a ``datetime`` with its offset from UTC or the RFC 3339
-text of one, which keeps a precision past the microsecond."""
+instant it is, a ``datetime`` with its offset from UTC, of which a part of a
+millisecond is cut toward the past."""
 
 
 def _now() -> datetime:
     """The host's clock, which a check reads where it is handed none."""
     return datetime.now(UTC)
-
-
-def _told(clock: Clock) -> str:
-    """The instant ``clock`` tells, as the engine reads one, RFC 3339: a
-    ``datetime`` with its offset from UTC, refused without one as
-    :func:`~lunarlight.secret.instant` refuses it, or the text of one.
-    Every check calls this once, so that one check judges every time it
-    holds by one instant."""
-    moment = clock()
-    if isinstance(moment, str):
-        return moment
-    return instant(moment).isoformat()
 
 
 def is_algorithm(name: str) -> bool:
@@ -200,7 +188,7 @@ class IdToken:
         token._native = held
         token._said = json.loads(held.said())
         token._id = held.id()
-        token._until = datetime.fromisoformat(held.until())
+        token._until = moment_of(held.until())
         return token
 
     @property
@@ -316,7 +304,7 @@ def _presented(token: Secret, rules: Rules, clock: Clock, secrets: list[Secret])
         "token": _lent(token, secrets),
         "issuers": list(rules.issuers),
         "audiences": list(rules.audiences),
-        "now": _told(clock),
+        "now": instant_written(clock()),
     }
     for name, value in (("nonce", rules.nonce), ("access_token", rules.access_token), ("code", rules.code)):
         if not isinstance(value, Unasked):
