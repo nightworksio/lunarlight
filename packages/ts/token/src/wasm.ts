@@ -178,9 +178,10 @@ function handable(text: string): string {
  * neither end, and one read at the last has expired, as the package's own code answers.
  */
 function told(clock: Clock): Instant {
-    const now = clock.now();
-    const at = Math.max(now.getTime(), EARLIEST_TIMESTAMP_MILLIS);
-    return instantOf(new Date(at <= LATEST_TIMESTAMP_MILLIS ? at : LATEST_TIMESTAMP_MILLIS));
+    const now = clock.now().getTime();
+    const at = Number.isNaN(now) ? LATEST_TIMESTAMP_MILLIS : now;
+    const last = Math.min(at, LATEST_TIMESTAMP_MILLIS);
+    return instantOf(new Date(Math.max(last, EARLIEST_TIMESTAMP_MILLIS)));
 }
 
 /** Mints a token through the module, as `Signing.mint` says. @internal */
