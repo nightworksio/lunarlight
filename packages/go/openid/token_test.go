@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nightworksio/lunarlight-go/internal/native"
 	"github.com/nightworksio/lunarlight-go/internal/vectors"
 	"github.com/nightworksio/lunarlight-go/openid"
 	"github.com/nightworksio/lunarlight-go/secret"
@@ -92,6 +93,19 @@ func TestATokenIsShownByItsIssuerAlone(t *testing.T) {
 	for _, verb := range []string{"%v", "%+v", "%s"} {
 		if shown := fmt.Sprintf(verb, token); shown != "IDToken(issuer=https://token.actions.example)" {
 			t.Errorf("%s shows %s", verb, shown)
+		}
+	}
+}
+
+// What another package of the module hands the engine as a token is a token
+// that was checked, and nothing where it is none.
+func TestACheckedTokenAloneIsLentToAnotherPackagesCalls(t *testing.T) {
+	if native.IDToken(accepted(t, "accepted")) == nil {
+		t.Error("a checked token is not lent")
+	}
+	for _, none := range []any{nil, (*openid.IDToken)(nil), "a token"} {
+		if native.IDToken(none) != nil {
+			t.Errorf("%v is lent as a token", none)
 		}
 	}
 }
