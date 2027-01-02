@@ -62,7 +62,12 @@ impl Codeowners {
     }
 
     /// The lines it skips, in the file's order.
-    pub fn skipped(&self) -> Vec<Skipped> {
+    ///
+    /// # Errors
+    ///
+    /// An `Error` where one is skipped for a reason PHP has no case for yet,
+    /// which no build of the extension's own crate does.
+    pub fn skipped(&self) -> Result<Vec<Skipped>, PhpException> {
         self.file.skipped().iter().map(Skipped::of).collect()
     }
 
