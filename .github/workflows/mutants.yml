@@ -13,6 +13,7 @@ on:
       - packages/jvm/**
       - .github/scripts/go.sh
       - .github/scripts/jvm.sh
+      - .github/scripts/steps.sh
       - .github/tools.json
       - .github/workflows/mutants.yml
   # On a preflight/* branch too, held as a pull request against main (ci.yml).

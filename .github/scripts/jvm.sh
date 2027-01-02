@@ -28,12 +28,18 @@
 #             a version of gradle/libs.versions.toml changed.
 #   With none named, wasm check package.
 #
+# A step that needs no other runs whatever another said, and the run ends red
+# with a list of those that failed (steps.sh). Without an
+# engine, where wasm failed, the steps that need it are left out.
+#
 # It needs a Java from 17 on to run Gradle, which JAVA_HOME names, and a Java
 # 11 and a Java 25 for the tests, which Gradle finds and never downloads.
 # `android` needs what android.sh does.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
+# shellcheck source=steps.sh
+. .github/scripts/steps.sh
 
 packages=packages/jvm
 # The components each engine carries. An application that takes one carries its
@@ -102,21 +108,14 @@ mutable() {
     | sed -E 's#^[a-z-]+/src/main/java/(.+)[.]java$#\1#; s#/#.#g; s#.*#&,&$*#' | paste -sd, -
 }
 
-step() {
+# What a step that needs both engines does, which the first failure in it
+# ends; in `check` Gradle goes on with every task that needs none that failed.
+done_by() {
   local name="$1"
-  echo "jvm: ${name}"
   case "$name" in
-    wasm)
-      engine phone "$phone"
-      engine full "$full"
-      ;;
-    notices)
-      noticed phone "$phone"
-      noticed full "$full"
-      ;;
     check)
       built
-      gradle check coverage
+      gradle --continue check coverage
       ;;
     mutants)
       built
@@ -160,6 +159,29 @@ step() {
       gradle --write-verification-metadata sha256 check coverage javadoc mutants \
         -Plunarlight.mutate=io.nightworks.lunarlight.secret.Secret
       ;;
+    *) return 2 ;;
+  esac
+}
+
+step() {
+  local name="$1"
+  echo "jvm: ${name}"
+  case "$name" in
+    wasm)
+      try "wasm, the phone engine" engine phone "$phone"
+      try "wasm, the full engine" engine full "$full"
+      ;;
+    notices)
+      try "notices, the phone engine's" noticed phone "$phone"
+      try "notices, the full engine's" noticed full "$full"
+      ;;
+    check | mutants | package | android | verification)
+      if passed wasm; then
+        try "$name" done_by "$name"
+      else
+        echo "jvm: ${name} is left out, as it needs both engines, which were not built"
+      fi
+      ;;
     *)
       echo "jvm: ${name} is no step; name wasm, check, mutants, package, notices, android or verification" >&2
       exit 2
@@ -172,3 +194,4 @@ steps=("$@")
 for name in "${steps[@]}"; do
   step "$name"
 done
+tried jvm

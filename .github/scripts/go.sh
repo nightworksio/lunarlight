@@ -41,11 +41,18 @@
 #   runs coverage in place of vectors, as it runs the same tests, and the
 #   mutants in shards of their own.
 #
+# A step that needs no other runs whatever another said, and the run ends red
+# with a list of those that failed (steps.sh). Without the
+# engine, where wasm failed, the steps that need it are left out, and a
+# module is written only where nothing before it failed.
+#
 # It needs the Go that packages/go/go.mod names in its toolchain line, and
 # fails on another: GOTOOLCHAIN=local keeps go from fetching one.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
+# shellcheck source=steps.sh
+. .github/scripts/steps.sh
 
 module=packages/go
 engine="${module}/internal/native/lunarlight.wasm"
@@ -81,6 +88,8 @@ held() {
 # it: the race detector and the counters of coverage make each byte cost many
 # times what it does, and would hide a text that costs seconds.
 timed() {
+  held
+  built
   (cd "$module" && go test -count=1 -run '^TestALongTextIsReadOnceWhateverItRepeats$' ./secret)
 }
 
@@ -94,6 +103,21 @@ built() {
   if [[ ! -f "$engine" ]]; then
     echo "go: ${engine} is not built; go.sh wasm builds it" >&2
     exit 1
+  fi
+}
+
+# Builds every package for each platform Go knows, and names each it does not
+# build for.
+crossed() {
+  local platform platforms missed=()
+  platforms="$(go tool dist list)"
+  while read -r platform; do
+    echo "go: ${platform}"
+    (cd "$module" && GOOS="${platform%/*}" GOARCH="${platform#*/}" go build ./...) || missed+=("$platform")
+  done <<<"$platforms"
+  if [[ "${#missed[@]}" -gt 0 ]]; then
+    echo "go: the module does not build for ${missed[*]}" >&2
+    return 1
   fi
 }
 
@@ -113,9 +137,9 @@ mutable() {
   awk -v shard="$shard" -v shards="$shards" '(NR - 1) % shards == shard' <<<"$packages"
 }
 
-step() {
+# What a step does, which the first failure in it ends.
+done_by() {
   local name="$1"
-  echo "go: ${name}"
   case "$name" in
     wasm)
       LUNARLIGHT_C_FEATURES="$carried" .github/scripts/c.sh wasm
@@ -152,7 +176,6 @@ step() {
       held
       built
       (cd "$module" && CGO_ENABLED=1 go test -race -timeout="$longest" -count=1 ./...)
-      timed
       ;;
     coverage)
       held
@@ -161,7 +184,6 @@ step() {
       packages="$(cd "$module" && go list ./... | grep -v '/internal/vectors$' | paste -sd, -)"
       profile="$(mktemp)"
       (cd "$module" && CGO_ENABLED=1 go test -race -timeout="$longest" -count=1 -coverpkg="$packages" -coverprofile="$profile" ./...)
-      timed
       total="$(cd "$module" && go tool cover -func="$profile" | awk '$1 == "total:" { print $3 }')"
       if [[ "$total" != 100.0% ]]; then
         (cd "$module" && go tool cover -func="$profile" | grep -v '100.0%$')
@@ -198,16 +220,32 @@ step() {
     cross)
       held
       built
-      local platform
-      while read -r platform; do
-        echo "go: ${platform}"
-        (cd "$module" && GOOS="${platform%/*}" GOARCH="${platform#*/}" go build ./...)
-      done < <(go tool dist list)
+      crossed
+      ;;
+    *) return 2 ;;
+  esac
+}
+
+step() {
+  local name="$1"
+  echo "go: ${name}"
+  case "$name" in
+    wasm | fmt) ;;
+    vet | staticcheck | vectors | coverage | mutants | cross)
+      if ! passed wasm; then
+        echo "go: ${name} is left out, as it needs the engine, which was not built"
+        return
+      fi
       ;;
     *)
       echo "go: there is no step ${name}" >&2
       exit 2
       ;;
+  esac
+  try "$name" done_by "$name"
+  case "$name" in
+    vectors | coverage) try "${name}, the time a long text takes" timed ;;
+    *) ;;
   esac
 }
 
@@ -249,6 +287,7 @@ while [[ "$#" -gt 0 ]]; do
       shift
       ;;
     module)
+      tried go
       assembled "${2:-}"
       shift 2
       ;;
@@ -258,3 +297,4 @@ while [[ "$#" -gt 0 ]]; do
       ;;
   esac
 done
+tried go

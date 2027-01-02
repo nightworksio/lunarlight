@@ -78,7 +78,12 @@ fi
 
 failed=0
 for features in openid redact webhook webhook-id-token webhook-sign statement session token webauthn auth webhook-id-token,webhook-sign redact,webhook; do
-  built="$(bindings/wasm/build.sh "$features")"
+  # One that does not build hides none of the others.
+  if ! built="$(bindings/wasm/build.sh "$features")"; then
+    echo "wasm ${features}: it does not build" >&2
+    failed=1
+    continue
+  fi
   size="$(gzip -9 -c "${built}/engines_bg.wasm" | wc -c | tr -d ' ')"
   most="$(budget "$features")"
   echo "wasm ${features}: ${size} bytes gzipped, of ${most}"
