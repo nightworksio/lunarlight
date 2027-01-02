@@ -33,6 +33,10 @@ pub(crate) fn tests(module: ModuleBuilder) -> ModuleBuilder {
             "Lunarlight\\Native\\Tests\\panickedOnAnotherThread",
             panicked_on_another_thread,
         ))
+        .function(FunctionBuilder::new(
+            "Lunarlight\\Native\\Tests\\panickedAndWentOn",
+            panicked_and_went_on,
+        ))
 }
 
 /// Panics in a handler of the extension's own.
@@ -57,6 +61,14 @@ extern "C" fn panicked_on_another_thread(_: &mut ExecuteData, _: &mut Zval) {
         if let Ok(thread) = thread::Builder::new().spawn(panicking) {
             let _ = thread.join();
         }
+    });
+}
+
+/// Panics in the extension's own code, which goes on and answers: the
+/// thread stays marked as one that panicked, and throws nothing for it.
+extern "C" fn panicked_and_went_on(_: &mut ExecuteData, _: &mut Zval) {
+    caught(|| {
+        let _ = unwound(|| refused(SAID));
     });
 }
 

@@ -73,6 +73,18 @@ final class FaultTest extends TestCase
         }
     }
 
+    /** An application's own exception is no fault, whatever the extension recovered from before it. */
+    public function testWhatIsThrownAfterAPanicTheExtensionRecoveredFromKeepsItsMessage(): void
+    {
+        [$answered] = Alone::ran(
+            'Lunarlight\Native\Tests\panickedAndWentOn();'
+            . ' try { throw new RuntimeException("said by the application"); }'
+            . ' catch (Throwable $thrown) { echo $thrown::class, ": ", $thrown->getMessage(); }',
+        );
+
+        self::assertSame('RuntimeException: said by the application', $answered);
+    }
+
     #[DataProvider('functions')]
     public function testAPanicWritesNothingToStandardError(string $function): void
     {

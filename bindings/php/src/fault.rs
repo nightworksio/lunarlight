@@ -356,7 +356,7 @@ pub(crate) use entries::tests;
 /// third starts a thread, as an engine may, that panics with a credential
 /// in the extension's own code, which is said in no words, and then with
 /// words of no secret outside it, which the hook before the extension's
-/// tells of.
+/// tells of. The last panics in the extension's own code, and goes on.
 mod entries;
 
 #[cfg(debug_assertions)]
