@@ -282,7 +282,8 @@ public struct Withholder: Sendable, Hashable {
     /// none, as prose keeps a path.
     private func asksAKey(_ query: [UInt8]) -> Bool {
         let isRoute = query.starts(with: "/".utf8) || query.starts(with: "!/".utf8)
-        return paired(query) != query || (!isRoute && readsAsKey(query))
+        let pairs = query.split { $0 == UInt8(ascii: "&") || $0 == UInt8(ascii: ";") }
+        return pairs.contains { joined(Array($0)) != nil } || (!isRoute && readsAsKey(query))
     }
 
     /// One word that is a whole setting, `api_key=abc123` or
