@@ -5,6 +5,8 @@ import io
 import json
 import os
 import pathlib
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -12,6 +14,13 @@ import unittest
 import zipfile
 
 from test_kit_ledger import HERE, ISOLATED, Scratch, commit, git
+
+
+# What of .github decides no proof, and what does though its name is near.
+LET_OFF = (".github/scripts/test_kit_ledger.py", ".github/scripts/test_ts_mutants.py", ".github/scripts/kit_train_case.py")
+DECIDING = (".github/scripts/ts-mutants.sh", ".github/scripts/affected.py", ".github/scripts/test_x.sh",
+            ".github/scripts/a/test_x.py", ".github/workflows/test_x.py", ".github/workflows/kit-ts.yml",
+            ".github/actions/mutants/action.yml")
 
 
 def base(case: Scratch) -> str:
@@ -209,6 +218,21 @@ class Fetch(Api):
         self.assertEqual(self.fetch().returncode, 0)
         self.assertEqual(proofs(self), ["proven-2"])
 
+    def test_what_a_night_proved_is_kept_where_a_test_of_the_scripts_changed_alone(self):
+        self.listing("rust-mutants-ledger", [self.artifact(1, self.old, "2026-12-01T00:00:00Z", {"backlog.txt": ""})])
+        self.listing("rust-mutants-ledger-proven", [
+            self.artifact(2, self.new, "2026-12-02T00:00:00Z", {"proven.txt": "x\n"})])
+        commit(self.repository, dict.fromkeys(LET_OFF, "changed"))
+        self.assertEqual(self.fetch().returncode, 0)
+        self.assertEqual(proofs(self), ["proven-2"])
+        for path in DECIDING:
+            with self.subTest(path):
+                shutil.rmtree(self.root / "ledger")
+                commit(self.repository, {path: "changed"})
+                self.assertEqual(self.fetch().returncode, 0)
+                self.assertEqual(proofs(self), [])
+                commit(self.repository, {path: None})
+
     def test_a_proof_made_under_other_ci_code_is_refused_and_a_backlog_is_not(self):
         self.listing("rust-mutants-ledger", [self.artifact(1, self.old, "2026-12-01T00:00:00Z", {"backlog.txt": ""})])
         self.listing("rust-mutants-ledger-proven", [
@@ -327,6 +351,26 @@ class Pull(Api):
                 self.made(1001, *made)
                 self.assertIn("is no run of .github/workflows/ci.yml by pull_request", self.pull().stdout)
                 self.assertEqual(proofs(self), [])
+
+    def test_a_test_of_the_scripts_that_changed_since_keeps_what_was_proved(self):
+        for path, kept in [*((path, ["proven-1"]) for path in LET_OFF), *((path, []) for path in DECIDING)]:
+            with self.subTest(path):
+                git(self.repository, "checkout", "-q", "--detach", self.first)
+                changed = commit(self.repository, {path: "changed"})
+                git(self.repository, "checkout", "-q", "--detach", self.merge(self.new, changed))
+                self.listing(self.NAME, [self.proof(1, self.first, self.earlier)])
+                run = self.fetch(PULL_HEAD=changed, PULL_BRANCH="topic")
+                self.assertEqual(run.returncode, 0, run.stderr)
+                self.assertEqual(proofs(self), kept, run.stdout)
+
+    def test_nothing_that_decides_a_proof_reads_what_is_let_off(self):
+        read = re.compile(r"(?m)^(?!\s*#).*(?:\b(?:import|from) (?:test_|kit_train_case)|(?:python3?|unittest)\b.* \S*"
+                          r"(?:test_\w+|kit_train_case)\.py)")
+        tests = {path.name for path in HERE.glob("test_*.py")} | {"kit_train_case.py"}
+        for path in sorted(HERE.parent.rglob("*")):
+            if path.is_file() and path.suffix in (".py", ".sh", ".yml") and path.name not in tests:
+                with self.subTest(path.name):
+                    self.assertIsNone(read.search(path.read_text()))
 
     def test_ci_code_that_changed_since_or_was_reverted_proves_nothing(self):
         for path in (".github/scripts/kit-ledger.py", ".github/workflows/ci.yml", ".github/actions/a/action.yml"):

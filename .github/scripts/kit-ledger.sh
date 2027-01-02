@@ -58,7 +58,10 @@
 # actions and the scripts, differs between the commit it was made at and HEAD,
 # or where a workflow of another repository that both runs called was at
 # another commit in each.
-# So a proof that CI code since reverted wrote is never taken. This is the
+# So a proof that CI code since reverted wrote is never taken. The tests of
+# the scripts are let off, `.github/scripts/test_*.py` and the module only
+# they read: no job that lists, tests or keeps a mutant runs one, so they
+# decide no proof (test_kit_proofs.py holds it). This is the
 # kit's own rule, and no caller's mutants-reached is asked of it.
 #
 # It asks the API through `gh api`, or the command KIT_LEDGER_API names,
@@ -133,12 +136,16 @@ elsewhere() {
     '[$theirs[] as [$path, $sha] | $ours[] | select(.[0] == $path and .[1] != $sha)] == []' > /dev/null
 }
 
+# What is below .github, but for the tests of the scripts, which decide no
+# proof.
+deciding=(":/.github" ":(top,exclude,glob).github/scripts/test_*.py" ":(top,exclude).github/scripts/kit_train_case.py")
+
 # Whether what decided a proof a run made at a commit is what decides this run.
 decided() {
   local run="$1" commit="$2" theirs
   [[ -n "${ours:=$(borrowed "${GITHUB_RUN_ID:?}" || true)}" ]] || return 1
   if theirs="$(borrowed "$run")" && elsewhere "$theirs" &&
-    git diff --quiet --end-of-options "$commit" HEAD -- ":/.github"; then
+    git diff --quiet --end-of-options "$commit" HEAD -- "${deciding[@]}"; then
     return
   fi
   echo "kit-ledger: what decides a proof under .github, or a workflow called, is not what it was at ${commit}, so what run ${run} proved is not taken"
