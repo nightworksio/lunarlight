@@ -105,7 +105,7 @@ source = "b6926ec3da20166e"
 
 [kind.keyless]
 message = "de handtekening van de levering noemt geen sleutel"
-state = "draft"
+state = "reviewed"
 source = "16b41d841729a7d2"
 
 [kind.impersonated]
