@@ -123,19 +123,15 @@ mod tests {
 
     #[test]
     fn a_meter_of_cumulative_points_says_how_to_make_one() {
-        for (error, what, means, todo) in [(
-            Cumulative,
-            "The meter counts cumulative points, which Analytics Engine would sum.",
-            "No metric of the meter is written.",
-            "Make the meter with `Temporality::Delta`.",
-        )] {
-            let problem = error.explain(HOST);
-            assert_eq!(problem.code(), HOST);
-            assert_eq!(
-                (problem.what(), problem.means(), problem.todo()),
-                (what, means, todo)
-            );
-            assert_eq!(problem.detail(), Some(error.to_string().as_str()));
-        }
+        let error = Cumulative;
+        let problem = error.explain(HOST);
+        assert_eq!(problem.code(), HOST);
+        assert_eq!(
+            problem.what(),
+            "The meter counts cumulative points, which Analytics Engine would sum."
+        );
+        assert_eq!(problem.means(), "No metric of the meter is written.");
+        assert_eq!(problem.todo(), "Make the meter with `Temporality::Delta`.");
+        assert_eq!(problem.detail(), Some(error.to_string().as_str()));
     }
 }
