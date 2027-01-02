@@ -291,12 +291,13 @@ function checked(key: string): void {
  * them: Go's letters and a few marks that belong to one, which Compose refuses the file for.
  */
 function isKey(key: string): boolean {
-    return /^[\p{Alphabetic}\p{N}_.[\]-]+$/u.test(key);
+    // Looked for what is none, and never read as one run, which takes stack for each letter.
+    return key !== '' && !/[^\p{Alphabetic}\p{N}_.[\]-]/u.test(key);
 }
 
 /** `key` without the `export` and the white space before it, where it has them. */
 function exported(key: string): string {
-    return /^export[ \t]+(.*)/su.exec(key)?.[1] ?? key;
+    return /^export[ \t]+(.*)/s.exec(key)?.[1] ?? key;
 }
 
 /**

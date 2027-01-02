@@ -18,6 +18,7 @@ import {
     set,
 } from '../src/index.ts';
 import { refusal } from './refusal.ts';
+import { quick } from '../../tools/quick.ts';
 
 describe('an error', () => {
     test('says where the file is the reason, in bytes, and nothing where it is not', () => {
@@ -455,4 +456,10 @@ describe('a dotted path', () => {
         expect(() => set('yaml', 'a: 1\n', ['a'], 'b', limits)).toThrow(failure);
         expect(() => new YamlOptions({ values: -1 })).toThrow(RangeError);
     });
+});
+
+test('a key of a dotenv file is read whole, however long and in whichever script', () => {
+    const key = '\u4e00'.repeat(quick(10_000_000, 100_000));
+    const limits = new Limits().bytes(100_000_000);
+    expect(Dotenv.read(`${key}=1\nexport ${key}2=2\n`, limits).get(`${key}2`)?.text).toBe('2');
 });
