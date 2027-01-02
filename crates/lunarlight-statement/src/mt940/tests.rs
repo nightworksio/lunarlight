@@ -484,7 +484,7 @@ fn the_limits_are_held() {
     };
     assert_eq!(
         read(two.as_bytes(), &entries),
-        Err(Error::TooManyEntries { limit: 1 })
+        Err(Error::TooManyEntries { most: 1 })
     );
     let exact = Options {
         limits: Limits::new().entries(2),
@@ -497,7 +497,7 @@ fn the_limits_are_held() {
     };
     assert_eq!(
         read(two.as_bytes(), &bytes),
-        Err(Error::TooLarge { limit: 10 })
+        Err(Error::TooLarge { most: 10 })
     );
     let lines = Options {
         limits: Limits::new().lines(2),
@@ -505,7 +505,7 @@ fn the_limits_are_held() {
     };
     assert_eq!(
         read(two.as_bytes(), &lines),
-        Err(Error::TooManyLines { limit: 2 })
+        Err(Error::TooManyLines { most: 2 })
     );
 }
 

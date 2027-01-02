@@ -64,12 +64,12 @@ fn refused(error: lunarlight_csv::Error) -> Error {
     let line = error.line();
     match error.reason() {
         Kind::Unclosed => Error::Malformed { line },
-        Kind::RowTooLong { most } => Error::LineTooLong { line, limit: most },
-        Kind::TooManyRows { most } => Error::TooManyLines { limit: most },
-        Kind::CellTooLong { most } => Error::FieldTooLong { line, limit: most },
-        Kind::TooManyCells { most } => Error::TooManyCells { line, limit: most },
-        Kind::TooManyFileCells { most } => Error::TooManyFileCells { limit: most },
-        Kind::TooLarge { most } => Error::TooLarge { limit: most },
+        Kind::RowTooLong { most } => Error::LineTooLong { line, most },
+        Kind::TooManyRows { most } => Error::TooManyLines { most },
+        Kind::CellTooLong { most } => Error::FieldTooLong { line, most },
+        Kind::TooManyCells { most } => Error::TooManyCells { line, most },
+        Kind::TooManyFileCells { most } => Error::TooManyFileCells { most },
+        Kind::TooLarge { most } => Error::TooLarge { most },
         _ => Error::NotText,
     }
 }
@@ -155,20 +155,20 @@ mod tests {
         );
         assert_eq!(
             rows("a\nb\nc", Delimiter::Comma, &limits),
-            Err(Error::TooManyLines { limit: 2 })
+            Err(Error::TooManyLines { most: 2 })
         );
         assert_eq!(
             rows("ab\nab,cde", Delimiter::Comma, &limits.field(9)),
-            Err(Error::LineTooLong { line: 2, limit: 4 })
+            Err(Error::LineTooLong { line: 2, most: 4 })
         );
         assert_eq!(
             rows("ab\nab,cde", Delimiter::Comma, &limits.line(9)),
-            Err(Error::FieldTooLong { line: 2, limit: 2 })
+            Err(Error::FieldTooLong { line: 2, most: 2 })
         );
         let cells = Limits::default().cells(3);
         assert_eq!(
             rows("a,b,c\nd,e,f,g", Delimiter::Comma, &cells),
-            Err(Error::TooManyCells { line: 2, limit: 3 })
+            Err(Error::TooManyCells { line: 2, most: 3 })
         );
         assert_eq!(
             rows(
@@ -176,14 +176,14 @@ mod tests {
                 Delimiter::Comma,
                 &Limits::default().file_cells(3)
             ),
-            Err(Error::TooManyFileCells { limit: 3 })
+            Err(Error::TooManyFileCells { most: 3 })
         );
         // What a text already read cannot be refused for is named all the
         // same.
         let large = Reading::new()
             .limits(lunarlight_csv::Limits::new().bytes(0))
             .text("a");
-        assert_eq!(large.map_err(refused), Err(Error::TooLarge { limit: 0 }));
+        assert_eq!(large.map_err(refused), Err(Error::TooLarge { most: 0 }));
         let not_text = Reading::new().read(b"\xFF");
         assert_eq!(not_text.map_err(refused), Err(Error::NotText));
     }

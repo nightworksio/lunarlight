@@ -34,7 +34,7 @@ pub(crate) fn refused(error: lunarlight_xml::Error) -> Error {
     match error.reason() {
         Kind::Doctype => Error::Dtd { line },
         Kind::Entity => Error::Entity { line },
-        Kind::TooDeep { limit } => Error::TooDeep { limit },
+        Kind::TooDeep { limit } => Error::TooDeep { most: limit },
         Kind::NoRoot => Error::NotThisFormat,
         // Every other way XML is broken, whatever the reader names it, is a
         // document that is not well-formed.
@@ -60,7 +60,7 @@ pub(crate) fn held(element: &Element<'_>, text: &str, limit: usize) -> Result<()
                     held = held.saturating_add(said.as_str().len());
                     if held > limit {
                         let line = line_of(text, said.outer().start);
-                        return Err(Error::FieldTooLong { line, limit });
+                        return Err(Error::FieldTooLong { line, most: limit });
                     }
                 }
                 Node::Comment(_) | Node::Instruction(_) | Node::Doctype(_) => {}

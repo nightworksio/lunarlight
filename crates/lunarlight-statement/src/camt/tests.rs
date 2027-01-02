@@ -377,17 +377,17 @@ fn the_limits_are_held() {
     ));
     let with = |limits: Limits| read(two.as_bytes(), &Options { limits, year: 2026 });
     let entries = with(Limits::new().entries(1));
-    assert_eq!(entries, Err(Error::TooManyEntries { limit: 1 }));
+    assert_eq!(entries, Err(Error::TooManyEntries { most: 1 }));
     let exact = with(Limits::new().entries(2));
     assert_eq!(exact.map(|read| read.len()), Ok(1));
     let bytes = with(Limits::new().bytes(100));
-    assert_eq!(bytes, Err(Error::TooLarge { limit: 100 }));
+    assert_eq!(bytes, Err(Error::TooLarge { most: 100 }));
     let depth = with(Limits::new().depth(4));
-    assert_eq!(depth, Err(Error::TooDeep { limit: 4 }));
+    assert_eq!(depth, Err(Error::TooDeep { most: 4 }));
     let deep_enough = with(Limits::new().depth(6));
     assert_eq!(deep_enough.map(|read| read.len()), Ok(1));
     let field = with(Limits::new().field(3));
-    assert_eq!(field, Err(Error::FieldTooLong { line: 4, limit: 3 }));
+    assert_eq!(field, Err(Error::FieldTooLong { line: 4, most: 3 }));
 }
 
 #[test]

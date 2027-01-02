@@ -6,85 +6,85 @@
 [kind.too_large]
 note = "The file is a bank's export of what came into and went out of an account."
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{the file is larger than {$limit :integer useGrouping=never} byte}}
-* {{the file is larger than {$limit :integer useGrouping=never} bytes}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{the file is larger than {$most :integer useGrouping=never} byte}}
+* {{the file is larger than {$most :integer useGrouping=never} bytes}}
 """
-arguments.limit = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
 
 [kind.line_too_long]
 note = "The file is a bank's export of what came into and went out of an account."
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{line {$line :integer useGrouping=never} is longer than {$limit :integer useGrouping=never} byte}}
-* {{line {$line :integer useGrouping=never} is longer than {$limit :integer useGrouping=never} bytes}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{line {$line :integer useGrouping=never} is longer than {$most :integer useGrouping=never} byte}}
+* {{line {$line :integer useGrouping=never} is longer than {$most :integer useGrouping=never} bytes}}
 """
 arguments.line = { kind = "whole", shown = "public" }
-arguments.limit = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
 
 [kind.too_many_lines]
 note = "The file is a bank's export of what came into and went out of an account."
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{the file has more than {$limit :integer useGrouping=never} line}}
-* {{the file has more than {$limit :integer useGrouping=never} lines}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{the file has more than {$most :integer useGrouping=never} line}}
+* {{the file has more than {$most :integer useGrouping=never} lines}}
 """
-arguments.limit = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
 
 [kind.field_too_long]
 note = "The file is a bank's export of what came into and went out of an account. A field is one value in it."
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{the field ending on line {$line :integer useGrouping=never} is longer than {$limit :integer useGrouping=never} byte}}
-* {{the field ending on line {$line :integer useGrouping=never} is longer than {$limit :integer useGrouping=never} bytes}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{the field ending on line {$line :integer useGrouping=never} is longer than {$most :integer useGrouping=never} byte}}
+* {{the field ending on line {$line :integer useGrouping=never} is longer than {$most :integer useGrouping=never} bytes}}
 """
 arguments.line = { kind = "whole", shown = "public" }
-arguments.limit = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
 
 [kind.too_many_cells]
 note = "The file is a table, a row on each line, and the header names its columns."
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{the row on line {$line :integer useGrouping=never} has more than {$limit :integer useGrouping=never} cell}}
-* {{the row on line {$line :integer useGrouping=never} has more than {$limit :integer useGrouping=never} cells}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{the row on line {$line :integer useGrouping=never} has more than {$most :integer useGrouping=never} cell}}
+* {{the row on line {$line :integer useGrouping=never} has more than {$most :integer useGrouping=never} cells}}
 """
 arguments.line = { kind = "whole", shown = "public" }
-arguments.limit = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
 
 [kind.too_many_file_cells]
 note = "The file is a table, a row on each line, and the header names its columns."
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{the file has more than {$limit :integer useGrouping=never} cell}}
-* {{the file has more than {$limit :integer useGrouping=never} cells}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{the file has more than {$most :integer useGrouping=never} cell}}
+* {{the file has more than {$most :integer useGrouping=never} cells}}
 """
-arguments.limit = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
 
 [kind.too_many_entries]
 note = "An entry is one payment to or from the account."
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{the file holds more than {$limit :integer useGrouping=never} entry}}
-* {{the file holds more than {$limit :integer useGrouping=never} entries}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{the file holds more than {$most :integer useGrouping=never} entry}}
+* {{the file holds more than {$most :integer useGrouping=never} entries}}
 """
-arguments.limit = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
 
 [kind.too_deep]
 note = "XML is a way to write a document with tags. One element may be in another."
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{the XML nests deeper than {$limit :integer useGrouping=never} element}}
-* {{the XML nests deeper than {$limit :integer useGrouping=never} elements}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{the XML nests deeper than {$most :integer useGrouping=never} element}}
+* {{the XML nests deeper than {$most :integer useGrouping=never} elements}}
 """
-arguments.limit = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
 
 [kind.unreadable]
 note = "The file is a bank's export of what came into and went out of an account. The reason is what the system said, in English."

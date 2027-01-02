@@ -26,19 +26,19 @@ pub enum Error {
     /// The input is longer than [`Limits::bytes`](crate::Limits::bytes).
     TooLarge {
         /// The limit, in bytes.
-        limit: usize,
+        most: usize,
     },
     /// One line is longer than [`Limits::line`](crate::Limits::line).
     LineTooLong {
         /// The line that ran past the limit.
         line: usize,
         /// The limit, in bytes.
-        limit: usize,
+        most: usize,
     },
     /// The file has more lines than [`Limits::lines`](crate::Limits::lines).
     TooManyLines {
         /// The limit, in lines.
-        limit: usize,
+        most: usize,
     },
     /// One field, gathered over its continuation lines, is longer than
     /// [`Limits::field`](crate::Limits::field).
@@ -46,7 +46,7 @@ pub enum Error {
         /// The line the field passed the limit on.
         line: usize,
         /// The limit, in bytes.
-        limit: usize,
+        most: usize,
     },
     /// A row of a CSV has more cells than
     /// [`Limits::cells`](crate::Limits::cells).
@@ -54,25 +54,25 @@ pub enum Error {
         /// The line the row starts on.
         line: usize,
         /// The limit, in cells.
-        limit: usize,
+        most: usize,
     },
     /// A CSV has more cells than
     /// [`Limits::file_cells`](crate::Limits::file_cells), all its rows
     /// together.
     TooManyFileCells {
         /// The limit, in cells.
-        limit: usize,
+        most: usize,
     },
     /// The file holds more entries than
     /// [`Limits::entries`](crate::Limits::entries).
     TooManyEntries {
         /// The limit, in entries.
-        limit: usize,
+        most: usize,
     },
     /// The XML nests deeper than [`Limits::depth`](crate::Limits::depth).
     TooDeep {
         /// The limit, in elements.
-        limit: usize,
+        most: usize,
     },
     /// The stream the input came from failed while it was read.
     Unreadable(io::ErrorKind),
@@ -212,14 +212,14 @@ impl Error {
 impl Error {
     fn message(&self) -> Message<'_> {
         match self {
-            Self::TooLarge { limit } => messages::kind_too_large(*limit),
-            Self::LineTooLong { line, limit } => messages::kind_line_too_long(*line, *limit),
-            Self::TooManyLines { limit } => messages::kind_too_many_lines(*limit),
-            Self::FieldTooLong { line, limit } => messages::kind_field_too_long(*line, *limit),
-            Self::TooManyCells { line, limit } => messages::kind_too_many_cells(*line, *limit),
-            Self::TooManyFileCells { limit } => messages::kind_too_many_file_cells(*limit),
-            Self::TooManyEntries { limit } => messages::kind_too_many_entries(*limit),
-            Self::TooDeep { limit } => messages::kind_too_deep(*limit),
+            Self::TooLarge { most } => messages::kind_too_large(*most),
+            Self::LineTooLong { line, most } => messages::kind_line_too_long(*line, *most),
+            Self::TooManyLines { most } => messages::kind_too_many_lines(*most),
+            Self::FieldTooLong { line, most } => messages::kind_field_too_long(*line, *most),
+            Self::TooManyCells { line, most } => messages::kind_too_many_cells(*line, *most),
+            Self::TooManyFileCells { most } => messages::kind_too_many_file_cells(*most),
+            Self::TooManyEntries { most } => messages::kind_too_many_entries(*most),
+            Self::TooDeep { most } => messages::kind_too_deep(*most),
             Self::Unreadable(kind) => messages::kind_unreadable(&kind.to_string()).into_owned(),
             Self::NotText => messages::kind_not_text(),
             Self::Dtd { line } => messages::kind_dtd(*line),
@@ -285,42 +285,42 @@ mod tests {
     fn a_limit_of_one_is_said_in_the_singular() {
         let ones: [Case; 8] = [
             (
-                Error::TooLarge { limit: 1 },
+                Error::TooLarge { most: 1 },
                 "too_large",
                 "the file is larger than 1 byte",
             ),
             (
-                Error::LineTooLong { line: 3, limit: 1 },
+                Error::LineTooLong { line: 3, most: 1 },
                 "line_too_long",
                 "line 3 is longer than 1 byte",
             ),
             (
-                Error::TooManyLines { limit: 1 },
+                Error::TooManyLines { most: 1 },
                 "too_many_lines",
                 "the file has more than 1 line",
             ),
             (
-                Error::FieldTooLong { line: 3, limit: 1 },
+                Error::FieldTooLong { line: 3, most: 1 },
                 "field_too_long",
                 "the field ending on line 3 is longer than 1 byte",
             ),
             (
-                Error::TooManyCells { line: 3, limit: 1 },
+                Error::TooManyCells { line: 3, most: 1 },
                 "too_many_cells",
                 "the row on line 3 has more than 1 cell",
             ),
             (
-                Error::TooManyFileCells { limit: 1 },
+                Error::TooManyFileCells { most: 1 },
                 "too_many_file_cells",
                 "the file has more than 1 cell",
             ),
             (
-                Error::TooManyEntries { limit: 1 },
+                Error::TooManyEntries { most: 1 },
                 "too_many_entries",
                 "the file holds more than 1 entry",
             ),
             (
-                Error::TooDeep { limit: 1 },
+                Error::TooDeep { most: 1 },
                 "too_deep",
                 "the XML nests deeper than 1 element",
             ),
@@ -334,42 +334,42 @@ mod tests {
     fn of_the_input() -> Vec<Case> {
         vec![
             (
-                Error::TooLarge { limit: 9 },
+                Error::TooLarge { most: 9 },
                 "too_large",
                 "the file is larger than 9 bytes",
             ),
             (
-                Error::LineTooLong { line: 3, limit: 9 },
+                Error::LineTooLong { line: 3, most: 9 },
                 "line_too_long",
                 "line 3 is longer than 9 bytes",
             ),
             (
-                Error::TooManyLines { limit: 9 },
+                Error::TooManyLines { most: 9 },
                 "too_many_lines",
                 "the file has more than 9 lines",
             ),
             (
-                Error::FieldTooLong { line: 3, limit: 9 },
+                Error::FieldTooLong { line: 3, most: 9 },
                 "field_too_long",
                 "the field ending on line 3 is longer than 9 bytes",
             ),
             (
-                Error::TooManyCells { line: 3, limit: 9 },
+                Error::TooManyCells { line: 3, most: 9 },
                 "too_many_cells",
                 "the row on line 3 has more than 9 cells",
             ),
             (
-                Error::TooManyFileCells { limit: 9 },
+                Error::TooManyFileCells { most: 9 },
                 "too_many_file_cells",
                 "the file has more than 9 cells",
             ),
             (
-                Error::TooManyEntries { limit: 9 },
+                Error::TooManyEntries { most: 9 },
                 "too_many_entries",
                 "the file holds more than 9 entries",
             ),
             (
-                Error::TooDeep { limit: 9 },
+                Error::TooDeep { most: 9 },
                 "too_deep",
                 "the XML nests deeper than 9 elements",
             ),

@@ -768,21 +768,15 @@ fn the_limits_are_held() {
     ]));
     let with = |limits: Limits| read(two.as_bytes(), &Options { limits, year: 2026 });
     let entries = with(Limits::new().entries(1));
-    assert_eq!(entries, Err(Error::TooManyEntries { limit: 1 }));
+    assert_eq!(entries, Err(Error::TooManyEntries { most: 1 }));
     let exact = with(Limits::new().entries(2));
     assert_eq!(exact.map(|read| read[0].entries.len()), Ok(2));
     let bytes = with(Limits::new().bytes(100));
-    assert_eq!(bytes, Err(Error::TooLarge { limit: 100 }));
+    assert_eq!(bytes, Err(Error::TooLarge { most: 100 }));
     let lines = with(Limits::new().lines(3));
-    assert_eq!(lines, Err(Error::TooManyLines { limit: 3 }));
+    assert_eq!(lines, Err(Error::TooManyLines { most: 3 }));
     let line = with(Limits::new().line(100));
-    assert_eq!(
-        line,
-        Err(Error::LineTooLong {
-            line: 1,
-            limit: 100
-        })
-    );
+    assert_eq!(line, Err(Error::LineTooLong { line: 1, most: 100 }));
 }
 
 #[test]
