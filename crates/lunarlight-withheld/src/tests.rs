@@ -871,11 +871,25 @@ fn a_path_alone_is_shown_as_it_is_in_its_address() {
 }
 
 #[test]
-fn a_slash_in_a_query_or_a_fragment_opens_no_path() {
-    // In a path, what follows the name goes.
+fn a_fragment_that_opens_with_a_slash_is_read_as_a_path() {
+    for (given, shown) in [
+        ("#/tokens/given", "#/tokens/[REDACTED]"),
+        ("#!/tokens/given/edit", "#!/tokens/[REDACTED]/edit"),
+        ("#%2Ftokens%2Fgiven", "#%2Ftokens%2F[REDACTED]"),
+        ("#/tokens?given", "#/tokens?[REDACTED]"),
+    ] {
+        let shown = format!("https://api.example{shown}");
+        assert_eq!(
+            without_credentials(&format!("https://api.example{given}")),
+            shown
+        );
+        assert_eq!(without_credentials(&shown), shown);
+    }
     for kept in [
-        "https://api.example#/tokens/given",
         "https://api.example#/settings",
+        "https://api.example#!",
+        "https://api.example#tokens/given",
+        "https://api.example#!tokens/given",
     ] {
         assert_eq!(without_credentials(kept), kept);
     }

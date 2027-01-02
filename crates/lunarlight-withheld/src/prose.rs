@@ -44,7 +44,8 @@ impl Withholder<'_> {
     /// A query string is taken wholesale, because that is where the key nobody
     /// spotted actually lives, riding inside something that reads as an
     /// address, and so is a fragment of parameters in an address, where a
-    /// sign-in hands a token back to a page.
+    /// sign-in hands a token back to a page. A fragment written as a path loses
+    /// its keys as a path does.
     ///
     /// Every address in a word also loses the login in front of its host and
     /// the keys in its path, whether or not it carries a query.

@@ -56,6 +56,16 @@ pub(super) fn parts(value: &str) -> Option<Parts<'_>> {
     })
 }
 
+/// Whether `fragment`, read by what it stands for, opens as a path does, with
+/// a `/`, or a `!` and a `/`.
+pub(super) fn is_a_route(fragment: &str) -> bool {
+    let standing = read(fragment);
+    standing
+        .strip_prefix('!')
+        .unwrap_or(&standing)
+        .starts_with('/')
+}
+
 /// `path` parted where its query or its fragment opens.
 pub(super) fn path_and_tail(path: &str) -> (&str, &str) {
     path.split_at(path.find(['?', '#']).unwrap_or(path.len()))
