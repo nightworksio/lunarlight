@@ -61,7 +61,7 @@ try {
 - A `YamlError` names its reason, `kind`, by the word every language uses:
   `syntax`, `empty`, `documents`, `tag`, `merge_key`, `key`,
   `duplicate_key`, `alias` or `overflow`, and `too_large`, `too_deep`,
-  `too_many` or `too_long` with the `limit` passed. It says the byte and the
+  `too_many` or `too_long` with the `most` passed. It says the byte and the
   line, and never quotes the text.
 
 The syntax is read by a scanner and a parser written after those of

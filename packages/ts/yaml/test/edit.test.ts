@@ -433,7 +433,7 @@ test('a refusal says its line, its reason and the limit it passed', () => {
         id: 'lines.on_line',
         arguments: {
             line: 1,
-            fault: { id: 'said.refused.text_too_long', arguments: { limit: 2 } },
+            fault: { id: 'said.refused.text_too_long', arguments: { most: 2 } },
         },
     });
 });
@@ -446,7 +446,7 @@ describe('keys put past the depth', () => {
                 return put(text, path, 2n, options);
             } catch (error) {
                 if (error instanceof YamlError) {
-                    return [error.kind, error.limit];
+                    return [error.kind, error.most];
                 }
                 throw error;
             }
@@ -465,7 +465,7 @@ describe('keys put past the depth', () => {
         const limit = new Limits().mostDepth();
         for (const text of ['a: 1\n', '']) {
             const error = refused(text, far, true, null);
-            expect([error.kind, error.limit]).toEqual(['too_deep', limit]);
+            expect([error.kind, error.most]).toEqual(['too_deep', limit]);
         }
     });
 
@@ -521,7 +521,7 @@ describe('keys put past the depth', () => {
         const limit = new Limits().mostBytes();
         // The text's two lines, and the first key's, end before that byte, and the second key's
         // indentation holds it.
-        expect([error.kind, error.limit, error.at, error.line]).toEqual([
+        expect([error.kind, error.most, error.at, error.line]).toEqual([
             'too_large',
             limit,
             limit,

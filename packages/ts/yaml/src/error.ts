@@ -37,7 +37,7 @@ export type Reason =
     | 'long_key';
 
 /** What each reason says, with the limit it went past where it has one. */
-const SAID: Readonly<Record<Reason, (limit: number) => Message>> = {
+const SAID: Readonly<Record<Reason, (most: number) => Message>> = {
     syntax: () => messages.kindSyntax(),
     empty: () => messages.kindEmpty(),
     documents: () => messages.kindDocuments(),
@@ -72,15 +72,15 @@ const SAID: Readonly<Record<Reason, (limit: number) => Message>> = {
 export class YamlError extends Refusal<Reason> implements Says {
     override readonly name = 'YamlError';
     /** The bound the text passed, for `too_large`, `too_deep`, `too_many` and `too_long`. */
-    readonly limit: number | undefined;
+    readonly most: number | undefined;
     /** What it says, in no language. */
     readonly said: Said;
 
     /** @internal */
-    constructor(kind: Reason, bytes: Uint8Array, at: number, limit?: number) {
-        const fault = SAID[kind](limit ?? 0);
+    constructor(kind: Reason, bytes: Uint8Array, at: number, most?: number) {
+        const fault = SAID[kind](most ?? 0);
         super(kind, fault.english, bytes, at, 'all');
-        this.limit = limit;
+        this.most = most;
         this.said = onLine(this.line, fault).said;
     }
 }
