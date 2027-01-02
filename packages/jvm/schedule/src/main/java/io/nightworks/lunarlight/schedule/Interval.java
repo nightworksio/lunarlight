@@ -47,7 +47,6 @@ public final class Interval {
 
     /** The first instant after {@code after}, or none where there is none before the year 10000. */
     public @Nullable Instant next(Instant after) {
-        Given.here(after, AFTER);
         List<Instant> fires = fires(after, 1);
         return fires.isEmpty() ? null : fires.get(0);
     }

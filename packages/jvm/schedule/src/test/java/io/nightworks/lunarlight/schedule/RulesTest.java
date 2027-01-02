@@ -1,7 +1,9 @@
 package io.nightworks.lunarlight.schedule;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.DayOfWeek;
 import java.time.Instant;
@@ -175,6 +177,31 @@ class RulesTest {
                         + "2b303100" + "2b303000"
                         + "0a3c2b30303e303c2b30313e2d312c4d332e352e302f322c4d31302e312e302f320a",
                 written.toString());
+    }
+
+    @Test
+    void theChangesOfAYearAreWrittenInTheirOrderWhicheverTheRulesAreIn() {
+        ZoneOffsetTransitionRule spring = spring(-1, DayOfWeek.SUNDAY);
+        assertArrayEquals(
+                ZoneFile.of(rules(STANDARD, spring, autumn())),
+                ZoneFile.of(rules(STANDARD, autumn(), spring)));
+    }
+
+    @Test
+    void aLastChangeTheRulesMakeAsWellIsWrittenOnce() {
+        // The first Sunday of October 2000 was its first day.
+        ZoneOffsetTransition last =
+                ZoneOffsetTransition.of(LocalDateTime.of(2000, 10, 1, 2, 0), SUMMER, STANDARD);
+        assertEquals(last, autumn().createTransition(2000));
+        ZoneRules rules =
+                ZoneRules.of(
+                        STANDARD,
+                        SUMMER,
+                        Collections.emptyList(),
+                        Collections.singletonList(last),
+                        Arrays.asList(spring(-1, DayOfWeek.SUNDAY), autumn()));
+        // The count of the changes, in the second block: that one and the two of 2001.
+        assertEquals(3, ByteBuffer.wrap(ZoneFile.of(rules)).getInt(86));
     }
 
     @Test
