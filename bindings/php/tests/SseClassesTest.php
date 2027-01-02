@@ -141,7 +141,7 @@ final class SseClassesTest extends TestCase
             array_map(
                 static fn(SseError $refused): array => [
                     $refused->reason(),
-                    $refused->limit,
+                    $refused->most,
                     $refused->kind(),
                     $refused->getMessage(),
                 ],
@@ -150,9 +150,9 @@ final class SseClassesTest extends TestCase
         );
         self::assertSame(
             [
-                ['id' => 'sse.stream.line_too_long', 'arguments' => ['limit' => 1]],
-                ['id' => 'sse.stream.event_too_large', 'arguments' => ['limit' => 1]],
-                ['id' => 'sse.stream.held_too_much', 'arguments' => ['limit' => 3]],
+                ['id' => 'sse.stream.line_too_long', 'arguments' => ['most' => 1]],
+                ['id' => 'sse.stream.event_too_large', 'arguments' => ['most' => 1]],
+                ['id' => 'sse.stream.held_too_much', 'arguments' => ['most' => 3]],
             ],
             array_map(static fn(SseError $refused): ?array => $refused->said(), [$line, $event, $held]),
         );
@@ -179,7 +179,7 @@ final class SseClassesTest extends TestCase
                 [Reason::RetryTooLong, null, 'the retry is longer than a reader takes'],
             ],
             array_map(
-                static fn(SseError $refused): array => [$refused->reason, $refused->limit, $refused->getMessage()],
+                static fn(SseError $refused): array => [$refused->reason, $refused->most, $refused->getMessage()],
                 $refusals,
             ),
         );

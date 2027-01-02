@@ -288,7 +288,7 @@ final class YamlAnswersTest extends TestCase
                 [Reason::TooLong, 'too_long', 40],
             ],
             array_map(
-                static fn(YamlError $refused): array => [$refused->reason, $refused->kind(), $refused->limit],
+                static fn(YamlError $refused): array => [$refused->reason, $refused->kind(), $refused->most],
                 $refusals,
             ),
         );
@@ -306,7 +306,7 @@ final class YamlAnswersTest extends TestCase
                 $refused->kind(),
                 $refused->at,
                 $refused->textLine,
-                $refused->limit,
+                $refused->most,
             ],
         );
         self::assertSame('line 4: a mapping has a key twice', $refused->getMessage());

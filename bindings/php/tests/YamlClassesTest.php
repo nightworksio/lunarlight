@@ -227,7 +227,7 @@ final class YamlClassesTest extends TestCase
             $refused->kind(),
             $refused->at,
             $refused->textLine,
-            $refused->limit,
+            $refused->most,
         ]);
         self::assertSame(Reason::Syntax, $refused->reason());
         self::assertSame('line 2: the text is not YAML', $refused->getMessage());
@@ -249,7 +249,7 @@ final class YamlClassesTest extends TestCase
         $small = new Options()->limits(new Limits()->bytes(2));
         $refused = self::refused(static fn(): mixed => Yaml::read('a: 1', $small));
 
-        self::assertSame([Reason::TooLarge, 2, 1], [$refused->reason, $refused->limit, $refused->textLine]);
+        self::assertSame([Reason::TooLarge, 2, 1], [$refused->reason, $refused->most, $refused->textLine]);
         self::assertSame(
             [Reason::TooDeep, 1],
             (static function (): array {
@@ -257,11 +257,11 @@ final class YamlClassesTest extends TestCase
                     static fn(): mixed => Yaml::read('[[1]]', new Options()->limits(new Limits()->depth(1))),
                 );
 
-                return [$refused->reason, $refused->limit];
+                return [$refused->reason, $refused->most];
             })(),
         );
         $many = self::refused(static fn(): mixed => Yaml::read("a: [1, 2]\nb: 3\n", new Options()->values(6)));
-        self::assertSame([Reason::TooMany, 6], [$many->reason, $many->limit]);
+        self::assertSame([Reason::TooMany, 6], [$many->reason, $many->most]);
     }
 
     public function testARefusalExplainsItselfAsTheCrateDoes(): void

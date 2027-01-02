@@ -48,7 +48,7 @@ final class SseAnswersTest extends TestCase
                 static function (Limits $limits) use ($data): array {
                     $refused = self::refused(new Parser($limits), $data);
 
-                    return [$refused->reason, $refused->limit];
+                    return [$refused->reason, $refused->most];
                 },
                 [new Limits()->event(6), new Limits()->line(12), new Limits()->held(11)],
             ),
@@ -108,7 +108,7 @@ final class SseAnswersTest extends TestCase
         $refused = self::refused($parser, $chunk);
         $before = $parser->beforeRefusal();
 
-        self::assertSame([Reason::LineTooLong, 20], [$refused->reason, $refused->limit]);
+        self::assertSame([Reason::LineTooLong, 20], [$refused->reason, $refused->most]);
         self::assertSame(
             [['kept-one', null, 'a1'], ['message', 'k-9', 'b2']],
             array_map(static fn(Event $event): array => [$event->name, $event->id, $event->data()], $before),
