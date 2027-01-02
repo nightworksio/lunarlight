@@ -461,15 +461,15 @@ function decoded(text: string, sign: string, one: Reads): string {
 /** How many signs the longest escape is of: `&#xFFFFF;`. */
 const MOST_SIGNS = 9;
 
-/** A break, and the blanks beside it. */
-const FOLD = /[ \t]*[\r\n][ \t\r\n]*/g;
+/** A break, and the blanks beside it, as a pattern writes them. */
+const FOLD = String.raw`[ \t]*[\r\n][ \t\r\n]*`;
 
 /**
  * The `most` signs `text` has from `at` on, or what there are, as they are written in it: each with a
  * {@link FOLD} before it or none.
  */
 function signsAt(text: string, at: number, most: number): string {
-    const signs = new RegExp(`(?:(?:${FOLD.source})?[^ \\t\\r\\n]|[ \\t]){0,${String(most)}}`, 'y');
+    const signs = new RegExp(`(?:(?:${FOLD})?[^ \\t\\r\\n]|[ \\t]){0,${String(most)}}`, 'y');
     signs.lastIndex = at;
     return String(signs.exec(text));
 }
@@ -486,7 +486,7 @@ interface Mended {
  * two of its signs.
  */
 function overBreaks(text: string, at: number, one: Reads): Mended | undefined {
-    const signs = signsAt(text, at, MOST_SIGNS).replaceAll(FOLD, '');
+    const signs = unfolded(signsAt(text, at, MOST_SIGNS));
     const found = one(signs, 0);
     return (
         found && {
