@@ -205,7 +205,7 @@ mod tests {
             (millis(2_000), millis(1_999), ("2s", "1s")),
             (
                 Duration::MAX,
-                Duration::MAX - Duration::from_nanos(1),
+                Duration::MAX.saturating_sub(Duration::from_nanos(1)),
                 ("18446744073709551615ms", "18446744073709551615ms"),
             ),
         ] {
