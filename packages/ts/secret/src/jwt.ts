@@ -32,7 +32,12 @@
  */
 export const JWT: string = String.raw`(?:^|\\(?:[nrt]|u[0-9A-Fa-f]{4})|%[0-9A-Fa-f]{2}|[^A-Za-z0-9_-])(?:[A-Za-z0-9]*[_-]){0,3}?(eyJ[A-Za-z0-9_-]{11,}\.(?:[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*))`;
 
-const TOKENS = new RegExp(JWT, 'g');
+/**
+ * The rule as it is searched for here: a counted class without an end, `{11,}`, takes stack for each
+ * character past the count, so a header of millions ran out of it, and the class is repeated behind
+ * the count instead. It is the same rule.
+ */
+const TOKENS = new RegExp(JWT.replace('{11,}', '{11}[A-Za-z0-9_-]*'), 'g');
 
 /** `line` with each JWT in it as `marker`, and what stands before it kept. */
 export function withoutJwts(line: string, marker: string): string {

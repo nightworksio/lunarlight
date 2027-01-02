@@ -6,6 +6,7 @@ import { expect, test } from 'vitest';
 import { tables, vectorsOf } from '../../tools/files.ts';
 import { JWT } from '../src/index.ts';
 import { withoutJwts } from '../src/jwt.ts';
+import { quick } from '../../tools/quick.ts';
 
 const MARKER = '[T]';
 
@@ -91,4 +92,10 @@ test('a token behind a name glued to it, or after JSON’s escape, is withheld',
     for (const kept of [`a_b-c_d-${token}`, `\\u002${token}`, `x1234${token}`]) {
         expect(withoutJwts(kept, MARKER)).toBe(kept);
     }
+});
+
+test('a header of ten million characters is read without running out of stack', () => {
+    const header = `eyJ${'a'.repeat(quick(10_000_000, 100_000))}`;
+    expect(withoutJwts(`at ${header}.eyJhIjoxfQ.c`, MARKER)).toBe(`at ${MARKER}`);
+    expect(withoutJwts(header, MARKER) === header).toBe(true);
 });
