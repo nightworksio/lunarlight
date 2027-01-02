@@ -4,7 +4,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_store::StoreError;
+use lunarlight_store::{FailedKind, StoreError};
 
 use crate::consumer::Delivery;
 use crate::message::DeadLetter;
@@ -151,9 +151,10 @@ lunarlight_port::port! {
         /// # Errors
         ///
         /// When the store fails, as [`StoreError`] says. What it holds that
-        /// this queue did not write is set aside, and holds up no message. Nor
-        /// does one whose try the store refuses to count: it is passed over,
-        /// and the refusal told where no other message is handed over.
+        /// this queue did not write is set aside, and holds up no message. So is
+        /// one whose try the store refuses to count; where the store refuses
+        /// that as well, the refusal is told once no other message is handed
+        /// over.
         fn claim(
             &self,
             queue: &QueueName,
@@ -245,10 +246,16 @@ lunarlight_port::port! {
         /// # Errors
         ///
         /// When the store fails, as [`StoreError`] says: the first failure of
-        /// them, once every queue was polled and every message claimed was
-        /// handled. A queue that could not be claimed from, and a verdict that
-        /// could not be written, hold up no other; a message whose verdict was
-        /// not written is due again once its claim is over, its try counted.
+        /// them, once every queue was polled. A queue that could not be claimed
+        /// from holds up no other, and a verdict the store refused holds up no
+        /// other message.
+        ///
+        /// Where a verdict could not be written for another reason, as where
+        /// the store went away, the rest of that batch is not handled, as what
+        /// came of it could not be written either and would be done twice. It
+        /// costs each of those messages a try: they are due again once their
+        /// claim is over, as the message whose verdict was not written is, and
+        /// one on its last try is set aside without having been handled then.
         fn poll(
             &self,
             queues: &Queues,
@@ -276,8 +283,12 @@ lunarlight_port::port! {
                             },
                             Ok(false) => &mut polled.lost,
                             Err(error) => {
+                                let goes_on = error.failed() == FailedKind::Refused;
                                 failed = failed.or(Some(error));
-                                continue;
+                                if goes_on {
+                                    continue;
+                                }
+                                break;
                             }
                         };
                         *count = count.saturating_add(1);
@@ -340,7 +351,7 @@ mod tests {
     /// says of each message while it is handled; and what the poll answers.
     fn handled(
         kv: &Arc<FakeKv>,
-        fails: fn(&str) -> Option<&'static str>,
+        fails: fn(&str) -> Option<StoreError>,
     ) -> (Vec<String>, Result<Polled, StoreError>) {
         let minute = Duration::from_secs(60);
         let queue = KvQueue::new(Arc::clone(kv), StoppedClock::default(), minute).unwrap();
@@ -353,8 +364,8 @@ mod tests {
             let (log, kv) = (Arc::clone(&log), Arc::clone(kv));
             move |received: Received<Note>| {
                 let id = received.id().as_str().to_owned();
-                if let Some(said) = fails(&id) {
-                    kv.fail_next(StoreError::unavailable(said));
+                if let Some(error) = fails(&id) {
+                    kv.fail_next(error);
                 }
                 log.lock().unwrap().push(id);
                 async { Ok::<(), crate::Failure>(()) }
@@ -364,8 +375,8 @@ mod tests {
             .with(Consumer::new(mail_queue(), handle(), Undrawn))
             .and_then(|queues| queues.with(Consumer::new(pages, handle(), Undrawn)))
             .unwrap();
-        if let Some(said) = fails("") {
-            kv.fail_next(StoreError::unavailable(said));
+        if let Some(error) = fails("") {
+            kv.fail_next(error);
         }
         let polled = now(queue.poll(&queues));
         let handled = log.lock().unwrap().clone();
@@ -373,19 +384,30 @@ mod tests {
     }
 
     #[test]
-    fn a_verdict_that_could_not_be_written_holds_up_no_other_and_the_first_failure_is_told() {
+    fn a_verdict_that_was_refused_holds_up_no_other_and_the_first_failure_is_told() {
         let (ids, polled) = handled(&Arc::default(), |id| match id {
-            "a" => Some("the first"),
-            "b" => Some("the second"),
+            "a" => Some(StoreError::refused("the first")),
+            "b" => Some(StoreError::refused("the second")),
             _ => None,
         });
         assert_eq!(ids, ["a", "b", "c"]);
-        assert_eq!(polled, Err(StoreError::unavailable("the first")));
+        assert_eq!(polled, Err(StoreError::refused("the first")));
+    }
+
+    #[test]
+    fn a_store_that_went_away_has_no_more_of_its_batch_handled_and_the_next_queue_polled() {
+        let (ids, polled) = handled(&Arc::default(), |id| {
+            (id == "a").then(|| StoreError::unavailable("no answer"))
+        });
+        assert_eq!(ids, ["a", "c"]);
+        assert_eq!(polled, Err(StoreError::unavailable("no answer")));
     }
 
     #[test]
     fn a_queue_that_could_not_be_claimed_from_holds_up_no_other() {
-        let (ids, polled) = handled(&Arc::default(), |id| id.is_empty().then_some("no answer"));
+        let (ids, polled) = handled(&Arc::default(), |id| {
+            id.is_empty().then(|| StoreError::unavailable("no answer"))
+        });
         assert_eq!(ids, ["c"]);
         assert_eq!(polled, Err(StoreError::unavailable("no answer")));
     }

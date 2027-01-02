@@ -101,7 +101,8 @@ pub enum AsideKind {
     /// application sends.
     Unknown,
     /// Its last try stopped without an answer: whatever handled it
-    /// stopped half way, and a try after the last is not made.
+    /// stopped half way, and a try after the last is not made. Or its
+    /// store refused to count another try, which is not made either.
     Lapsed,
 }
 

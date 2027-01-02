@@ -215,12 +215,17 @@
 //! It refuses a message that leaves less than 512 bytes of the store's largest
 //! value, and cuts the reason one is set aside for to what is left.
 //!
-//! One sent before with less room keeps its place and holds up no other. Where
-//! no try of it can be counted it is listed among those set aside, and taken up
-//! again or let go of by hand.
+//! One whose try the store refuses to count, as one sent before with less
+//! room, holds up no other: it is set aside with its body, as
+//! [`AsideKind::Lapsed`], and taken up again or let go of by hand.
 //!
-//! [`Backlog::poll`] handles every message it claimed of every queue, and then
-//! answers the first failure there was.
+//! A store that names no largest value, as Spin's and Fastly's, refuses in its
+//! host's words: a message is refused as it is sent, and a reason is left out
+//! where the host refuses it, rather than cut.
+//!
+//! [`Backlog::poll`] polls every queue, and then answers the first failure there
+//! was. Where the store went away it handles no more of that batch, which costs
+//! each message left a try.
 //!
 //! A host whose queue carries one body sends the event
 //! [`Outgoing::envelope`] writes, and reads it back with [`Queues::open`];

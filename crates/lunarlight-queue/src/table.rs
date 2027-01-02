@@ -562,9 +562,8 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
     ///
     /// # Errors
     ///
-    /// When the database fails, as [`StoreError`] says. The messages
-    /// claimed and not yet settled are due again once their visibility is
-    /// over, their try counted.
+    /// As [`Backlog::poll`] says: the first failure there was, once every
+    /// queue was polled.
     pub async fn poll(&self, queues: &Queues) -> Result<Polled, StoreError> {
         Backlog::poll(self, queues).await
     }

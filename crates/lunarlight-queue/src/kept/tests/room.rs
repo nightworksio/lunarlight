@@ -1,5 +1,7 @@
 //! A store whose largest value is near a message's: what is refused as it is
-//! sent, a reason cut to what is left, and a message no claim can count.
+//! sent, a reason cut to what is left, and a message whose try is not counted.
+
+use lunarlight_testkit::{KvCall, MeddledKv};
 
 use super::super::room::ROOM;
 use super::*;
@@ -122,51 +124,126 @@ fn a_message_sent_with_no_room_is_set_aside_with_no_reason() {
     assert_eq!(letter.aside().reason(), "");
 }
 
+/// A store that holds values of at most [`MOST`] bytes, and names no bound.
+struct Unnamed<'a>(&'a FakeKv);
+
+impl Current for Unnamed<'_> {}
+
+impl Kv for Unnamed<'_> {
+    async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        self.0.get(key).await
+    }
+
+    async fn set_if(
+        &self,
+        key: &[String],
+        value: Vec<u8>,
+        expected: Option<Versionstamp>,
+    ) -> Result<Option<Versionstamp>, StoreError> {
+        self.0.set_if(key, value, expected).await
+    }
+
+    async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+        self.0.delete_if(key, expected).await
+    }
+
+    async fn list(&self, prefix: &[String]) -> Result<Vec<lunarlight_store::Pair>, StoreError> {
+        self.0.list(prefix).await
+    }
+}
+
+/// Holds `other`, a queue of batches of `most` over `kv`, to what becomes of a
+/// message whose tenth try is a digit more than the store holds.
+fn uncounted<K: Kv>(
+    kv: &FakeKv,
+    clock: &StoppedClock,
+    other: &KvQueue<K, StoppedClock>,
+    most: u32,
+) {
+    let queue = queue(kv, clock, most);
+    let full = full(AT, 9);
+    kept(kv, &queue, "a", &full);
+    sent(&queue, &["b"]);
+    let mut others = claimed(other);
+    others.extend(claimed(other));
+    assert_eq!(others, ["b"], "{most}");
+    // It is set aside with its body, and no claim comes by it again.
+    let [letter] = letters(&queue).try_into().unwrap();
+    assert_eq!((letter.id(), letter.attempts()), (&id("a"), 9));
+    assert_eq!(letter.body(), Some(full.body.as_str()));
+    assert_eq!(letter.aside().kind(), AsideKind::Lapsed);
+    assert_eq!(entries(kv).len(), 1, "that of `b`");
+    for _ in 0..3 {
+        assert_eq!(claimed(other), Vec::<String>::new());
+    }
+    // Taken up again, its tries are counted from none.
+    assert_eq!(now(queue.revive(&mail(), &id("a"))), Ok(true));
+    assert_eq!(claimed(other), ["a"]);
+}
+
 #[test]
-fn a_message_whose_try_cannot_be_counted_stops_no_claim_and_is_told_of() {
+fn a_message_whose_try_cannot_be_counted_is_set_aside_and_stops_no_claim() {
     for most in [1, 5] {
         let (kv, clock) = small();
-        let queue = queue(&kv, &clock, most);
-        // Its tenth try is a digit more than the store holds.
-        kept(&kv, &queue, "a", &full(AT, 9));
-        let refused = now(queue.claim(&mail())).unwrap_err();
-        assert_eq!(refused.failed(), FailedKind::Refused);
-        assert_eq!(entries(&kv), Vec::<String>::new());
-        // It is found again as the queue is looked over, and holds up no other.
-        sent(&queue, &["b", "c"]);
-        let mut others = Vec::new();
-        for _ in 0..4 {
-            others.extend(now(queue.claim(&mail())).unwrap_or_default());
-        }
-        let others: Vec<&str> = others.iter().map(|one| one.id().as_str()).collect();
-        assert_eq!(others, ["b", "c"], "{most}");
-        let [letter] = letters(&queue).try_into().unwrap();
-        assert_eq!((letter.id(), letter.attempts()), (&id("a"), 9));
-        assert!(letter.body().is_some());
-        assert_eq!(letter.aside().kind(), AsideKind::Unreadable);
-        let reason = letter.aside().reason();
-        assert!(reason.contains("no room to count another try"), "{reason}");
-        // Taken up again, its tries are counted from none.
-        assert_eq!(now(queue.revive(&mail(), &id("a"))), Ok(true));
-        assert_eq!(letters(&queue), Vec::new());
-        assert_eq!(claimed(&queue), ["a"]);
+        uncounted(&kv, &clock, &queue(&kv, &clock, most), most);
+        let (kv, clock) = small();
+        let unnamed = KvQueue::new(Unnamed(&kv), clock.clone(), HELD_FOR);
+        uncounted(&kv, &clock, &unnamed.unwrap().batch(most), most);
     }
 }
 
 #[test]
-fn a_message_whose_try_cannot_be_counted_is_let_go_of_by_hand_once_it_is_due() {
+fn a_reason_a_store_that_names_no_bound_refuses_is_left_out() {
     let (kv, clock) = small();
     let queue = queue(&kv, &clock, 5);
-    // One a consumer is at work on, and one whose next try is counted still.
-    kept(&kv, &queue, "a", &full(AT + 1, 9));
-    kept(&kv, &queue, "b", &full(AT, 8));
-    for one in ["a", "b"] {
-        assert_eq!(now(queue.revive(&mail(), &id(one))), Ok(false), "{one}");
-        assert_eq!(now(queue.discard(&mail(), &id(one))), Ok(false), "{one}");
-    }
-    assert_eq!(letters(&queue), Vec::new());
-    clock.advance(Duration::from_millis(1));
-    assert_eq!(letters(&queue).len(), 1);
-    assert_eq!(now(queue.discard(&mail(), &id("a"))), Ok(true));
-    assert_eq!(letters(&queue), Vec::new());
+    kept(&kv, &queue, "a", &full(AT, 1));
+    let unnamed = KvQueue::new(Unnamed(&kv), clock, HELD_FOR).unwrap();
+    let aside = Verdict::Aside(Aside::new(AsideKind::Refused, "no such page"));
+    let claim = Claim::new(id("a"), AT, 1);
+    assert_eq!(now(unnamed.settle(&mail(), &claim, &aside)), Ok(true));
+    let [letter] = letters(&queue).try_into().unwrap();
+    assert_eq!(letter.aside().kind(), AsideKind::Refused);
+    assert_eq!(letter.aside().reason(), "");
+}
+
+#[test]
+fn a_reason_says_why_a_message_was_set_aside_where_there_is_room_for_it() {
+    let (kv, clock) = small();
+    // The store refuses the message as it is counted, whatever its length.
+    let claims = AtomicUsize::new(0);
+    let store = MeddledKv::over(&kv).before(|_, call, key| {
+        let of_it = call == KvCall::SetIf && key.iter().any(|part| part == HELD);
+        if of_it && claims.fetch_add(1, Ordering::Relaxed) == 0 {
+            return Err(StoreError::refused("not now"));
+        }
+        Ok(())
+    });
+    sent(&queue(&kv, &clock, 5), &["a"]);
+    let refusing = KvQueue::new(store, clock, HELD_FOR).unwrap();
+    assert_eq!(claimed(&refusing), Vec::<String>::new());
+    let [letter] = now(refusing.aside(&mail(), 10))
+        .unwrap()
+        .try_into()
+        .unwrap();
+    assert_eq!(letter.aside().reason(), UNCOUNTED);
+}
+
+#[test]
+fn a_message_its_store_refuses_to_set_aside_too_is_told_of_and_holds_up_no_other() {
+    let (kv, clock) = small();
+    let store = MeddledKv::over(&kv).before(|_, call, key| {
+        let of_a = key.iter().any(|part| part == HELD) && key.iter().any(|part| part == "a");
+        if call == KvCall::SetIf && of_a {
+            return Err(StoreError::refused("never"));
+        }
+        Ok(())
+    });
+    let plain = queue(&kv, &clock, 5);
+    sent(&plain, &["a"]);
+    let refusing = KvQueue::new(store, clock, HELD_FOR).unwrap();
+    let refused = now(refusing.claim(&mail())).unwrap_err();
+    assert_eq!(refused, StoreError::refused("never"));
+    assert_eq!(entries(&kv), Vec::<String>::new());
+    sent(&plain, &["b"]);
+    assert_eq!(claimed(&refusing), ["b"]);
 }

@@ -115,11 +115,14 @@ an application, and a program takes each with no crate of Moth, as
 - **Room in a value.** A store bounds a value, so a message is refused as it is
   sent where it leaves less than 512 bytes of the largest, and the reason it is
   set aside for is cut to what is left. A store that refuses to have a try
-  counted stops no claim: the others are handed over, and the message is listed
-  among those set aside as `unreadable`, with its body.
-- **A poll goes on.** A verdict that could not be written, or a queue that could
-  not be claimed from, holds up no other; the first failure is answered once
-  every queue was polled.
+  counted stops no claim: the others are handed over, and the message is set
+  aside as `lapsed`, with its body. Spin's store and Fastly's name no largest
+  value, so there the host refuses a sending, and a reason it refuses is left
+  out.
+- **A poll goes on.** A verdict that was refused, or a queue that could not be
+  claimed from, holds up no other. Where the store went away, the rest of the
+  batch is not handled, and is due again with a try spent; the next queue is
+  polled. The first failure is answered once every queue was.
 - **What is done is let go of.** A message that is done leaves a mark there,
   for a day, an hour in memory, or what `KvQueue::remembering` says. A claim
   that finds messages due looks at twice as many marks as it hands messages
