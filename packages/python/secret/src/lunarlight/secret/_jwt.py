@@ -35,15 +35,20 @@ _BASE64URL: Final = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvw
 
 _OPENING: Final = re.compile("eyJ")
 _RUN_ENDS: Final = re.compile("[^A-Za-z0-9_-]")
-_BEGINS: Final = re.compile(r"(?<![A-Za-z0-9_-])|(?<=\\[nrt])|(?<=\\u[0-9A-Fa-f]{4})|(?<=%[0-9A-Fa-f]{2})")
-"""Where a token may begin: at the start, after a character base64url does not
-write, or after an escape whose last characters are its own."""
+_ESCAPED: Final = re.compile(r"(?<=\\[nrt])|(?<=\\u[0-9A-Fa-f]{4})|(?<=%[0-9A-Fa-f]{2})")
+"""Where an escape ends whose last characters are base64url's own."""
 _TOKEN: Final = re.compile(
     r"eyJ[A-Za-z0-9_-]{11,}+\.(?:[A-Za-z0-9_-]*+\.[A-Za-z0-9_-]++\.[A-Za-z0-9_-]++\.[A-Za-z0-9_-]++"
     r"|eyJ[A-Za-z0-9_-]*+\.[A-Za-z0-9_-]*+)"
 )
 """The token of :data:`JWT` from where it starts, each run of it read once:
 none is given back, as what follows one is no character of it."""
+
+
+def _begins(text: str, at: int) -> bool:
+    """Whether a token may begin at ``at`` with no name glued to it: at the
+    start, after a character base64url does not write, or after an escape."""
+    return at == 0 or text[at - 1] not in _BASE64URL or _ESCAPED.match(text, at) is not None
 
 
 def _glued(text: str, at: int) -> bool:
@@ -73,7 +78,7 @@ def jwt_in(text: str, start: int) -> tuple[int, int] | None:
     passed over, and read once."""
     while (opening := _OPENING.search(text, start)) is not None:
         at = opening.start()
-        if _BEGINS.match(text, at) is None and not _glued(text, at):
+        if not _begins(text, at) and not _glued(text, at):
             start = opening.end()
             continue
         token = _TOKEN.match(text, at)

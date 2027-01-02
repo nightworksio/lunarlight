@@ -198,7 +198,7 @@ def test_the_drawn_names_are_withheld_as_the_rule_says() -> None:
     case = "credential/names/drawn"
     given, expected = vector(dict(read("http"))[case], "http", case)
     assert [withholds(name) for name in given["texts"]] == expected["ok"]
-    assert {True, False} == set(expected["ok"])
+    assert set(expected["ok"]) == {True, False}
 
 
 def test_a_parameter_whose_escapes_are_no_utf_8_is_withheld() -> None:

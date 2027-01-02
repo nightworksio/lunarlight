@@ -372,8 +372,9 @@ def test_a_secret_holds_bytes_that_are_no_text() -> None:
     assert (derived.name, derived.expose_bytes()) == ("SIGNING_KEY", RAW[:3])
     assert raw.with_expires(UNTIL).expose_bytes() == RAW
     assert raw.only_to(["api.example"]).expose_bytes() == RAW
+    bearer = SecretText(["Bearer ", raw])
     with pytest.raises(ValueError, match="expose_bytes"):
-        SecretText(["Bearer ", raw]).expose()
+        bearer.expose()
     # No text holds it, so a text is left as it is.
     assert without_secrets("a line", [raw], Secret.redacted) == "a line"
 
