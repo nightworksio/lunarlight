@@ -37,6 +37,11 @@ A preflight run keeps going: a check of a job runs where one before it
 failed (`KEEP_GOING`), so one run names every fault. A run started by hand
 does the same with its `keep-going` input.
 
+`gh workflow run ci.yml --ref <branch> -f jobs=compile` asks a branch whether
+every workspace compiles, every target and feature, past each crate that does
+not, and nothing else. One crate that does not compile hides what the rest
+would say, so it is asked before a whole run.
+
 It is the same workflow a pull request runs, so nothing is copied to drift
 from it. `land.py` deletes a branch it lands, and a preflight branch is
 deleted by hand once its pull request is opened.

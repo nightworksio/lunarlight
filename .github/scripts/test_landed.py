@@ -200,7 +200,7 @@ class Table(unittest.TestCase):
              "extension": ["coverage", "mutants"], "package": ["coverage", "mutants"],
              "native": ["coverage", "mutants"],
              "adapters": sorted(affected.WORKFLOWS["adapters"])}
-    NONE = {"bases", "reach", "commits", "bench"}
+    NONE = {"bases", "reach", "commits", "bench", "compile"}
 
     def test_every_job_of_a_workflow_is_listed_with_the_suite_its_if_names(self):
         for workflow, listed in landed.JOBS.items():

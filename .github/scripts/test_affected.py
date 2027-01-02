@@ -21,7 +21,7 @@ spec.loader.exec_module(affected)
 GATED = ("ci", "adapters", "php", "python")
 # The jobs of ci.yml that run whatever a change reaches: they read the whole
 # tree in a minute, or say what the others follow.
-ALWAYS = {"bases", "reach", "commits", "rust", "bench", "unused", "markdown", "lines", "signed-off",
+ALWAYS = {"bases", "reach", "commits", "compile", "rust", "bench", "unused", "markdown", "lines", "signed-off",
           "package-age", "scripts", "report", "adapters"}
 CORE = {"lunarlight-glob"}
 # A crate as a command of cargo names it.
