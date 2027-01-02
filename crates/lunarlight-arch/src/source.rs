@@ -94,6 +94,9 @@ pub enum Rule {
     /// A `Limits` that is not of the one shape every `Limits` has, held by
     /// [`crate::shape`].
     Limits,
+    /// A setter named `with_…` on a type that does not answer what it sets,
+    /// held by [`crate::shape`].
+    Setters,
     /// A public error of a core crate that does not convert into a
     /// `Problem`, or a `problem` feature that is not shaped as every other
     /// one is, held by [`crate::shape`].
