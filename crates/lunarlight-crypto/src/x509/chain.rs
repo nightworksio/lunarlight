@@ -219,23 +219,7 @@ impl<'a> Check<'a> {
         if !dated.all(|(_, certificate)| self.within(certificate)) {
             return Err(ChainError::OutOfDate);
         }
-        let links = chain.iter().zip(chain.iter().skip(1)).enumerate();
-        for (below, (lower, upper)) in links {
-            if lower.issuer.der != upper.subject.der {
-                return Err(ChainError::Unlinked);
-            }
-            let constraints = upper.constraints.filter(|held| held.authority);
-            let Some(constraints) = constraints.filter(|_| upper.may_sign_certificates()) else {
-                return Err(ChainError::NotAnAuthority);
-            };
-            // `below` is how many authorities stand between this one and the
-            // key's own certificate.
-            let exceeded = |longest: u32| usize::try_from(longest).is_ok_and(|most| below > most);
-            if constraints.longest.is_some_and(exceeded) {
-                return Err(ChainError::PathTooLong);
-            }
-            lower.sealed.by(&upper.key, verifier, self.accepted).await?;
-        }
+        self.linked(verifier, chain).await?;
         let own = chain.len() == 1;
         let mut refused = ChainError::NoRoot;
         for root in self.roots {
@@ -253,28 +237,61 @@ impl<'a> Check<'a> {
                     }
                     continue;
                 }
-                // Another issue of the root may still hold.
-                if self.roots_dated && !root.holds_at(self.now) {
-                    refused = ChainError::RootOutOfDate;
-                    continue;
-                }
-                // Another issue of the root may allow a longer path.
-                if !within_path(chain, root) {
-                    refused = ChainError::PathTooLong;
-                    continue;
-                }
-                // Another issue of the root may constrain nothing.
-                if let Err(outside) = constrained(chain, root) {
-                    refused = outside;
-                    continue;
-                }
-                match self.unrevoked(verifier, chain, root).await {
+                // Another issue of the root may hold where this one does not.
+                match self.anchored(verifier, chain, root).await {
                     Ok(()) => return Ok(()),
-                    Err(revoked) => refused = revoked,
+                    Err(because) => refused = because,
                 }
             }
         }
         Err(refused)
+    }
+
+    /// Whether each certificate of `chain` is issued and signed by the one
+    /// after it, an authority whose path reaches that far.
+    async fn linked(
+        &self,
+        verifier: &impl Verifier,
+        chain: &[Certificate],
+    ) -> Result<(), ChainError> {
+        let links = chain.iter().zip(chain.iter().skip(1)).enumerate();
+        for (below, (lower, upper)) in links {
+            if lower.issuer.der != upper.subject.der {
+                return Err(ChainError::Unlinked);
+            }
+            let constraints = upper.constraints.filter(|held| held.authority);
+            let Some(constraints) = constraints.filter(|_| upper.may_sign_certificates()) else {
+                return Err(ChainError::NotAnAuthority);
+            };
+            // `below` is how many authorities stand between this one and the
+            // key's own certificate.
+            let exceeded = |longest: u32| usize::try_from(longest).is_ok_and(|most| below > most);
+            if constraints.longest.is_some_and(exceeded) {
+                return Err(ChainError::PathTooLong);
+            }
+            lower.sealed.by(&upper.key, verifier, self.accepted).await?;
+        }
+        Ok(())
+    }
+
+    /// Whether `root`, which signed the last of `chain`, vouches for it: it
+    /// holds at the moment of checking where the roots are held to their
+    /// dates, allows a path as long and the names in it, and no list takes a
+    /// certificate of the chain back.
+    async fn anchored(
+        &self,
+        verifier: &impl Verifier,
+        chain: &[Certificate],
+        root: &Certificate,
+    ) -> Result<(), ChainError> {
+        if self.roots_dated && !root.holds_at(self.now) {
+            return Err(ChainError::RootOutOfDate);
+        }
+        if !within_path(chain, root) {
+            return Err(ChainError::PathTooLong);
+        }
+        constrained(chain, root)?;
+        self.unrevoked(verifier, chain, root).await
     }
 
     /// Whether `certificate` holds at the moment of checking: from its first
