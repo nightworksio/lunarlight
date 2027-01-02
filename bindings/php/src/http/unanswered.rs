@@ -18,6 +18,7 @@ use ext_php_rs::zend::ExecuteData;
 use super::{held, url_of};
 use crate::cases;
 use crate::entries::runtime_exception;
+use crate::failure;
 #[cfg(feature = "problem")]
 use crate::problem::{Explain, PhpInterfaceExplain};
 use crate::refusal::{Kind, kinds};
@@ -113,11 +114,12 @@ impl HttpError {
     /// # Errors
     ///
     /// An `Error` where PHP made it with no constructor, which it never
-    /// does.
+    /// does, and where the crate names a way PHP has no case for yet.
     #[php(getter)]
     pub fn get_unanswered(&self) -> Result<UnansweredKind, PhpException> {
         let kind = held(self.0.as_ref())?.kind();
-        Ok(UnansweredKind::of(kind).unwrap_or_default())
+        let case = UnansweredKind::of(kind);
+        case.ok_or(kind).map_err(failure::uncased)
     }
 
     /// The URL that was tried, without its credentials.
