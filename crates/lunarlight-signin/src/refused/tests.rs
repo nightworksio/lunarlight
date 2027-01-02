@@ -59,7 +59,7 @@ pub(crate) fn every() -> Vec<SignInRefusal> {
         SignInRefusal::Unreachable,
         SignInRefusal::NoIdToken,
         SignInRefusal::IdToken {
-            refused: lunarlight_openid::Refused::WrongNonce,
+            refused: lunarlight_openid::TokenError::WrongNonce,
         },
         SignInRefusal::Passkey {
             reason: lunarlight_webauthn::Kind::Challenge,

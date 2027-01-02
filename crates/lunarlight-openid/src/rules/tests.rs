@@ -113,20 +113,20 @@ fn verifier() -> RustCrypto<()> {
 
 /// `token`, checked against `rules` with `keys`, through [`verifier`], which
 /// answers at once.
-fn checking(rules: &Rules, token: &str, keys: &JwkSet) -> Result<IdToken, Refused> {
+fn checking(rules: &Rules, token: &str, keys: &JwkSet) -> Result<IdToken, TokenError> {
     answered(rules.check(&verifier(), token, keys, &clock())).unwrap()
 }
 
-fn checked(rules: &Rules, token: &str) -> Result<IdToken, Refused> {
+fn checked(rules: &Rules, token: &str) -> Result<IdToken, TokenError> {
     checking(rules, token, &keys(&[key(&pair())]))
 }
 
-fn refused(rules: &Rules, claims: &Value) -> Option<Refused> {
+fn refused(rules: &Rules, claims: &Value) -> Option<TokenError> {
     checked(rules, &signed(claims)).err()
 }
 
-fn malformed() -> Refused {
-    Refused::Malformed {
+fn malformed() -> TokenError {
+    TokenError::Malformed {
         what: "id_token".to_owned(),
     }
 }
@@ -205,7 +205,10 @@ fn a_token_is_read_up_to_its_most_bytes() {
         .flat_map(|fill| ["", "AA", "AAA"].map(|signature| token(fill, signature)))
         .find(|token| token.len() == MOST_TOKEN_BYTES)
         .unwrap();
-    assert_eq!(checked(&rules(), &longest).err(), Some(Refused::Algorithm));
+    assert_eq!(
+        checked(&rules(), &longest).err(),
+        Some(TokenError::Algorithm)
+    );
     let longer = format!("{longest}A");
     assert_eq!(checked(&rules(), &longer).err(), Some(malformed()));
     // A signature longer than any algorithm makes is no signature, told once the key is found.
@@ -227,21 +230,29 @@ fn a_token_chooses_no_algorithm_that_is_not_accepted() {
         json!({ "kid": "one" }),
         json!({ "alg": 1, "kid": "one" }),
     ] {
-        assert_eq!(refused(&head, &rules()), Some(Refused::Algorithm), "{head}");
+        assert_eq!(
+            refused(&head, &rules()),
+            Some(TokenError::Algorithm),
+            "{head}"
+        );
     }
     // An extension is told for itself, whatever the algorithm.
     for head in [
         json!({ "alg": "EdDSA", "kid": "one", "crit": ["exp"] }),
         json!({ "alg": "none", "kid": "one", "crit": [] }),
     ] {
-        assert_eq!(refused(&head, &rules()), Some(Refused::Critical), "{head}");
+        assert_eq!(
+            refused(&head, &rules()),
+            Some(TokenError::Critical),
+            "{head}"
+        );
     }
     // An algorithm that is accepted still needs a key that fits it.
     let head = json!({ "alg": "ES256", "kid": "one" });
-    assert_eq!(refused(&head, &rules()), Some(Refused::UnfitKey));
+    assert_eq!(refused(&head, &rules()), Some(TokenError::UnfitKey));
     let head = json!({ "alg": "EdDSA", "kid": "one" });
     let narrowed = rules().algorithms(&[Algorithm::RsaPkcs1Sha256]);
-    assert_eq!(refused(&head, &narrowed), Some(Refused::Algorithm));
+    assert_eq!(refused(&head, &narrowed), Some(TokenError::Algorithm));
     assert_eq!(
         refused(&head, &rules().algorithms(&[Algorithm::Ed25519])),
         None
@@ -249,15 +260,15 @@ fn a_token_chooses_no_algorithm_that_is_not_accepted() {
     // A shared secret signs no token, whatever the rules say.
     let shared = json!({ "alg": "HS256", "kid": "one" });
     let anyone = rules().algorithms(&[Algorithm::HmacSha256, Algorithm::Ed25519]);
-    assert_eq!(refused(&shared, &anyone), Some(Refused::Algorithm));
+    assert_eq!(refused(&shared, &anyone), Some(TokenError::Algorithm));
     // Rules that name one cannot be read, and let no token through, nor
     // past the screen.
     let head = json!({ "alg": "EdDSA", "kid": "one" });
-    assert_eq!(refused(&head, &anyone), Some(Refused::Algorithm));
+    assert_eq!(refused(&head, &anyone), Some(TokenError::Algorithm));
     let token = signed_by(&pair(), &head, &claims());
     assert_eq!(
         anyone.screen(&token, &clock()).unwrap_err(),
-        Refused::Algorithm
+        TokenError::Algorithm
     );
     assert!(
         rules()
@@ -293,19 +304,22 @@ fn a_key_is_the_one_the_token_names_or_else_the_only_one() {
     let token = signed(&claims());
     let check = |listed: &[Value], token: &str| checking(&rules(), token, &keys(listed)).err();
     assert_eq!(check(&[second.clone(), key(&pair())], &token), None);
-    assert_eq!(check(&[second.clone()], &token), Some(Refused::UnknownKey));
+    assert_eq!(
+        check(&[second.clone()], &token),
+        Some(TokenError::UnknownKey)
+    );
     let unnamed = signed_by(&pair(), &json!({ "alg": "EdDSA" }), &claims());
     assert_eq!(check(&[key(&pair())], &unnamed), None);
     assert_eq!(
         check(&[key(&pair()), second.clone()], &unnamed),
-        Some(Refused::UnknownKey)
+        Some(TokenError::UnknownKey)
     );
-    assert_eq!(check(&[], &unnamed), Some(Refused::UnknownKey));
+    assert_eq!(check(&[], &unnamed), Some(TokenError::UnknownKey));
     // A key is named by text alone, and a token that names one otherwise is
     // not in its form.
     let numbered = signed_by(&pair(), &json!({ "alg": "EdDSA", "kid": 1 }), &claims());
     assert_eq!(check(&[key(&pair())], &numbered), Some(malformed()));
-    assert_eq!(check(&[second], &unnamed), Some(Refused::WrongSignature));
+    assert_eq!(check(&[second], &unnamed), Some(TokenError::WrongSignature));
 }
 
 #[test]
@@ -319,7 +333,7 @@ fn a_key_is_of_the_type_the_algorithm_is_checked_with() {
         checking(&rules(), &token, &keys(&[key])).err()
     };
     for changes in [json!({ "alg": "RS256" }), json!({ "use": "enc" })] {
-        assert_eq!(check(&changes), Some(Refused::UnfitKey), "{changes}");
+        assert_eq!(check(&changes), Some(TokenError::UnfitKey), "{changes}");
     }
     // A key that is not read is passed over, and a token that names it
     // names one that cannot be used.
@@ -329,7 +343,7 @@ fn a_key_is_of_the_type_the_algorithm_is_checked_with() {
         json!({ "crv": "X25519" }),
         json!({ "crv": "Ed448" }),
     ] {
-        assert_eq!(check(&changes), Some(Refused::UnusableKey), "{changes}");
+        assert_eq!(check(&changes), Some(TokenError::UnusableKey), "{changes}");
     }
     assert_eq!(check(&json!({ "alg": "EdDSA", "use": "sig" })), None);
     for changes in [
@@ -338,13 +352,13 @@ fn a_key_is_of_the_type_the_algorithm_is_checked_with() {
         json!({ "x": 1 }),
         json!({ "x": encode_base64url(&[1; 33]) }),
     ] {
-        assert_eq!(check(&changes), Some(Refused::UnusableKey), "{changes}");
+        assert_eq!(check(&changes), Some(TokenError::UnusableKey), "{changes}");
     }
     let mut unkeyed = key(&pair());
     unkeyed.as_object_mut().unwrap().remove("x");
     assert_eq!(
         checking(&rules(), &token, &keys(&[unkeyed])).err(),
-        Some(Refused::UnusableKey)
+        Some(TokenError::UnusableKey)
     );
 }
 
@@ -355,19 +369,19 @@ fn an_rsa_key_is_read_for_rs256_and_one_too_short_is_refused() {
     let rsa =
         |n: &[u8]| json!({ "kty": "RSA", "kid": "one", "n": encode_base64url(n), "e": "AQAB" });
     let check = |key: Value| checking(&rules(), &token, &keys(&[key])).err();
-    assert_eq!(check(rsa(&[0xC5; 255])), Some(Refused::UnusableKey));
+    assert_eq!(check(rsa(&[0xC5; 255])), Some(TokenError::UnusableKey));
     // An Ed25519 signature is no RSA one, whatever the key.
-    assert_eq!(check(rsa(&[0xC5; 256])), Some(Refused::WrongSignature));
-    assert_eq!(check(key(&pair())), Some(Refused::UnfitKey));
+    assert_eq!(check(rsa(&[0xC5; 256])), Some(TokenError::WrongSignature));
+    assert_eq!(check(key(&pair())), Some(TokenError::UnfitKey));
     // A modulus of 256 bytes whose first is 1 has the fewest bits taken.
     let mut fewest = [0xC5; 256];
     fewest[0] = 1;
-    assert_eq!(check(rsa(&fewest)), Some(Refused::WrongSignature));
+    assert_eq!(check(rsa(&fewest)), Some(TokenError::WrongSignature));
     // A verifier that takes RSA keys from more bits refuses it, and the key
     // is one that cannot be used there.
     let (stricter, keys, clock) = (RustCrypto::verifying(), keys(&[rsa(&fewest)]), clock());
     let refused = answered(rules().check(&stricter, &token, &keys, &clock)).unwrap();
-    assert_eq!(refused.err(), Some(Refused::UnusableKey));
+    assert_eq!(refused.err(), Some(TokenError::UnusableKey));
 }
 
 #[test]
@@ -384,21 +398,24 @@ fn the_rules_may_take_rsa_keys_from_more_bits_and_never_from_fewer() {
     // Above the floor every implementation keeps and below the rules', a
     // key is one the rules do not take for this; below the floor, it is
     // one nobody takes.
-    assert_eq!(check(&stricter, rsa(&fewest)), Some(Refused::UnfitKey));
+    assert_eq!(check(&stricter, rsa(&fewest)), Some(TokenError::UnfitKey));
     assert_eq!(
         check(&stricter, rsa(&[0xC5; 255])),
-        Some(Refused::UnusableKey)
+        Some(TokenError::UnusableKey)
     );
     assert_eq!(
         check(&stricter, rsa(&longer)),
-        Some(Refused::WrongSignature)
+        Some(TokenError::WrongSignature)
     );
     // It only rises: asking for fewer bits leaves those already asked for.
     let lowered = rules().fewest_rsa_bits(3072).fewest_rsa_bits(1024);
-    assert_eq!(check(&lowered, rsa(&fewest)), Some(Refused::UnfitKey));
+    assert_eq!(check(&lowered, rsa(&fewest)), Some(TokenError::UnfitKey));
     let low = rules().fewest_rsa_bits(1024);
-    assert_eq!(check(&low, rsa(&[0xC5; 255])), Some(Refused::UnusableKey));
-    assert_eq!(check(&low, rsa(&fewest)), Some(Refused::WrongSignature));
+    assert_eq!(
+        check(&low, rsa(&[0xC5; 255])),
+        Some(TokenError::UnusableKey)
+    );
+    assert_eq!(check(&low, rsa(&fewest)), Some(TokenError::WrongSignature));
     // An Ed25519 key is no RSA key, and is not measured.
     assert_eq!(refused(&stricter, &claims()), None);
 }
@@ -431,15 +448,15 @@ fn a_screen_refuses_with_no_key_what_the_check_would_refuse() {
     for (changes, expected) in [
         (
             json!({ "iss": "https://other.example" }),
-            Refused::WrongIssuer,
+            TokenError::WrongIssuer,
         ),
         (
             json!({ "aud": "https://other.example" }),
-            Refused::WrongAudience,
+            TokenError::WrongAudience,
         ),
         (
             json!({ "exp": NOW - 600 }),
-            Refused::OutsideTolerance {
+            TokenError::OutsideTolerance {
                 timing: Timing::Expired,
             },
         ),
@@ -458,8 +475,8 @@ fn a_screen_refuses_with_no_key_what_the_check_would_refuse() {
     );
     assert_eq!(rules().screen(&unnamed, &clock).unwrap().key_id(), None);
     for (head, expected) in [
-        (json!({ "alg": "HS256" }), Refused::Algorithm),
-        (json!({ "alg": "EdDSA", "crit": [] }), Refused::Critical),
+        (json!({ "alg": "HS256" }), TokenError::Algorithm),
+        (json!({ "alg": "EdDSA", "crit": [] }), TokenError::Critical),
     ] {
         let token = format!("{}.{}.AAAA", part(&head), part(&claims()));
         assert_eq!(
@@ -479,11 +496,11 @@ fn a_screen_refuses_with_no_key_what_the_check_would_refuse() {
     let screened = policy.screen(&token, &clock).unwrap();
     let keys = keys(&[key(&pair())]);
     let answer = answered(screened.check(&verifier(), &keys, &clock)).unwrap();
-    assert_eq!(answer.err(), Some(Refused::WrongSignature));
+    assert_eq!(answer.err(), Some(TokenError::WrongSignature));
     let signed = signed(&claims());
     let screened = policy.screen(&signed, &clock).unwrap();
     let answer = answered(screened.check(&verifier(), &keys, &clock)).unwrap();
-    assert_eq!(answer.err(), Some(Refused::StaleSignIn));
+    assert_eq!(answer.err(), Some(TokenError::StaleSignIn));
 }
 
 #[test]
@@ -502,7 +519,7 @@ fn a_signature_that_does_not_hold_is_wrong() {
     for text in [altered, short, other, format!("{signed}.")] {
         assert_eq!(
             checked(&rules(), &text).err(),
-            Some(Refused::WrongSignature),
+            Some(TokenError::WrongSignature),
             "{text}"
         );
     }
@@ -513,7 +530,7 @@ fn a_token_of_another_issuer_is_refused() {
     for issuer in [json!("https://evil.example"), json!(null), json!(1)] {
         assert_eq!(
             refused(&rules(), &with(&json!({ "iss": issuer }))),
-            Some(Refused::WrongIssuer)
+            Some(TokenError::WrongIssuer)
         );
     }
     let other = with(&json!({ "iss": "https://other.example" }));
@@ -568,7 +585,7 @@ fn a_token_is_for_audiences_accepted_here_and_no_other() {
         let expected = if accepted {
             None
         } else {
-            Some(Refused::WrongAudience)
+            Some(TokenError::WrongAudience)
         };
         assert_eq!(answer, expected, "{changes}");
     }
@@ -642,7 +659,7 @@ fn a_token_holds_from_when_it_is_issued_until_it_expires_give_or_take_the_leeway
         ),
     ] {
         let answer = refused(&rules, &with(&changes));
-        let expected = timing.map(|timing| Refused::OutsideTolerance { timing });
+        let expected = timing.map(|timing| TokenError::OutsideTolerance { timing });
         assert_eq!(answer, expected, "{changes}");
     }
 }
@@ -661,19 +678,19 @@ fn a_bearer_token_need_not_say_whom_it_is_about_or_when_it_was_issued() {
         (json!({ "sub": "svc" }), None),
         (
             json!({ "iat": "then" }),
-            Some(Refused::OutsideTolerance {
+            Some(TokenError::OutsideTolerance {
                 timing: Timing::NotWhole,
             }),
         ),
         (
             json!({ "iat": NOW + 61 }),
-            Some(Refused::OutsideTolerance {
+            Some(TokenError::OutsideTolerance {
                 timing: Timing::IssuedAhead,
             }),
         ),
         (
             json!({ "exp": null }),
-            Some(Refused::OutsideTolerance {
+            Some(TokenError::OutsideTolerance {
                 timing: Timing::NoExpiry,
             }),
         ),
@@ -693,7 +710,7 @@ fn a_bearer_token_need_not_say_whom_it_is_about_or_when_it_was_issued() {
     let bounded = Rules::jwt(ISSUER, AUDIENCE).lifetime(Duration::from_secs(3600));
     assert_eq!(
         refused(&bounded, &bare),
-        Some(Refused::OutsideTolerance {
+        Some(TokenError::OutsideTolerance {
             timing: Timing::NoIssue
         })
     );
@@ -725,7 +742,7 @@ fn a_sign_in_is_accepted_for_as_long_as_its_max_age_and_the_leeway() {
         let expected = if accepted {
             None
         } else {
-            Some(Refused::StaleSignIn)
+            Some(TokenError::StaleSignIn)
         };
         assert_eq!(answer, expected, "{changes}");
     }
@@ -747,7 +764,7 @@ fn a_nonce_that_is_asked_for_has_to_be_the_one() {
         let expected = if accepted {
             None
         } else {
-            Some(Refused::WrongNonce)
+            Some(TokenError::WrongNonce)
         };
         assert_eq!(answer, expected, "{nonce}");
     }
@@ -759,13 +776,13 @@ fn a_nonce_is_compared_by_its_value_whatever_it_is_named() {
     let named = rules().nonce(Secret::named("SIGN_IN_NONCE", "n-0S6_WzA2Mj".to_owned()));
     let carried = |nonce: &str| refused(&named, &with(&json!({ "nonce": nonce })));
     assert_eq!(carried("n-0S6_WzA2Mj"), None);
-    assert_eq!(carried("n-0S6_WzA2Mk"), Some(Refused::WrongNonce));
+    assert_eq!(carried("n-0S6_WzA2Mk"), Some(TokenError::WrongNonce));
 }
 
 #[test]
 fn a_claim_has_to_match_its_pattern_and_the_first_that_does_not_is_named() {
     let wrong = |name: &str| {
-        Some(Refused::WrongClaim {
+        Some(TokenError::WrongClaim {
             what: name.to_owned(),
         })
     };
@@ -816,26 +833,29 @@ fn what_the_token_says_is_held_to_the_rules_in_their_order() {
         .claim("repository", "x");
     let every = with(&json!({ "iss": "x", "sub": "", "aud": "x", "exp": 0 }));
     for (fixed, expected) in [
-        (json!({}), Refused::WrongIssuer),
+        (json!({}), TokenError::WrongIssuer),
         (json!({ "iss": ISSUER }), malformed()),
-        (json!({ "iss": ISSUER, "sub": "s" }), Refused::WrongAudience),
+        (
+            json!({ "iss": ISSUER, "sub": "s" }),
+            TokenError::WrongAudience,
+        ),
         (
             json!({ "iss": ISSUER, "sub": "s", "aud": AUDIENCE }),
-            Refused::OutsideTolerance {
+            TokenError::OutsideTolerance {
                 timing: Timing::Expired,
             },
         ),
         (
             json!({ "iss": ISSUER, "sub": "s", "aud": AUDIENCE, "exp": NOW + 300 }),
-            Refused::StaleSignIn,
+            TokenError::StaleSignIn,
         ),
         (
             json!({ "iss": ISSUER, "sub": "s", "aud": AUDIENCE, "exp": NOW + 300, "auth_time": NOW }),
-            Refused::WrongNonce,
+            TokenError::WrongNonce,
         ),
         (
             json!({ "iss": ISSUER, "sub": "s", "aud": AUDIENCE, "exp": NOW + 300, "auth_time": NOW, "nonce": "n" }),
-            Refused::WrongClaim {
+            TokenError::WrongClaim {
                 what: "repository".to_owned(),
             },
         ),
@@ -906,7 +926,7 @@ fn an_access_token_and_a_code_are_held_to_the_hashes_a_token_carries() {
         ("c_hash", json!(sha256.expose())),
         ("c_hash", json!(format!("{}=", half("an-invented-code")))),
     ] {
-        let wrong = Some(Refused::WrongClaim {
+        let wrong = Some(TokenError::WrongClaim {
             what: name.to_owned(),
         });
         assert_eq!(
@@ -929,7 +949,7 @@ fn a_token_held_to_its_hashes_carries_the_hash_of_what_is_named() {
     let at_hash = json!({ "at_hash": half("an-invented-access-token") });
     let c_hash = json!({ "c_hash": half("an-invented-code") });
     let wrong = |name: &str| {
-        Some(Refused::WrongClaim {
+        Some(TokenError::WrongClaim {
             what: name.to_owned(),
         })
     };

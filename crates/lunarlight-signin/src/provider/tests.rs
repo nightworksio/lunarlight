@@ -293,7 +293,7 @@ fn a_sign_in_is_finished_with_keys_that_are_fetched_once_and_kept() {
     assert_eq!(
         finished_kept(&ports, &provider, &http, &coded(&begun), &keys).unwrap_err(),
         SignInRefusal::IdToken {
-            refused: Refused::WrongNonce
+            refused: TokenError::WrongNonce
         }
     );
     http.finish().unwrap();
@@ -331,13 +331,13 @@ fn a_sign_in_whose_keys_are_not_had_is_refused_for_what_kept_them() {
         (
             Ok(answer(200, &elsewhere.to_json())),
             SignInRefusal::IdToken {
-                refused: Refused::UnknownKey,
+                refused: TokenError::UnknownKey,
             },
         ),
         (
             Ok(answer(200, &sealing.to_json())),
             SignInRefusal::IdToken {
-                refused: Refused::UnfitKey,
+                refused: TokenError::UnfitKey,
             },
         ),
         (
@@ -388,7 +388,7 @@ fn a_provider_is_asked_for_no_key_of_a_token_that_cannot_pass() {
     assert_eq!(
         finished_kept(&ports, &elsewhere, &http, &coded(&begun), &kept()).unwrap_err(),
         SignInRefusal::IdToken {
-            refused: Refused::WrongAudience
+            refused: TokenError::WrongAudience
         }
     );
     http.finish().unwrap();
@@ -591,7 +591,7 @@ fn an_id_token_of_another_sign_in_is_refused() {
     assert_eq!(
         finished(&ports, &provider, &http, &coded(&begun)).unwrap_err(),
         SignInRefusal::IdToken {
-            refused: lunarlight_openid::Refused::WrongNonce
+            refused: lunarlight_openid::TokenError::WrongNonce
         }
     );
     http.finish().unwrap();
@@ -601,7 +601,7 @@ fn an_id_token_of_another_sign_in_is_refused() {
     assert_eq!(
         finished(&ports, &provider, &http, &coded(&begun)).unwrap_err(),
         SignInRefusal::IdToken {
-            refused: lunarlight_openid::Refused::WrongNonce
+            refused: lunarlight_openid::TokenError::WrongNonce
         },
         "a token with no nonce"
     );

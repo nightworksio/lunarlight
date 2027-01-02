@@ -130,8 +130,8 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
 /// A refusal of a reason or a time PHP has no case for is an `Error` that
 /// names its kind. The extension's cases are declared from the crate's own,
 /// so no build of its own crate makes one.
-fn refusal(refused: lunarlight_openid::Refused) -> PhpException {
-    use lunarlight_openid::Refused as Engine;
+fn refusal(refused: lunarlight_openid::TokenError) -> PhpException {
+    use lunarlight_openid::TokenError as Engine;
 
     let kind = refused.kind();
     let what = match &refused {

@@ -168,7 +168,7 @@ fn a_store_that_says_nothing_of_its_failure_is_told_in_words_of_our_own() {
 #[cfg(feature = "id-token")]
 #[test]
 fn a_refused_token_is_refused_as_a_delivery_of_the_same_kind() {
-    use lunarlight_openid::{Refused as Token, Timing as Times};
+    use lunarlight_openid::{Timing as Times, TokenError as Token};
     let what = || "id_token".to_owned();
     let pairs = [
         (

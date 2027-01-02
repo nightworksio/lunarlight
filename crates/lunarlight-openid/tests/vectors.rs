@@ -13,7 +13,7 @@ mod runner {
     use jiff::Timestamp;
     use lunarlight_crypto::{Algorithm, JwkSet};
     use lunarlight_crypto_rustcrypto::RustCrypto;
-    use lunarlight_openid::{FEWEST_RSA_BITS, IdToken, Refused, Rules};
+    use lunarlight_openid::{FEWEST_RSA_BITS, IdToken, Rules, TokenError};
     use lunarlight_secret::Secret;
     use lunarlight_testkit::vectors::{Vector, without_seams};
     use lunarlight_testkit::{StoppedClock, answered};
@@ -88,7 +88,7 @@ mod runner {
     /// `screen`, screened first with no key, and refused by the screen
     /// where it would be. A token the screen passes is checked whole; one
     /// the check accepts, the screen always passes.
-    fn checked(given: &Value) -> Result<IdToken, Refused> {
+    fn checked(given: &Value) -> Result<IdToken, TokenError> {
         let now: Timestamp = given["now"].as_str().unwrap().parse().unwrap();
         let written = given["token"].as_str().unwrap();
         let (rules, verifier, clock) = (rules(given), verifier(), StoppedClock::at(now));
@@ -97,7 +97,7 @@ mod runner {
             screen.as_ref().map_err(Clone::clone)?;
         }
         let Ok(keys) = JwkSet::read(given["jwks"].to_string().as_bytes()) else {
-            return Err(Refused::UnusableKey);
+            return Err(TokenError::UnusableKey);
         };
         let accepted = answered(rules.check(&verifier, written, &keys, &clock)).unwrap()?;
         assert!(
@@ -117,7 +117,7 @@ mod runner {
                 assert!(vector.case.starts_with("check/"), "{}", vector.case);
                 let answer = match checked(&vector.input) {
                     Ok(token) => json!({ "ok": { "id": token.id() } }),
-                    Err(Refused::OutsideTolerance { timing }) => {
+                    Err(TokenError::OutsideTolerance { timing }) => {
                         json!({ "error": "outside_tolerance", "timing": timing.name() })
                     }
                     Err(refused) => json!({ "error": refused.kind() }),

@@ -162,7 +162,7 @@ pub enum SignInRefusal {
     #[cfg(feature = "oauth")]
     IdToken {
         /// Why `lunarlight-openid` refused it.
-        refused: lunarlight_openid::Refused,
+        refused: lunarlight_openid::TokenError,
     },
     /// The browser's answer to a passkey ceremony does not hold. `401`.
     #[cfg(feature = "passkey")]

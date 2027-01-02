@@ -36,7 +36,7 @@ pub struct Refused {
     /// The crate's refusal, which explains it. None where PHP made the
     /// object with no constructor, which it never does of a final class of
     /// an extension.
-    refusal: Option<lunarlight_openid::Refused>,
+    refusal: Option<lunarlight_openid::TokenError>,
 }
 
 #[php_impl]
@@ -79,7 +79,7 @@ impl Refusing for Refused {
         reason: Reason,
         what: Option<String>,
         timing: Option<Timing>,
-        refusal: lunarlight_openid::Refused,
+        refusal: lunarlight_openid::TokenError,
     ) -> Self {
         Self {
             reason,

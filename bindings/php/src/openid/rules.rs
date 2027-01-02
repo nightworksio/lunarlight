@@ -205,7 +205,7 @@ impl Rules {
         let at = At(time::told(clock)?);
         let token = text(token)?;
         let keys = JwkSet::read(jwks.into())
-            .map_err(|_| refusal(lunarlight_openid::Refused::UnusableKey))?;
+            .map_err(|_| refusal(lunarlight_openid::TokenError::UnusableKey))?;
         let crypto = verifier();
         let checked = self.rules.check(&crypto, token, &keys, &at);
         at_once(checked, refusal).map(IdToken)
@@ -277,7 +277,7 @@ const JWT: &str = "jwt";
 fn text(token: BinarySlice<'_, u8>) -> Result<&str, PhpException> {
     let token: &[u8] = token.into();
     std::str::from_utf8(token).map_err(|_| {
-        refusal(lunarlight_openid::Refused::Malformed {
+        refusal(lunarlight_openid::TokenError::Malformed {
             what: WHAT.to_owned(),
         })
     })

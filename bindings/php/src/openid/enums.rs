@@ -75,7 +75,7 @@ impl Timed for Timing {
 
 impl Reasoned for Reason {
     type Timing = Timing;
-    type Engine = lunarlight_openid::Refused;
+    type Engine = lunarlight_openid::TokenError;
 
     fn engine(self, what: &str, timing: Option<Timing>) -> Self::Engine {
         told(self, what, timing)
@@ -91,8 +91,8 @@ pub(crate) fn told(
     reason: Reason,
     what: &str,
     timing: Option<Timing>,
-) -> lunarlight_openid::Refused {
-    use lunarlight_openid::Refused as Engine;
+) -> lunarlight_openid::TokenError {
+    use lunarlight_openid::TokenError as Engine;
 
     let what = what.to_owned();
     match reason {
