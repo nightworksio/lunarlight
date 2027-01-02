@@ -3,10 +3,13 @@ use crate::testing::{checked, instant, screened};
 
 const NOW: &str = "2027-01-15T08:00:00Z";
 
-/// The request of the vector `text` of `check/`, its seams removed.
+/// The request of the vector `text` of `check/`, its seams removed and its
+/// `now` the instant a host hands over.
 fn presented(text: &str) -> Value {
     let vector: Value = serde_json::from_str(&text.replace("<>", "")).unwrap();
-    vector["input"].clone()
+    let mut request = vector["input"].clone();
+    request["now"] = instant(request["now"].as_str().unwrap());
+    request
 }
 
 /// A token of the vectors, signed with Ed25519 by a key made for them
@@ -366,5 +369,13 @@ fn a_time_is_said_by_its_name() {
 #[test]
 fn a_token_is_held_to_an_instant_and_to_no_bare_count() {
     crate::testing::instants_alone(|now| checked(&request(&json!({ "now": now }))));
-    crate::testing::instants_alone(|now| screened(&request(&json!({ "now": now }))));
+    // A screen takes no keys, and one handed some is refused whatever it is
+    // asked at.
+    let mut keyless = request(&json!({}));
+    keyless.as_object_mut().unwrap().remove("jwks");
+    crate::testing::instants_alone(|now| {
+        let mut asked = keyless.clone();
+        asked["now"] = now.clone();
+        screened(&asked)
+    });
 }
