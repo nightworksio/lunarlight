@@ -55,22 +55,22 @@ source = "25ade74ff4697001"
 
 [form.too_long]
 message = "de vorm van een tag is langer dan {$limit :integer useGrouping=never} bytes"
-state = "draft"
+state = "reviewed"
 source = "f29776bf99eed565"
 
 [form.no_version]
 message = "de vorm van een tag noemt geen \\{version\\}"
-state = "draft"
+state = "reviewed"
 source = "a0bd482190d3d7f8"
 
 [form.ambiguous]
 message = "de vorm van een tag zegt op byte {$at :integer useGrouping=never} niet waar een getal eindigt"
-state = "draft"
+state = "reviewed"
 source = "c8aec74fd17c78e3"
 
 [form.syntax]
 message = "de vorm van een tag bevat op byte {$at :integer useGrouping=never} een teken dat in geen tag voorkomt"
-state = "draft"
+state = "reviewed"
 source = "33c89e7538630f01"
 
 [explained.version.what]
@@ -145,30 +145,30 @@ source = "f2ae5f81d397c091"
 
 [explained.form.what]
 message = "De vorm van de tags kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "1e35c6c6902f2e00"
 
 [explained.form.means]
 message = "Er zijn geen tags mee geordend."
-state = "draft"
+state = "reviewed"
 source = "a90a48e93825569f"
 
 [explained.form.too_long]
 message = "Schrijf de vorm van één tag, die niet langer is dan de tag."
-state = "draft"
+state = "reviewed"
 source = "701f5d4854529108"
 
 [explained.form.no_version]
 message = "Schrijf de vorm van de hele tag, met \\{version\\} waar de versie staat, zoals in \\{version\\}-ls\\{build\\}."
-state = "draft"
+state = "reviewed"
 source = "aa7ffe20c9e74b82"
 
 [explained.form.ambiguous]
 message = "Scheid elke twee getallen met een letter, een koppelteken of een underscore."
-state = "draft"
+state = "reviewed"
 source = "76bafae80771266b"
 
 [explained.form.syntax]
 message = "Schrijf de vorm zoals de tag is, in letters, cijfers, punten, koppeltekens en underscores, met \\{version\\} en \\{build\\} voor de getallen."
-state = "draft"
+state = "reviewed"
 source = "b8e1b9faf9a7edab"
