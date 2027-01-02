@@ -957,7 +957,7 @@ mod told;
 pub mod written;
 
 pub use keys::holds;
-pub use reference::{REFERENCE_MOST_BYTES, REFERENCE_MOST_WORD_BYTES, is_reference};
+pub use reference::{MOST_REFERENCE_BYTES, MOST_REFERENCE_WORD_BYTES, is_reference};
 pub use refused::refused;
 pub use spelling::{spelled, spellings};
 pub(crate) use timed::Read;

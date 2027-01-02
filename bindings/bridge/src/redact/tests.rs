@@ -574,13 +574,13 @@ fn a_reference_is_a_name_of_capitals_and_digits_within_its_bounds() {
     assert!(!is_reference(b"server_token"));
     assert!(!is_reference(&[0xff]));
     assert!(is_reference(
-        "A".repeat(REFERENCE_MOST_WORD_BYTES).as_bytes()
+        "A".repeat(MOST_REFERENCE_WORD_BYTES).as_bytes()
     ));
     assert!(!is_reference(
-        "A".repeat(REFERENCE_MOST_WORD_BYTES + 1).as_bytes()
+        "A".repeat(MOST_REFERENCE_WORD_BYTES + 1).as_bytes()
     ));
-    let longest = format!("AB{}", "_A".repeat((REFERENCE_MOST_BYTES - 2) / 2));
-    assert_eq!(longest.len(), REFERENCE_MOST_BYTES);
+    let longest = format!("AB{}", "_A".repeat((MOST_REFERENCE_BYTES - 2) / 2));
+    assert_eq!(longest.len(), MOST_REFERENCE_BYTES);
     assert!(is_reference(longest.as_bytes()));
     assert!(!is_reference(format!("{longest}B").as_bytes()));
 }
