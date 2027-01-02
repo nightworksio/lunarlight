@@ -415,7 +415,8 @@ fn a_poll_counts_the_entries_of_its_pages_that_are_passed_over() {
     let deep = "<entry><id>deep</id><content><p><b/></p></content></entry></feed>";
     let page = |ids: &[&str], next: Option<&str>| atom(ids, next).replace("</feed>", deep);
     let options = Options::new().limits(Limits::default().depth(4));
-    let mut poll = Poll::new("https://notes.example/feed", seen(&[]), 5).options(options);
+    // Only a poll that has read something before reads past the first page.
+    let mut poll = Poll::new(ADDRESS, seen(&["x"]), 5).options(options);
     for _ in 0..2 {
         drop(poll.start());
         let next = poll.answer(ok(&page(&["a"], Some("https://notes.example/2"))));
