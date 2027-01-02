@@ -1,75 +1,71 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.unrouted]
 message = "de bewerking noemt geen route van de applicatie"
-state = "draft"
+state = "reviewed"
 source = "a3657002e2058b40"
 
 [kind.repeated]
 message = "de bewerking staat al in het contract"
-state = "draft"
+state = "reviewed"
 source = "362eb4a529ab8ece"
 
 [kind.name]
 message = "de naam is er geen die elke client kan schrijven"
-state = "draft"
+state = "reviewed"
 source = "e1fba8393d89b55d"
 
 [kind.template]
 message = "het sjabloon is geen padsjabloon"
-state = "draft"
+state = "reviewed"
 source = "fffe3234c44be7a3"
 
 [kind.status]
 message = "de status is er geen waarmee de bewerking kan antwoorden"
-state = "draft"
+state = "reviewed"
 source = "b5b906e8ab5acb97"
 
 [kind.parameter]
 message = "de parameter heet zoals een andere, of niet zoals die van zijn route"
-state = "draft"
+state = "reviewed"
 source = "3489e1ef1fa54d18"
 
 [kind.conflict]
 message = "twee typen of weigeringen met één naam zijn verschillend beschreven"
-state = "draft"
+state = "reviewed"
 source = "1c2e8b90fb96de6b"
 
 [kind.reference]
 message = "de verwijzing noemt geen type van het contract"
-state = "draft"
+state = "reviewed"
 source = "8358d144e17f20f7"
 
 [kind.schema]
 message = "het schema is er geen dat als typen wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "ef84b12921930b45"
 
 [kind.shape]
 message = "het type van een body of een antwoord is geen object"
-state = "draft"
+state = "reviewed"
 source = "87e26f0dfdd84400"
 
 [kind.unread]
 message = "het document is er geen dat dit contract schrijft"
-state = "draft"
+state = "reviewed"
 source = "99b3681f9a2d482d"
 
 [kind.namespace]
 message = "de namespace is niet geschreven zoals PHP er een schrijft"
-state = "draft"
+state = "reviewed"
 source = "05c77635fa4ba79c"
 
 [kind.body]
 message = "de methode of de status draagt geen body"
-state = "draft"
+state = "reviewed"
 source = "8a46519345d2de88"
 
 [kind.collided]
 message = "twee namen worden gelijk geschreven"
-state = "draft"
+state = "reviewed"
 source = "c58591e69ade696d"
 
 [kind.language]
@@ -79,177 +75,177 @@ source = "b771871db2831142"
 
 [kind.header]
 message = "de header is er geen waarin een credential kan worden gestuurd"
-state = "draft"
+state = "reviewed"
 source = "c705b1b512ba2eb9"
 
 [kind.version]
 message = "het document is van geen versie van OpenAPI die wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "ae41cc2a19a1b6b2"
 
 [kind.too_large]
 message = "het document bevat meer dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "6906a6cc7b5746e3"
 
 [kind.media]
-message = "het contenttype is er geen waarmee een bestand wordt geantwoord"
-state = "draft"
+message = "het contenttype is er geen waarmee een bestand wordt verstuurd"
+state = "reviewed"
 source = "883d15d876bd15c4"
 
 [kind.format]
 message = "het formaat is er geen dat het contract kent"
-state = "draft"
+state = "reviewed"
 source = "90aacd02d8f96ce6"
 
 [kind.rule]
 message = "de soort van de regel is geen woord op zich"
-state = "draft"
+state = "reviewed"
 source = "8595105159e86c94"
 
 [kind.retirement]
 message = "de bewerking verdwijnt anders dan haar route zegt"
-state = "draft"
+state = "reviewed"
 source = "39aa0d2710d9be60"
 
 [kind.idempotency_key]
 message = "de bewerking wordt anders met een sleutel gevraagd dan haar route"
-state = "draft"
+state = "reviewed"
 source = "3d52a57639cb252f"
 
 [kind.admitted_first]
 message = "de weigering van wie de applicatie eerst toelaat is niet genoemd, of ze laat niemand toe"
-state = "draft"
+state = "reviewed"
 source = "ccf44b778c85d256"
 
 [reason.unheld]
 message = "een contract bevat zo'n deel niet"
-state = "draft"
+state = "reviewed"
 source = "becffcca97a7dc07"
 
 [reason.operation]
 message = "de bewerking is er geen die een contract bevat"
-state = "draft"
+state = "reviewed"
 source = "62ee3fb128934502"
 
 [reason.parameter]
 message = "de parameter hoort bij geen pad en geen query"
-state = "draft"
+state = "reviewed"
 source = "a4aa490fecf91911"
 
 [reason.parameter_schema]
 message = "de parameter wordt als tekst bewaard"
-state = "draft"
+state = "reviewed"
 source = "23283a0442362984"
 
 [reason.optional_body]
 message = "de body wordt bewaard als een die elk verzoek stuurt"
-state = "draft"
+state = "reviewed"
 source = "a4032fd10eba0fae"
 
 [reason.media_type]
 message = "het mediatype is niet het type dat wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "a1f4b238ed0de2b6"
 
 [reason.sent_as_json]
 message = "het mediatype wordt gestuurd en gevraagd als application/json"
-state = "draft"
+state = "reviewed"
 source = "f908bac31bfca53d"
 
 [reason.response]
 message = "het antwoord noemt geen probleem bij zijn code"
-state = "draft"
+state = "reviewed"
 source = "c66b1e9a9f286e12"
 
 [reason.security]
-message = "de beveiliging is niet het ene credential van een contract"
-state = "draft"
+message = "de beveiliging is niet één credential van een contract"
+state = "reviewed"
 source = "3f6fff36115986ff"
 
 [reason.reference]
 message = "de verwijzing wordt niet gevolgd"
-state = "draft"
+state = "reviewed"
 source = "17a7c9638f2f5181"
 
 [reason.keyword]
 message = "het sleutelwoord bestaat niet in JSON Schema 2020-12"
-state = "draft"
+state = "reviewed"
 source = "689e245258ebaf0e"
 
 [reason.unsaid]
 message = "de versie van OpenAPI heeft er geen woord voor"
-state = "draft"
+state = "reviewed"
 source = "2d60e0a9557bf907"
 
 [part.at]
 message = "{$what}: {$where}"
-state = "draft"
+state = "reviewed"
 source = "a753e66e0fd2c486"
 
 [breaking.places]
 message = "het contract breekt een client op {$places :integer useGrouping=never} plaatsen"
-state = "draft"
+state = "reviewed"
 source = "968ca4fcbcc5a895"
 
 [breaking.first]
 message = "{$what}, de eerste op {$where} ({$change})"
-state = "draft"
+state = "reviewed"
 source = "8c34a2d042354688"
 
 [explained.unwritten]
 message = "Er is geen client geschreven."
-state = "draft"
+state = "reviewed"
 source = "b74de27adf01fa25"
 
 [explained.unread.what]
 message = "Een contract kon niet worden teruggelezen."
-state = "draft"
+state = "reviewed"
 source = "94582f188d3ef04e"
 
 [explained.unread.means]
 message = "Het is niet vergeleken, en er is geen client uit geschreven."
-state = "draft"
+state = "reviewed"
 source = "e12d58d9a6eef29a"
 
 [explained.unread.todo]
 message = "Bewaar het uitgebrachte contract als het OpenAPI-document dat deze crate ervan schreef."
-state = "draft"
+state = "reviewed"
 source = "3d083b28484f1f1a"
 
 [explained.document.what]
 message = "Een document kon niet als contract worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "f88f031af7cbf039"
 
 [explained.document.means]
 message = "Er is geen contract uit gelezen, en er is geen client geschreven."
-state = "draft"
+state = "reviewed"
 source = "f33749b20a6d373b"
 
 [explained.document.todo]
 message = "Geef een OpenAPI-document van 3.2, 3.1 of 3.0 dat past binnen wat de lezer aanneemt."
-state = "draft"
+state = "reviewed"
 source = "b68e0bb5cd0c1ee8"
 
 [explained.namespace.what]
 message = "De namespace van een client is er geen die PHP schrijft."
-state = "draft"
+state = "reviewed"
 source = "2c3fd8faff792370"
 
 [explained.namespace.todo]
 message = "Noem de namespace in delen die elk zijn geschreven zoals PHP een klasse noemt."
-state = "draft"
+state = "reviewed"
 source = "b84641a20f5e85c9"
 
 [explained.collided.what]
 message = "Twee namen van een contract worden in een client gelijk geschreven."
-state = "draft"
+state = "reviewed"
 source = "4a291edb89ed3585"
 
 [explained.collided.todo]
 message = "Hernoem van elke twee er een in het schema van zijn type, of laat de client ze nummeren."
-state = "draft"
+state = "reviewed"
 source = "400c156fb45cd8fd"
 
 [explained.language.what]
@@ -264,45 +260,45 @@ source = "a7cf5ed86f8a0572"
 
 [explained.rule.what]
 message = "Een regel van een route heet niet zo dat een client erop kan vergelijken."
-state = "draft"
+state = "reviewed"
 source = "effd74c72d5a8df5"
 
 [explained.rule.means]
 message = "De route is niet toegevoegd, of niet beschreven."
-state = "draft"
+state = "reviewed"
 source = "9f69265ce7134aba"
 
 [explained.rule.todo]
 message = "Noem de regel met een woord in snake_case dat geen sleutelwoord van een schema is."
-state = "draft"
+state = "reviewed"
 source = "8b10de452a0138ad"
 
 [explained.operation.what]
 message = "Een bewerking kon niet in het contract worden opgenomen."
-state = "draft"
+state = "reviewed"
 source = "57526e062cb51f46"
 
 [explained.operation.means]
 message = "De applicatie beschrijft haar routes niet zoals bedoeld was."
-state = "draft"
+state = "reviewed"
 source = "b5b938329f0d1b5d"
 
 [explained.operation.todo]
 message = "Herstel de bewerking, of het type dat ze noemt, op de plaats die het detail noemt."
-state = "draft"
+state = "reviewed"
 source = "4f6895eb2e6961c3"
 
 [explained.breaking.what]
 message = "Het contract breekt een client van het contract dat ervoor is uitgebracht."
-state = "draft"
+state = "reviewed"
 source = "e5d23b4c6d4a9d8c"
 
 [explained.breaking.means]
 message = "Een client die voor het uitgebrachte contract is geschreven, faalt op de dienst zoals die is."
-state = "draft"
+state = "reviewed"
 source = "093ca8bc187d0473"
 
 [explained.breaking.todo]
 message = "Laat wat de clients gebruiken zoals het was, of breng het contract uit als een nieuwe versie."
-state = "draft"
+state = "reviewed"
 source = "13aae0aac4466fdc"
