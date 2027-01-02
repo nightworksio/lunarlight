@@ -25,7 +25,8 @@ fn a_question_mark_that_opens_nothing_of_a_credential_is_kept() {
         "said https://api.example/a?page twice",
         "said https://api.example/a?tokens/given twice",
         "was it https://api.example/a? it was",
-        "was it /a?/tokens/given in a sentence",
+        // A line with no `:` or `=` in it is kept before any word is read.
+        "was it /a?/tokens/given in a sentence, at 10:30",
     ] {
         assert_eq!(withheld(kept), kept);
     }
