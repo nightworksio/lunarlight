@@ -116,7 +116,7 @@ impl SelfSignedAuthority {
     pub fn with_path_length(&self, longest: i64) -> Result<Self, PhpException> {
         let longest = u32::try_from(longest)
             .map_err(|_| failure::value_error("a path length is from 0 to 4294967295"))?;
-        Ok(Self(Some(self.asked()?.with_path_length(longest))))
+        Ok(Self(Some(self.asked()?.path_length(longest))))
     }
 
     /// The same authority, holding from the second `notBefore` to the
