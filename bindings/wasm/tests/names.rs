@@ -185,7 +185,7 @@ mod held {
     fn exported(text: &str) -> BTreeSet<String> {
         let mut names = BTreeSet::new();
         let mut class = "";
-        let mut named = None;
+        let mut renamed = None;
         for line in text.lines() {
             if let Some(opened) = line.strip_prefix("impl ") {
                 class = opened.trim_end_matches(" {");
@@ -194,11 +194,11 @@ mod held {
                 names.insert(class.to_owned());
             }
             if let Some(name) = line.strip_prefix("#[wasm_bindgen(js_name = ") {
-                named = Some(name.trim_end_matches(")]"));
+                renamed = Some(name.trim_end_matches(")]"));
             }
             // A method is indented, and is its class's.
             if line.starts_with("pub fn ") {
-                names.extend(named.take().or_else(|| function(line)).map(str::to_owned));
+                names.extend(renamed.take().or_else(|| function(line)).map(str::to_owned));
             }
         }
         names
