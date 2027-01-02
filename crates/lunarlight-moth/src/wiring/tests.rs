@@ -541,7 +541,7 @@ fn whatever_reads_a_body_whole_says_what_for() {
     assert_eq!(refused_beside::<crate::Body>(), whole("its body as bytes"));
     assert_eq!(refused_beside::<crate::Text>(), whole("its body as text"));
     assert_eq!(
-        refused_beside::<Request<Vec<u8>>>(),
+        refused_beside::<Request<crate::Body>>(),
         whole("the whole request")
     );
     assert_eq!(
