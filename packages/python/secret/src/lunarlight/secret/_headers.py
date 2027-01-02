@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
+from itertools import takewhile
 from typing import Final, NoReturn, final
 from urllib.parse import unquote_to_bytes
 
@@ -301,8 +302,9 @@ def _opened(words: list[str]) -> list[bool]:
     for key in OPEN_KEYS:
         held = key.split("-")
         for at in range(len(words)):
-            if words[at : at + len(held)] == held:
-                opened[at : at + len(held)] = [True] * len(held)
+            named = slice(at, at + len(held))
+            if words[named] == held:
+                opened[named] = [True] * len(held)
     return opened
 
 
@@ -547,13 +549,10 @@ def _without_front(name: str) -> str:
     or a word of it holds letters and digits, as ``hunter2`` does, and is no
     version. ``openai-api-key`` is shown whole."""
     parts = _SIGN.split(name)
-    front: list[str] = []
     # What names a credential does by one of its words, so the last is not
     # looked past.
-    for word, sign in zip(parts[::2], parts[1::2], strict=False):
-        if _announces(word):
-            break
-        front += (word, sign)
+    signed = zip(parts[::2], parts[1::2], strict=False)
+    front = [part for pair in takewhile(lambda pair: not _announces(pair[0]), signed) for part in pair]
     before = "".join(front)
     if any(map(_is_mixed, front)):
         # The sign in front of the name stays.
@@ -566,10 +565,8 @@ def _goes_on_as_a_name(more: str) -> bool:
     """Whether ``more``, the words joined to one that announces a credential,
     are a part of its name: such names, of which the last may be of several
     words."""
-    first, *rest = _JOINT.split(more, maxsplit=1)
-    while rest and _is_a_name(first):
-        [more] = rest
-        first, *rest = _JOINT.split(more, maxsplit=1)
+    while (joint := _JOINT.search(more)) is not None and _is_a_name(more[: joint.start()]):
+        more = more[joint.end() :]
     return _is_a_name(more)
 
 
@@ -728,4 +725,5 @@ class SecretHeader(_Redacted):
     def redacted(self) -> str:
         """The name, and the value with its secrets redacted, as
         :meth:`shown` shows it alone."""
-        return SecretHeader.shown((self,))[0]
+        [shown] = SecretHeader.shown((self,))
+        return shown
