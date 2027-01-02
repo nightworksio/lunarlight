@@ -254,7 +254,15 @@ public struct Withholder: Sendable, Hashable {
         let held = addressed(word)
         let shown = paired(joined(held) ?? held)
         let queried = cut(shown, "?").map { $0.after.contains(UInt8(ascii: "=")) } ?? false
-        return withoutFragment(queried ? withoutQuery(shown) : shown)
+        return withoutAsked(withoutFragment(queried ? withoutQuery(shown) : shown))
+    }
+
+    /// One word with the query of an address in it as a fragment is shown,
+    /// where no parameter says that it is one.
+    private func withoutAsked(_ word: [UInt8]) -> [UInt8] {
+        guard let (address, rest) = cut(word, "?"), find(scheme, in: address) != nil else { return word }
+        let ends = rest.firstIndex(of: UInt8(ascii: "#")) ?? rest.count
+        return address + Array("?".utf8) + shownBehind(Array(rest[..<ends])) + Array(rest[ends...])
     }
 
     /// One word that is a whole setting, `api_key=abc123` or
@@ -319,19 +327,24 @@ public struct Withholder: Sendable, Hashable {
         return withoutParameters(value)
     }
 
-    /// Whole only where the fragment holds a parameter or is a key, since
-    /// `#top` is a place on a page. One that opens as a path is read as one: a
-    /// page that is a whole application writes its routes there, as
-    /// `#/reset-token/<token>` or `#!/reset-token/<token>`.
+    /// What follows its `#` as `shownBehind` shows it.
     private func withoutParameters(_ value: [UInt8]) -> [UInt8] {
         guard let (address, fragment) = cut(value, "#") else { return value }
-        let read = standing(fragment)
-        let shown = address + Array("#".utf8)
-        if read.contains(UInt8(ascii: "=")) || readsAsKey(read) || holdsARun(read) { return shown + mark }
-        guard read.starts(with: "/".utf8) || read.starts(with: "!/".utf8) else { return value }
+        return address + Array("#".utf8) + shownBehind(fragment)
+    }
+
+    /// What is shown of what follows the `?` or the `#` of an address: nothing
+    /// of it where it holds a parameter or is a key, since `#top` is a place on
+    /// a page. Where it opens as a path it is read as one: a page that is a
+    /// whole application writes its routes there, as `#/reset-token/<token>` or
+    /// `#!/reset-token/<token>`.
+    private func shownBehind(_ behind: [UInt8]) -> [UInt8] {
+        let read = standing(behind)
+        if read.contains(UInt8(ascii: "=")) || readsAsKey(read) || holdsARun(read) { return mark }
+        guard read.starts(with: "/".utf8) || read.starts(with: "!/".utf8) else { return behind }
         // The `!` is no segment of the path.
-        let path = fragment.starts(with: "!".utf8) ? 1 : 0
-        return shown + fragment[..<path] + withoutKeys(Array(fragment[path...]))
+        let path = behind.starts(with: "!".utf8) ? 1 : 0
+        return Array(behind[..<path]) + withoutKeys(Array(behind[path...]))
     }
 
     /// The value with its logins and the keys of its paths withheld.
