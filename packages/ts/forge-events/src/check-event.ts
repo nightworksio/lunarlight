@@ -25,7 +25,7 @@ import { type Told, HappenedIn, hubRepository, hubTold, latest, sender } from '.
  * branches", as its documentation of the event says
  * (<https://docs.github.com/en/webhooks/webhook-events-and-payloads#status>).
  */
-export const GITHUB_MOST_STATUS_BRANCHES = 10;
+export const MOST_GITHUB_STATUS_BRANCHES = 10;
 
 /** The event GitHub names a check run's by. */
 export const CHECK_RUN = 'check_run';
@@ -120,11 +120,11 @@ export class CheckEvent extends HappenedIn {
 
     /**
      * Whether the commit may be on more branches than {@link CheckEvent.branches} names, as GitHub
-     * names at most {@link GITHUB_MOST_STATUS_BRANCHES} and says nothing of the rest: a caller that
+     * names at most {@link MOST_GITHUB_STATUS_BRANCHES} and says nothing of the rest: a caller that
      * looks for one branch and does not find it does not know.
      */
     branchesCutShort(): boolean {
-        return (this.#branches?.length ?? 0) >= GITHUB_MOST_STATUS_BRANCHES;
+        return (this.#branches?.length ?? 0) >= MOST_GITHUB_STATUS_BRANCHES;
     }
 }
 

@@ -8,8 +8,8 @@ import {
     EVENT_KINDS,
     EventLimits,
     GITHUB_PUSHED,
-    MOST_EVENT_BYTES,
-    MOST_PUSHED,
+    EVENT_BYTES,
+    PUSHED,
     PULL_ACTIONS,
     Push,
     RELEASE_ACTIONS,
@@ -162,8 +162,8 @@ describe('the limits of a delivery', () => {
     test('hold what they are set to, and no less than they may', () => {
         const limits = new EventLimits();
         expect([limits.mostBytes(), limits.mostCommits(), limits.mostGithubPushed()]).toEqual([
-            MOST_EVENT_BYTES,
-            MOST_PUSHED,
+            EVENT_BYTES,
+            PUSHED,
             GITHUB_PUSHED,
         ]);
         const least = limits.bytes(-1).commits(0).githubPushed(0);

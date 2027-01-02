@@ -50,13 +50,13 @@ import { WORKFLOW_RUN, WorkflowRun } from './run.ts';
  * The most bytes of a delivery's body read, where the caller sets no other: GitHub delivers no
  * payload larger than 25 MB, and the other forges send less.
  */
-export const MOST_EVENT_BYTES: number = 25 << 20;
+export const EVENT_BYTES: number = 25 << 20;
 
 /**
  * The most commits of a push read, where the caller sets no other: the most a GitHub push event
  * lists, which is the most any forge lists.
  */
-export const MOST_PUSHED = 2_048;
+export const PUSHED = 2_048;
 
 /**
  * The most commits GitHub lists in a push, where the caller sets no other: "The array includes a
@@ -227,8 +227,8 @@ export class EventLimits {
      * of `githubPushed` commits, at least one, taken as cut short.
      */
     constructor(
-        bytes: number = MOST_EVENT_BYTES,
-        commits: number = MOST_PUSHED,
+        bytes: number = EVENT_BYTES,
+        commits: number = PUSHED,
         githubPushed: number = GITHUB_PUSHED,
     ) {
         this.#bytes = Math.max(bytes, 0);
