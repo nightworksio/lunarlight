@@ -311,9 +311,10 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/merge/mod.rs", 200),
     ("bindings/php/src/merge/text.rs", 250),
     ("bindings/php/src/messageformat.rs", 600),
-    // What an application's own function is asked and answers, read field by
-    // field from PHP's arrays, and each field refused by its name.
-    ("bindings/php/src/messageformat/function.rs", 500),
+    // What an application's own function answers, read field by field from
+    // PHP's arrays, and each field refused by its name.
+    ("bindings/php/src/messageformat/answer.rs", 200),
+    ("bindings/php/src/messageformat/function.rs", 350),
     ("bindings/php/src/messageformat/gettext.rs", 250),
     ("bindings/php/src/messageformat/pseudo.rs", 200),
     ("bindings/php/src/messageformat/pseudo/refused.rs", 150),

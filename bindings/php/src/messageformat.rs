@@ -22,6 +22,7 @@
 //!
 //! A `Pseudo` writes a message as a pseudo-localised one of the same syntax.
 
+mod answer;
 mod function;
 mod gettext;
 mod pseudo;
