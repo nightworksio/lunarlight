@@ -114,7 +114,7 @@ fn a_refusal_to_sign_has_the_kind_of_the_engine() {
         "unusable_key"
     );
     assert_eq!(
-        kind(&json!({ "vendor": "stripe", "at": "1969-12-31T23:59:59Z" })),
+        kind(&json!({ "vendor": "stripe", "at": instant("1969-12-31T23:59:59Z") })),
         "time"
     );
     let label = json!({ "scheme": { "kind": "stamped", "header": "x", "label": "t" } });
