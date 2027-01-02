@@ -824,7 +824,7 @@ fn a_call_outside_the_guard_is_named_by_its_line() {
 
 /// What has PHP run code of the application's, as the glue names it: what
 /// goes through [`CALLING`], itself or by a helper of the extension's.
-const RUNS: [&str; 8] = [
+const RUNS: [&str; 12] = [
     "calling::",
     "failure::call(",
     "failure::new(",
@@ -832,7 +832,11 @@ const RUNS: [&str; 8] = [
     "php::walked(",
     "time::given(",
     "time::told(",
+    "time::instant(",
+    "time::date(",
+    "Asked::of(",
     ".ask(",
+    "pairs_of(",
 ];
 
 /// Every line of `found`, files and their text, that reads an array where it
