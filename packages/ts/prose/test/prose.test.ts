@@ -8,15 +8,15 @@ import { style } from '../src/identifier.ts';
 import {
     KINDS,
     PATTERN_KINDS,
-    READ,
+    MOST_READ,
     STYLES,
     THRESHOLDS,
     type Thresholds,
     kind,
 } from '../src/index.ts';
 import { MIME_TYPES, isMime, quoted } from '../src/mime.ts';
-import { UNIT_LETTERS, isNumber } from '../src/number.ts';
-import { EXTENSION, PATH_MARKS, isPath } from '../src/path.ts';
+import { MOST_UNIT_LETTERS, isNumber } from '../src/number.ts';
+import { MOST_EXTENSION, PATH_MARKS, isPath } from '../src/path.ts';
 import {
     ICU_CORE,
     ICU_LETTERS,
@@ -64,7 +64,7 @@ function others(
 test("every table is the crate's", () => {
     expect({
         CLASS_MARKS,
-        EXTENSION,
+        MOST_EXTENSION,
         ICU_CORE,
         ICU_LETTERS,
         KINDS,
@@ -75,7 +75,7 @@ test("every table is the crate's", () => {
         PHP_CORE,
         PHP_LETTERS,
         PRINTF_CONVERSIONS,
-        READ,
+        MOST_READ,
         REGEX_FLAGS,
         REGEX_META,
         REGEX_SIGNALS,
@@ -86,7 +86,7 @@ test("every table is the crate's", () => {
             least_letters: THRESHOLDS.leastLetters,
             least_words: THRESHOLDS.leastWords,
         },
-        UNIT_LETTERS,
+        MOST_UNIT_LETTERS,
     }).toEqual(tables('prose'));
 });
 
@@ -178,7 +178,7 @@ test('prose is prose in any script', () => {
 });
 
 test('only the first bytes are read', () => {
-    const ones = '1'.repeat(READ);
+    const ones = '1'.repeat(MOST_READ);
     expect(of(`${ones}abcde`)).toBe('number');
     expect(of(`${ones.slice(4)}abcde`)).toBe('number');
     expect(of(`${ones.slice(5)}abcde`)).toBe('other');

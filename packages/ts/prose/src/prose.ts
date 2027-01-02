@@ -20,7 +20,7 @@ import { isLetter, isSymbol, spaceParted } from './written.ts';
  * part. The bound is what keeps the cost of a hostile text in proportion to this number and not to
  * its length.
  */
-export const READ = 16_384;
+export const MOST_READ = 16_384;
 
 /** The name of each kind, as the vectors and a configuration write it, in the crate's order. */
 export const KINDS = [
@@ -105,14 +105,14 @@ export interface Thresholds {
 export const THRESHOLDS: Thresholds = { leastLetters: 2, leastWords: 1, leastLetterShare: 0.5 };
 
 /**
- * The first {@link READ} bytes of `text`, without the character the bound falls inside of. No
+ * The first {@link MOST_READ} bytes of `text`, without the character the bound falls inside of. No
  * more of the text is read than that.
  */
 function head(text: string): string {
     let [end, bytes] = [0, 0];
     for (const character of text) {
         bytes += widthOf(Number(character.codePointAt(0)));
-        if (bytes > READ) {
+        if (bytes > MOST_READ) {
             break;
         }
         end += character.length;
@@ -165,7 +165,7 @@ function isProse(text: string, thresholds: Thresholds): boolean {
  *     sets.
  * 14. `other`.
  *
- * White space around the text is not part of it, and only its first {@link READ} bytes are read.
+ * White space around the text is not part of it, and only its first {@link MOST_READ} bytes are read.
  * It answers as the Rust crate does. The letters of a script are those of `unicode`'s tables, at the
  * crate's version of Unicode, in every runtime alike.
  *

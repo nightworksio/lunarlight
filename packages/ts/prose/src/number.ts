@@ -20,7 +20,7 @@ const UNIT_MARKS: ReadonlySet<string> = new Set(['%', '\u2030', '\u00b0']);
  * The most letters of a unit, and of what it is counted per: `km`, `kWh`, `mmHg`. A longer word
  * after a number is a word, `5 apples`.
  */
-export const UNIT_LETTERS = 4;
+export const MOST_UNIT_LETTERS = 4;
 
 /**
  * The prefixes of a number written in another base than ten, as code writes one, each with the
@@ -107,12 +107,12 @@ function isUnit(unit: string): boolean {
     return parts === undefined ? isShort(named) : isShort(parts[0]) && isShort(parts[1]);
 }
 
-/** Whether `letters` is letters alone, {@link UNIT_LETTERS} at most. */
+/** Whether `letters` is letters alone, {@link MOST_UNIT_LETTERS} at most. */
 function isShort(letters: string): boolean {
     const characters = Array.from(letters);
     return (
         characters.length >= 1 &&
-        characters.length <= UNIT_LETTERS &&
+        characters.length <= MOST_UNIT_LETTERS &&
         characters.every((character) => isLetter(character))
     );
 }

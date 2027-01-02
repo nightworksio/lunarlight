@@ -38,7 +38,7 @@ half the characters letters. So `Save` is prose and `x` is not. The
 second argument sets any of the three, `leastLetters`, `leastWords` and
 `leastLetterShare`.
 
-Only the first `READ` bytes of a text are read, 16 KiB, and each reader
+Only the first `MOST_READ` bytes of a text are read, 16 KiB, and each reader
 passes over them a fixed number of times. No pattern is run over a text:
 one character at a time is asked whether it is a letter.
 
