@@ -127,6 +127,7 @@ fn a_frame_not_read_is_handed_over_and_a_session_that_stops_ends_the_serving() {
     // Served again, it answers the stop at once.
     let again = held.ran(driven.serve(&bot)).unwrap_err();
     assert_eq!(again.code(), Some(4004));
+    assert_eq!(sockets.finish(), Ok(()));
 }
 
 /// A bot that minds what is dispatched alone, and leaves the rest to what a

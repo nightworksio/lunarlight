@@ -245,6 +245,7 @@ fn a_socket_that_breaks_off_or_fails_a_send_is_a_lost_connection() {
         sockets.transcript()[2..],
         ["open wss://resume.discord.gg/?[REDACTED]"]
     );
+    assert_eq!(sockets.finish(), Ok(()));
 
     let held = Held::new();
     let socket = greeted().breaks(UnansweredKind::Broken);
@@ -265,6 +266,7 @@ fn a_socket_that_breaks_off_or_fails_a_send_is_a_lost_connection() {
             "open wss://resume.discord.gg/?[REDACTED]"
         ]
     );
+    assert_eq!(sockets.finish(), Ok(()));
 
     // A frame the session sends of its own that cannot go loses the
     // connection as well, and the session connects again.
@@ -284,6 +286,7 @@ fn a_socket_that_breaks_off_or_fails_a_send_is_a_lost_connection() {
         identified[2..],
         ["CLOSE 4200", "open wss://gateway.discord.gg/?[REDACTED]"]
     );
+    assert_eq!(sockets.finish(), Ok(()));
 }
 
 #[test]
@@ -311,6 +314,7 @@ fn a_suspended_session_closes_so_discord_keeps_it_and_says_how_to_take_it_up() {
     assert_eq!(resumable.sequence(), 1);
     assert_eq!(resumable.url(), Some("wss://resume.discord.gg/"));
     assert_eq!(sockets.transcript().last().unwrap(), "CLOSE 4200");
+    assert_eq!(sockets.finish(), Ok(()));
 }
 
 #[test]
@@ -324,10 +328,12 @@ fn a_stopped_session_closes_so_discord_ends_it() {
         sockets.transcript().last().unwrap(),
         &format!("CLOSE {ENDING_CLOSE}")
     );
+    assert_eq!(sockets.finish(), Ok(()));
     let held = Held::new();
     let sockets = ScriptedWebSockets::default();
     held.ran(carried(&held, &sockets).stop());
     assert_eq!(sockets.transcript(), Vec::<String>::new());
+    assert_eq!(sockets.finish(), Ok(()));
 }
 
 #[test]
@@ -339,6 +345,7 @@ fn a_session_that_waits_for_nothing_says_so() {
     let mut driven = Driven::new(session, &sockets, &held.clock, &held.timer);
     let error = held.ran(driven.next()).unwrap_err();
     assert_eq!(error.reason(), Reason::NotReady);
+    assert_eq!(sockets.finish(), Ok(()));
 }
 
 #[test]
@@ -352,4 +359,5 @@ fn a_driven_session_shows_no_token_and_can_be_handed_to_another_thread() {
     drop(sendable(driven.next()));
     drop(sendable(driven.send(3, "{}")));
     assert_eq!(held.clock.now(), Timestamp::UNIX_EPOCH, "nothing ran");
+    assert_eq!(sockets.finish(), Ok(()));
 }
