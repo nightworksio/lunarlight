@@ -31,7 +31,9 @@
 //! redacted again reads as it was read.
 
 use std::cell::Cell;
+use std::iter::Peekable;
 use std::ops::Range;
+use std::slice::Iter;
 
 use lunarlight_lines::merged;
 
@@ -466,15 +468,7 @@ impl Rules {
         let mut gone = gone.iter().peekable();
         let mut openers = openers.iter().peekable();
         for line in lines(text) {
-            let mut taken = Vec::new();
-            while let Some(range) = gone.peek().filter(|range| range.start <= line.end) {
-                taken.push((*range).clone());
-                // It goes on in the next line, which looks at it again.
-                if range.contains(&line.end) {
-                    break;
-                }
-                gone.next();
-            }
+            let taken = taken_by(&mut gone, line.end);
             let breaking = line.end < text.len();
             let over = taken.last().is_some_and(|range| range.contains(&line.end));
             let ends = breaking && !over;
@@ -538,6 +532,20 @@ impl Rules {
         }
         carried.pass(text);
     }
+}
+
+/// What of `gone`, which is in order, starts by `end`, where the line ends.
+fn taken_by(gone: &mut Peekable<Iter<'_, Range<usize>>>, end: usize) -> Vec<Range<usize>> {
+    let mut taken = Vec::new();
+    while let Some(range) = gone.peek().filter(|range| range.start <= end) {
+        taken.push((*range).clone());
+        // It goes on in the next line, which looks at it again.
+        if range.contains(&end) {
+            break;
+        }
+        gone.next();
+    }
+    taken
 }
 
 /// The `line` of `text` without what is `taken` of it, which is in order, and without
