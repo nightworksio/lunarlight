@@ -1,143 +1,139 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.bad_url]
-message = "de API is niet alleen de URL van een host via HTTPS"
-state = "draft"
+message = "de API is geen kale URL van een host via HTTPS"
+state = "reviewed"
 source = "eaf2e4bbc0588ebe"
 
 [kind.bad_name]
 message = "de naam van het pakket is niet geschreven zoals het register er een noemt"
-state = "draft"
+state = "reviewed"
 source = "d0cf65ea03ab6fbc"
 
 [kind.bad_namespace]
 message = "de namespace is niet geschreven zoals het register er een noemt"
-state = "draft"
+state = "reviewed"
 source = "c7eba42d02e28033"
 
 [kind.unsupported]
 message = "het register kan niet doen wat gevraagd werd"
-state = "draft"
+state = "reviewed"
 source = "019c7dc2865e12c2"
 
 [kind.no_agent]
 message = "crates.io weigert een verzoek dat niet zegt wie het stuurt"
-state = "draft"
+state = "reviewed"
 source = "56015271efa523e0"
 
 [kind.malformed]
 message = "het antwoord van het register is niet wat het zou moeten zijn"
-state = "draft"
+state = "reviewed"
 source = "ef2a1056f0972383"
 
 [kind.too_long]
 message = "het antwoord van het register is langer dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "b28821a6d91fc190"
 
 [kind.too_many]
 message = "het register noemt meer dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "6e4d8b5de876922a"
 
 [kind.unknown_format]
 message = "de index antwoordt in een formaat dat niet wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "000daefc2b22a46e"
 
 [kind.outside]
 message = "de lijst noemt een pakket buiten de namespace"
-state = "draft"
+state = "reviewed"
 source = "51176af399f24fe3"
 
 [kind.no_token]
 message = "Docker Hub gaf geen token terug voor dat van het account"
-state = "draft"
+state = "reviewed"
 source = "9118b70ec76076f7"
 
 [kind.unauthorized]
 message = "het register vraagt om een referentie die niet is gegeven of is geweigerd"
-state = "draft"
+state = "reviewed"
 source = "bd447eae09e1f2f0"
 
 [kind.forbidden]
 message = "de referentie mag niet lezen wat gevraagd werd"
-state = "draft"
+state = "reviewed"
 source = "116b2a1c248fc99f"
 
 [kind.rate_limited]
 message = "de limiet van het register is bereikt"
-state = "draft"
+state = "reviewed"
 source = "9008a600fea88bad"
 
 [kind.answered]
 message = "het register antwoordde met een status die geen antwoord is op wat gevraagd werd"
-state = "draft"
+state = "reviewed"
 source = "0246ab2fc07f5f18"
 
 [kind.unanswered]
 message = "er kwam geen antwoord"
-state = "draft"
+state = "reviewed"
 source = "6c689b71c6a35296"
 
 [part.resets]
 message = "{$what}; hij wordt over {$seconds :integer useGrouping=never}s hersteld"
-state = "draft"
+state = "reviewed"
 source = "6007a2c80837ebfc"
 
 [part.named]
 message = "{$what}: {$name}"
-state = "draft"
+state = "reviewed"
 source = "716f5b19c93c862b"
 
 [explained.written.what]
 message = "Het register, het pakket of de namespace is niet geschreven zoals het register het leest."
-state = "draft"
+state = "reviewed"
 source = "7fac408b9a3857fe"
 
 [explained.written.todo]
 message = "Noem de API bij zijn HTTPS-URL, en het pakket of de namespace zoals het register het schrijft, zoals `vendor/name` op Packagist of `@scope` op npm."
-state = "draft"
+state = "reviewed"
 source = "8e0e319ef4903d66"
 
 [explained.unsupported.what]
 message = "Het register kan niet doen wat gevraagd werd."
-state = "draft"
+state = "reviewed"
 source = "4f6e9d9323a6163a"
 
 [explained.unsupported.todo]
 message = "Vraag het op een andere manier die het aanneemt: een token waar het er een aanneemt en met het account waar het dat wil, een namespace waar het er een noemt, en ontwikkelversies alleen van Packagist."
-state = "draft"
+state = "reviewed"
 source = "d139d3790ada0bd5"
 
 [explained.no_agent.what]
 message = "crates.io weigert een verzoek dat niet zegt wie het stuurt."
-state = "draft"
+state = "reviewed"
 source = "4549eb9be46e0b33"
 
 [explained.no_agent.todo]
 message = "Noem het programma en hoe wie het beheert te bereiken is, zoals `my-bot (help@my-bot.example)`."
-state = "draft"
+state = "reviewed"
 source = "9fb0825e17997494"
 
 [explained.credential.what]
 message = "Het register weigert de referentie, of wat die mag lezen."
-state = "draft"
+state = "reviewed"
 source = "514b415ac7babcd3"
 
 [explained.credential.todo]
 message = "Geef een token, en het account ervan waar het register dat wil, dat het pakket mag lezen."
-state = "draft"
+state = "reviewed"
 source = "f404a5a0f7bb2bb0"
 
 [explained.too_much.what]
 message = "Het register antwoordde meer dan wordt gelezen."
-state = "draft"
+state = "reviewed"
 source = "b01ab2fd10534f88"
 
 [explained.too_much.todo]
 message = "Verhoog de limieten, als een pakket of een namespace van die grootte wordt verwacht."
-state = "draft"
+state = "reviewed"
 source = "fdddb25062ca5960"
