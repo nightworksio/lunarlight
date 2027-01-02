@@ -730,12 +730,18 @@ class Withholder:
 
     def _without_parameters(self, value: str) -> str:
         """The value with what follows its ``#`` withheld where it holds a
-        parameter or a key."""
+        parameter or a key, and read as a path where it opens as one, which
+        a page of one address writes its routes as: ``#/reset-token/<token>``
+        and ``#!/reset-token/<token>``."""
         address, _, fragment = value.partition("#")
-        fragment = _read(fragment)
-        if "=" in fragment or _reads_as_key(fragment) or self._holds_a_run(fragment):
+        read = _read(fragment)
+        if "=" in read or _reads_as_key(read) or self._holds_a_run(read):
             return f"{address}#{self._marker}"
-        return value
+        if not read.startswith(("/", "!/")):
+            return value
+        # The `!` is no segment of the path.
+        path = fragment.removeprefix("!")
+        return f"{address}#{fragment.removesuffix(path)}{self._without_keys(path)}"
 
     def _addressed(self, value: str) -> str:
         return _within_path(self._without_logins(value), self._without_keys)
