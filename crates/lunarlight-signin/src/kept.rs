@@ -16,9 +16,9 @@ use crate::refused::{SignInRefusal, stored};
 /// How many times a record is read again to remove it or to write it,
 /// where another request wrote it in between: a session touched by a
 /// request beside the one that ends it.
-pub(crate) const TRIES: usize = 3;
+pub(crate) const MOST_TRIES: usize = 3;
 
-/// What a record that other requests wrote each of the [`TRIES`] is refused
+/// What a record that other requests wrote each of the [`MOST_TRIES`] is refused
 /// as: the store answers, and will take the write once they are done.
 pub(crate) const CONTENDED: SignInRefusal = SignInRefusal::Store {
     failed: FailedKind::Unavailable,
@@ -188,7 +188,7 @@ pub(crate) async fn gone<K: Kv + ?Sized>(kv: &K, key: &[String]) -> Result<(), S
 /// Whether nothing is kept at `key` any more, removed by this request or
 /// there no longer.
 async fn removed<K: Kv + ?Sized>(kv: &K, key: &[String]) -> Result<bool, SignInRefusal> {
-    for _ in 0..TRIES {
+    for _ in 0..MOST_TRIES {
         let Some(stamped) = read(kv, key).await? else {
             return Ok(true);
         };
@@ -210,7 +210,7 @@ pub(crate) async fn put_over<K: Kv + ?Sized>(
     key: &[String],
     value: &str,
 ) -> Result<(), SignInRefusal> {
-    for _ in 0..TRIES {
+    for _ in 0..MOST_TRIES {
         let stamp = read(kv, key).await?.map(|stamped| stamped.versionstamp);
         if written(kv, key, value, stamp).await? {
             return Ok(());
