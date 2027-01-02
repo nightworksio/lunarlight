@@ -321,11 +321,12 @@ impl NodeInfo {
 ///
 /// A `TypeError` where an entry is not a pair of texts.
 fn given(metadata: Option<&ZendHashTable>) -> Result<Vec<(String, String)>, PhpException> {
-    let pairs = metadata.map(pairs_of).transpose()?.unwrap_or_default();
-    pairs
-        .into_iter()
-        .map(|(name, value)| Ok((text_of(name)?, text_of(value)?)))
-        .collect()
+    let read = |metadata| {
+        pairs_of(metadata, |name, value| {
+            Ok((text_of(name)?, text_of(value)?))
+        })
+    };
+    metadata.map_or_else(|| Ok(Vec::new()), read)
 }
 
 /// `given` as the crate writes metadata: each value as the JSON text it is.
