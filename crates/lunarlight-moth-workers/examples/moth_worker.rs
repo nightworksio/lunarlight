@@ -888,8 +888,7 @@ mod worker {
             }
         };
         let every_five = Schedule::new(Cron::parse("*/5 * * * *")?, TimeZone::UTC);
-        let (app, table) = polled(App::new(context), &db)?;
-        let app = written_once(app, &db)?;
+        let (app, table) = polled(written_once(App::new(context), &db)?, &db)?;
         let app = signed_in(routed(app, env)?, bearers, sessions, &kv)?;
         let app = outboxed(hooked(checked(app, &db)?)?, outbox, receivers)?
             .log(Console)
@@ -923,8 +922,9 @@ mod worker {
             .schedule("tick", every_five, tick)?
             .queue(Consumer::new(queue, worked, Undrawn))?
             .queue(Consumer::new(dead, buried, Undrawn))?;
-        let worker = marking(Worker::new(finished(app)?), &db).cron("0 3 * * *", "nightly")?;
-        let served = answering(worker)
+        let app = finished(app)?;
+        let worker = Worker::new(app).cron("0 3 * * *", "nightly")?;
+        let served = answering(marking(worker, &db))
             .polling(table, 5)
             .dead_letters("DEAD")
             .forward("HELD", room_of)
