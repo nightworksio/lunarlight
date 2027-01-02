@@ -898,11 +898,6 @@ message = "{$file}: {$reason}"
 state = "reviewed"
 source = "b54378d8ce0c0909"
 
-[run.kit_manifest]
-message = "het manifest van de kit: {$reason}"
-state = "reviewed"
-source = "e2c3daf76268ef26"
-
 [run.stopped]
 message = "de controles zijn gestopt voor ze klaar waren"
 state = "reviewed"

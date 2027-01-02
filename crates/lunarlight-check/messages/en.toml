@@ -815,11 +815,6 @@ message = "{$file}: {$reason}"
 arguments.file = { kind = "text", shown = "private", holds = "name" }
 arguments.reason = { kind = "message", shown = "public" }
 
-[run.kit_manifest]
-note = "The kit is what the command carries, and the reason what is wrong with its manifest."
-message = "the kit's manifest: {$reason}"
-arguments.reason = { kind = "message", shown = "public" }
-
 [run.stopped]
 note = "It is said where the command broke off."
 message = "the checks stopped before they were done"

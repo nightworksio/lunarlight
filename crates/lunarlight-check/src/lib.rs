@@ -468,19 +468,17 @@ fn checked(
     };
     let unsaid = |error: std::io::Error| speech.told(&refusals::run_unsaid(&error.to_string()));
     let (name, text) = match &options.manifest {
-        None => (None, KIT.to_owned()),
+        None => (".github/tools.json".to_owned(), KIT.to_owned()),
         Some(named) => {
             let file = directory.join(named);
             let name = file.display().to_string();
             let text = std::fs::read_to_string(&file)
                 .map_err(|error| speech.told(&refusals::run_unread(&name, &error.to_string())))?;
-            (Some(name), text)
+            (name, text)
         }
     };
-    let manifest = Manifest::parse(&text).map_err(|error| match &name {
-        Some(file) => speech.told(&refusals::run_manifest(file, &error)),
-        None => speech.told(&refusals::run_kit_manifest(&error)),
-    })?;
+    let manifest = Manifest::parse(&text)
+        .map_err(|error| speech.told(&refusals::run_manifest(&name, &error)))?;
     let (log, told) = sync_channel(MOST_WAITING);
     let tools = Tools::new(
         OsStr::new(variables.get("PATH").unwrap_or_default()),
