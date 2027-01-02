@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/broken-over-indented-lines-at-a-blank-of-its-own",
+  "input": {
+    "gate": [
+      "pass word123"
+    ],
+    "finds": "  pass \n  word123"
+  },
+  "expect": {
+    "ok": true
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/in-a-url-after-a-percent-sign-that-ends-a-line",
+  "input": {
+    "gate": [
+      "badpass!"
+    ],
+    "finds": "100%\nbadpass%21"
+  },
+  "expect": {
+    "ok": true
+  }
+}

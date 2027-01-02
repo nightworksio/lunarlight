@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/quoted-printable-indented-and-folded-within-an-escape",
+  "input": {
+    "gate": [
+      "pass word!"
+    ],
+    "finds": "  pa=\n  ss word=2\n  1"
+  },
+  "expect": {
+    "ok": true
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/utf-16-of-a-break-of-its-own-in-base64-folded-and-indented",
+  "input": {
+    "gate": [
+      "pass\nword"
+    ],
+    "finds": "cABhAHM\n  AcwAKAHcAbwByAGQA"
+  },
+  "expect": {
+    "ok": true
+  }
+}

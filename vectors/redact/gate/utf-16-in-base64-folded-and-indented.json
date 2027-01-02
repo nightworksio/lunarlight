@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/utf-16-in-base64-folded-and-indented",
+  "input": {
+    "gate": [
+      "hunter2hunter2"
+    ],
+    "finds": "  aAB1AG4AdABlAHIAMgBoAH\n  UAbgB0AGUAcgAyAA=="
+  },
+  "expect": {
+    "ok": true
+  }
+}

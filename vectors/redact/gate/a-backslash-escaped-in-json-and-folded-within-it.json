@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/a-backslash-escaped-in-json-and-folded-within-it",
+  "input": {
+    "gate": [
+      "pass\\word"
+    ],
+    "finds": "  pass\\ \n  \\word"
+  },
+  "expect": {
+    "ok": true
+  }
+}

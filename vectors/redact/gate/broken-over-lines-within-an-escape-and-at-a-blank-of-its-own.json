@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/broken-over-lines-within-an-escape-and-at-a-blank-of-its-own",
+  "input": {
+    "gate": [
+      "pass word!"
+    ],
+    "finds": "  pass \n  word%2\n  1"
+  },
+  "expect": {
+    "ok": true
+  }
+}

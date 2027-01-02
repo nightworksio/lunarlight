@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/in-xml-after-an-ampersand-that-ends-a-line",
+  "input": {
+    "gate": [
+      "#33;pass!"
+    ],
+    "finds": "a &\n#33;pass&#33;"
+  },
+  "expect": {
+    "ok": true
+  }
+}
