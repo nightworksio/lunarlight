@@ -110,7 +110,7 @@ pub(crate) fn from_xml(error: lunarlight_xml::Error, text: &str) -> Error {
 /// either reader starts.
 pub(crate) fn from_json(error: lunarlight_json::Error, text: &str) -> Error {
     let kind = match error.reason() {
-        lunarlight_json::Kind::TooDeep { limit } => Kind::TooDeep { most: limit },
+        lunarlight_json::Kind::TooDeep { most: limit } => Kind::TooDeep { most: limit },
         other => Kind::Json(other),
     };
     Error::new(kind, text, error.at())

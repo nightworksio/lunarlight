@@ -324,7 +324,7 @@ fn a_text_is_read_within_its_bytes() {
         assert_eq!(unique(text, limits, Mark::Refused), Ok(named()));
     }
     let limits = Limits::default().bytes(11);
-    assert_eq!(refused(text, limits), (Kind::TooLarge { limit: 11 }, 11));
+    assert_eq!(refused(text, limits), (Kind::TooLarge { most: 11 }, 11));
     let own = parse_unique(text, &Options::new().limits(limits)).unwrap_err();
     assert_eq!(
         unique::<Named>(text, limits, Mark::Refused),
@@ -343,7 +343,7 @@ fn a_text_is_read_within_its_depth() {
         );
     }
     let limits = Limits::default().depth(1);
-    assert_eq!(refused(text, limits), (Kind::TooDeep { limit: 1 }, 1));
+    assert_eq!(refused(text, limits), (Kind::TooDeep { most: 1 }, 1));
 }
 
 #[test]
@@ -356,12 +356,12 @@ fn serde_reads_one_array_or_object_fewer_than_the_default_depth() {
     ));
     assert_eq!(
         refused(&nested(129), Limits::default()),
-        (Kind::TooDeep { limit: 128 }, 128)
+        (Kind::TooDeep { most: 128 }, 128)
     );
     // A caller that bounds the depth at 127 is told by the bounded reader.
     assert_eq!(
         refused(&nested(128), Limits::default().depth(127)),
-        (Kind::TooDeep { limit: 127 }, 127)
+        (Kind::TooDeep { most: 127 }, 127)
     );
 }
 
@@ -428,7 +428,7 @@ fn a_byte_order_mark_is_refused_or_passed_over_as_the_caller_says() {
         let short = Limits::default().bytes(14);
         assert!(matches!(
             unique::<Named>(&marked, short, mark),
-            Err(Unread::Json(error)) if error.reason() == Kind::TooLarge { limit: 14 }
+            Err(Unread::Json(error)) if error.reason() == Kind::TooLarge { most: 14 }
         ));
     }
     let whole = Limits::default().bytes(15);

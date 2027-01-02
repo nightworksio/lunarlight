@@ -462,7 +462,7 @@ fn an_edit_that_would_pass_the_limits_is_refused() {
     let document = parse(text, &options).expect("it is JSON");
     assert_eq!(
         refused(document.set(&keys(&["a"]), &New::String("abc"))),
-        (Kind::TooLarge { limit: 11 }, 6)
+        (Kind::TooLarge { most: 11 }, 6)
     );
     let edits = document
         .set(&keys(&["a"]), &New::String("a"))
@@ -475,23 +475,23 @@ fn an_edit_that_would_pass_the_limits_is_refused() {
     let deep = New::Array(vec![New::Array(vec![])]);
     assert_eq!(
         refused(document.set(&keys(&["a"]), &deep)),
-        (Kind::TooDeep { limit: 2 }, 6)
+        (Kind::TooDeep { most: 2 }, 6)
     );
     assert_eq!(
         refused(document.set(&[Step::Key("a"), Step::Index(0)], &New::Array(vec![]))),
-        (Kind::TooDeep { limit: 2 }, 7)
+        (Kind::TooDeep { most: 2 }, 7)
     );
     assert_eq!(
         refused(document.put(&keys(&["b", "c", "d"]), &New::Null)),
-        (Kind::TooDeep { limit: 2 }, 0)
+        (Kind::TooDeep { most: 2 }, 0)
     );
     assert_eq!(
         refused(document.insert(&[], "bb", &New::Null)),
-        (Kind::TooLarge { limit: 11 }, 9)
+        (Kind::TooLarge { most: 11 }, 9)
     );
     assert_eq!(
         refused(document.rename(&keys(&["a"]), "abcd")),
-        (Kind::TooLarge { limit: 11 }, 2)
+        (Kind::TooLarge { most: 11 }, 2)
     );
     // A key as long as the limits leave room for fits.
     assert!(document.rename(&keys(&["a"]), "ab").is_ok());
@@ -502,7 +502,7 @@ fn an_edit_that_would_pass_the_limits_is_refused() {
     .expect("it is JSON");
     assert_eq!(
         refused(two.insert_at(&[], 1, "x", &New::Null)),
-        (Kind::TooLarge { limit: 20 }, 8)
+        (Kind::TooLarge { most: 20 }, 8)
     );
     let empty = parse(
         "{}",
@@ -511,7 +511,7 @@ fn an_edit_that_would_pass_the_limits_is_refused() {
     .expect("it is JSON");
     assert_eq!(
         refused(empty.insert(&[], "a", &New::Null)),
-        (Kind::TooLarge { limit: 4 }, 1)
+        (Kind::TooLarge { most: 4 }, 1)
     );
 }
 
@@ -527,12 +527,12 @@ fn what_a_wide_indentation_would_nest_stops_at_the_bytes() {
     let mut path = vec![Step::Key("b")];
     path.extend(names.iter().map(|name| Step::Key(name.as_str())));
     let error = document.put(&path, &New::Null).unwrap_err();
-    assert_eq!(error.reason(), Kind::TooLarge { limit });
+    assert_eq!(error.reason(), Kind::TooLarge { most: limit });
     let nested = (0..60).fold(New::Null, |inner, _| New::Array(vec![inner]));
     let error = document.set(&keys(&["a"]), &nested).unwrap_err();
-    assert_eq!(error.reason(), Kind::TooLarge { limit });
+    assert_eq!(error.reason(), Kind::TooLarge { most: limit });
     let error = document.insert(&[], "b", &nested).unwrap_err();
-    assert_eq!(error.reason(), Kind::TooLarge { limit });
+    assert_eq!(error.reason(), Kind::TooLarge { most: limit });
 }
 
 #[test]
@@ -589,20 +589,20 @@ fn a_raw_value_is_held_to_the_limits_of_its_place() {
     assert_eq!(applied(text, &edits), r#"{"a": [[]]}"#);
     assert_eq!(
         refused(document.set(&keys(&["a"]), &New::Array(vec![two.clone()]))),
-        (Kind::TooDeep { limit: 3 }, 6)
+        (Kind::TooDeep { most: 3 }, 6)
     );
     assert_eq!(
         refused(document.set(&[Step::Key("a"), Step::Index(0)], &two)),
-        (Kind::TooDeep { limit: 3 }, 7)
+        (Kind::TooDeep { most: 3 }, 7)
     );
     assert_eq!(
         refused(document.set(&keys(&["a"]), &New::Raw("\"a long string\""))),
-        (Kind::TooLarge { limit: 16 }, 6)
+        (Kind::TooLarge { most: 16 }, 6)
     );
     let long = "\"".to_owned() + &"a".repeat(20) + "\"";
     assert_eq!(
         refused(document.set(&keys(&["a"]), &New::Raw(&long))),
-        (Kind::TooLarge { limit: 16 }, 6)
+        (Kind::TooLarge { most: 16 }, 6)
     );
 }
 
@@ -613,7 +613,7 @@ fn objects_are_put_only_so_deep() {
     let error = document
         .put(&keys(&["a"; 129]), &New::String("b"))
         .expect_err("too deep");
-    assert_eq!(error.reason(), Kind::TooDeep { limit: 128 });
+    assert_eq!(error.reason(), Kind::TooDeep { most: 128 });
     let edits = document
         .put(&keys(&["a"; 128]), &New::String("b"))
         .expect("it fits");

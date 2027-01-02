@@ -41,11 +41,11 @@ pub(crate) const fn kind_trailing() -> Sentence<'static> {
 }
 
 /// An indent is the space before a line of JSON, once for each level the line is nested in. JSON is the name of a format and stays as it is.
-pub(crate) fn kind_too_wide(limit: impl Into<Whole>) -> Sentence<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("an indent is wider than {limit} spaces");
+pub(crate) fn kind_too_wide(most: impl Into<Whole>) -> Sentence<'static> {
+    let most: Whole = most.into();
+    let english = format!("an indent is wider than {most} spaces");
     Sentence::new("json.kind.too_wide", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// The text is one that was sent as JSON. JSON is the name of a format and stays as it is.

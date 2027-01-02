@@ -192,8 +192,8 @@ impl Kind {
     /// The JSON reader's `kind`, a bound as this crate's own.
     pub(crate) const fn json(kind: lunarlight_json::Kind) -> Self {
         match kind {
-            lunarlight_json::Kind::TooLarge { limit } => Self::TooLarge { most: limit },
-            lunarlight_json::Kind::TooDeep { limit } => Self::TooDeep { most: limit },
+            lunarlight_json::Kind::TooLarge { most: limit } => Self::TooLarge { most: limit },
+            lunarlight_json::Kind::TooDeep { most: limit } => Self::TooDeep { most: limit },
             other => Self::Json(other),
         }
     }
@@ -662,11 +662,11 @@ mod tests {
         let limit = 7;
         let mapped = [
             (
-                Kind::json(Json::TooLarge { limit }),
+                Kind::json(Json::TooLarge { most: limit }),
                 Kind::TooLarge { most: limit },
             ),
             (
-                Kind::json(Json::TooDeep { limit }),
+                Kind::json(Json::TooDeep { most: limit }),
                 Kind::TooDeep { most: limit },
             ),
             (Kind::json(Json::Trailing), Kind::Json(Json::Trailing)),

@@ -570,26 +570,26 @@ fn a_document_is_read_and_proved_within_the_caller_s_limits() {
     assert_eq!(
         unproved(document, &options(KEY_ID), within(document.len() - 1, 8)),
         Err(Unproven::Unreadable(Kind::TooLarge {
-            limit: document.len() - 1
+            most: document.len() - 1
         }))
     );
     assert_eq!(
         unproved(document, &options(KEY_ID), within(4096, 2)),
-        Err(Unproven::Unreadable(Kind::TooDeep { limit: 2 }))
+        Err(Unproven::Unreadable(Kind::TooDeep { most: 2 }))
     );
     // The proof's options are read within them too, and so is the
     // document with its proof in place.
     assert_eq!(
         unproved(document, &options(KEY_ID), within(document.len(), 8)),
         Err(Unproven::Unreadable(Kind::TooLarge {
-            limit: document.len()
+            most: document.len()
         }))
     );
     let long = format!(r#"{{"a":"{}"}}"#, "x".repeat(400));
     assert_eq!(
         unproved(&long, &options(KEY_ID), within(long.len() + 4, 8)),
         Err(Unproven::Unreadable(Kind::TooLarge {
-            limit: long.len() + 4
+            most: long.len() + 4
         }))
     );
     assert!(unproved(document, &options(KEY_ID), within(4096, 3)).is_ok());
@@ -597,7 +597,7 @@ fn a_document_is_read_and_proved_within_the_caller_s_limits() {
     assert_eq!(
         shown(&proved, within(proved.len() - 1, 8)),
         Err(Unproven::Unreadable(Kind::TooLarge {
-            limit: proved.len() - 1
+            most: proved.len() - 1
         }))
     );
     assert!(shown(&proved, within(proved.len(), 3)).is_ok());
