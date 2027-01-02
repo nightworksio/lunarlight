@@ -135,7 +135,7 @@ source = "0b4b9d8304b7392b"
 
 [kind.top_origin]
 message = "de browser noemt de pagina waarin het frame liep niet, of die is niet een van de ingestelde top-origins"
-state = "draft"
+state = "reviewed"
 source = "666400c6179f7154"
 
 [kind.attestation_object]
@@ -464,8 +464,8 @@ state = "reviewed"
 source = "8b375df28819684c"
 
 [explained.origins.todo]
-message = "Noem elke origin één keer, als https://host met alleen een poort als die niet 443 is, http://localhost tijdens het ontwikkelen, of de origin van een Android-app, met het schema android."
-state = "draft"
+message = "Noem elke origin één keer, als https://host met een poort alleen als die niet 443 is, http://localhost tijdens het ontwikkelen, of de origin van een Android-app, met het schema android."
+state = "reviewed"
 source = "e2e751cdf9b3c4b0"
 
 [explained.top_origins.what]
