@@ -16,7 +16,7 @@ pub(crate) mod worker {
     #[wasm_bindgen]
     pub async fn conformance(database: JsValue, session: JsValue) -> String {
         let sql = D1Sql::new(database);
-        let shown = kind_alone(&sql, "D1");
+        let shown = kind_alone(&sql, "D1Sql");
         let taken = match D1Sql::new(session).transaction(Vec::new()).await {
             Err(refused) if refused.reason().contains("a session of D1's") => Ok(()),
             other => Err(format!("a session is no database: {other:?}")),
