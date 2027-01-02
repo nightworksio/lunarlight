@@ -39,13 +39,13 @@ pub(crate) fn tally(failed: impl Into<Whole>, warned: impl Into<Whole>, ok: impl
 
 /// A report written within a number of bytes leaves out the checks that do not fit.
 #[cfg(feature = "ci")]
-pub(crate) fn left_out(limit: impl Into<Whole>, left: impl Into<Whole>, total: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
+pub(crate) fn left_out(most: impl Into<Whole>, left: impl Into<Whole>, total: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
     let left: Whole = left.into();
     let total: Whole = total.into();
-    let english = format!("Left out to fit in {limit} bytes: {left} of {total} checks.");
+    let english = format!("Left out to fit in {most} bytes: {left} of {total} checks.");
     Message::new("doctor.left_out", english)
-        .public("limit", limit)
+        .public("most", most)
         .public("left", left)
         .public("total", total)
 }
