@@ -385,9 +385,9 @@ On a branch a walk is of one commit, which its cursor names. Where the
 forge holds that commit no more, the page is refused as expired, and
 the walk is started again.
 
-Over the host's file system, `Directory::unpack` unpacks a
+Over the host's file system, `StdFiles::unpack` unpacks a
 [`tar`](formats.md#tar) archive below a directory, or a gzipped one
-through [`gzip`](formats.md#gzip), and `Directory::unpacking` one that
+through [`gzip`](formats.md#gzip), and `StdFiles::unpacking` one that
 arrives in pieces. All of it is put in its place, or nothing, and no link is
 made.
 
@@ -493,7 +493,7 @@ it the backend. Over SQLite, in a file of its own:
 use std::time::Duration;
 
 use lunarlight_store::{Sql, Statement, StoreError, Value};
-use lunarlight_store_sqlite::Sqlite;
+use lunarlight_store_sqlite::SqliteSql;
 
 /// Counts one more visit to `page`, and answers how many it has had.
 async fn visit(sql: &impl Sql, page: &str) -> Result<Option<i64>, StoreError> {
@@ -518,7 +518,7 @@ async fn visit(sql: &impl Sql, page: &str) -> Result<Option<i64>, StoreError> {
 
 // A file of the application's own, which waits up to five seconds for
 // another process that holds it.
-let sql = Sqlite::open(&folder.join("visits.db"), Duration::from_secs(5))?;
+let sql = SqliteSql::open(&folder.join("visits.db"), Duration::from_secs(5))?;
 let table = "CREATE TABLE IF NOT EXISTS visits (page TEXT PRIMARY KEY, seen INTEGER NOT NULL)";
 sql.transaction(vec![Statement::change(table, vec![])]).await?;
 visit(&sql, "/").await?;
@@ -532,7 +532,7 @@ Over Postgres, with its address a secret:
 ```rust
 use lunarlight_secret::Secret;
 use lunarlight_store::{Sql, Statement, StoreError, Value};
-use lunarlight_store_postgres::{Options, Postgres};
+use lunarlight_store_postgres::{Options, PostgresSql};
 
 /// Counts one more visit to `page`, and answers how many it has had.
 async fn visit(sql: &impl Sql, page: &str) -> Result<Option<i64>, StoreError> {
@@ -558,7 +558,7 @@ async fn visit(sql: &impl Sql, page: &str) -> Result<Option<i64>, StoreError> {
 // The address holds a password, so it is a secret, and an error names it
 // by its name alone.
 let address = Secret::named("DATABASE_URL", std::env::var("DATABASE_URL")?);
-let sql = Postgres::connect(&address, &Options::default()).await?;
+let sql = PostgresSql::connect(&address, &Options::default()).await?;
 let table = "CREATE TABLE IF NOT EXISTS visits (page TEXT PRIMARY KEY, seen BIGINT NOT NULL)";
 sql.transaction(vec![Statement::change(table, vec![])]).await?;
 println!("{:?} visits", visit(&sql, "/").await?);
@@ -570,14 +570,14 @@ On Cloudflare, a Worker hands over the binding to its D1 database:
 
 ```rust
 use lunarlight_store::{Sql as _, Statement, Value};
-use lunarlight_store_d1::D1;
+use lunarlight_store_d1::D1Sql;
 use wasm_bindgen::prelude::*;
 
 /// Counts one more visit to `page` in the database `binding` reaches,
 /// and answers how many it has had.
 #[wasm_bindgen]
 pub async fn visit(binding: JsValue, page: String) -> Result<i64, JsError> {
-    let sql = D1::new(binding);
+    let sql = D1Sql::new(binding);
     let count = "INSERT INTO visits (page, seen) VALUES (?1, 1) \
                  ON CONFLICT (page) DO UPDATE SET seen = visits.seen + 1";
     let read = "SELECT seen FROM visits WHERE page = ?1";

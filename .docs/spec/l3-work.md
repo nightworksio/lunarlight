@@ -720,7 +720,7 @@ those that come in, and signs these.
 - **The fence.** `Held::fence` is the file's number. A holder whose machine
   slept past its lifetime writes before it looks, and only what it writes to
   can refuse it: `Fence::follows` is that rule.
-- `claim-std`'s `Marks` ties a presence to a lock on a file of its own, which
+- `claim-std`'s `StdPresence` ties a presence to a lock on a file of its own, which
   the system lets go of as the process ends. A process id is never asked
   after, since the system hands it out again. A mark holds the machine's
   name, and one of another machine, one that is not there and one on a file

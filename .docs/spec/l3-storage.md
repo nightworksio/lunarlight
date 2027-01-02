@@ -36,7 +36,7 @@ in [L3 files](l3-files.md), and the others in [L3 edges](l3.md).
   refuses every batch, and none writes one in turn. `MemoryKv` makes a
   batch under its lock, and `SqlKv` in one transaction whose every write
   fails where its key moved, and which holds a key that is checked as it
-  holds one it writes. `DynamoDb` makes up to 100 in one
+  holds one it writes. `DynamoDbKv` makes up to 100 in one
   `TransactWriteItems` once it is told the table is in one region, as a
   table with multi-Region strong consistency refuses transactions.
   `DenoKv` makes up to 100 in one atomic operation, and reads each key
@@ -354,7 +354,7 @@ in [L3 files](l3-files.md), and the others in [L3 edges](l3.md).
   `store-durable-object` serves the code in an object, and a Worker through
   a stub of the object made in each transaction, as a stub made in one
   request cannot be used in another: the object's class hands what its
-  method was given to `DurableObject::answer`, which runs the statements in
+  method was given to `DurableObjectSql::answer`, which runs the statements in
   its storage as one transaction and sends back the answers, or the error
   in its parts, which the Worker makes again as the object made it. A call
   that is not answered, or answered with what is no answer, is a store
@@ -387,11 +387,11 @@ in [L3 files](l3-files.md), and the others in [L3 edges](l3.md).
   reaches the table in one region, or it is a global table with multi-Region
   strong consistency. A global table whose regions lag checks a write in each
   region alone, so two writers come first and it is no `Kv`. A table over
-  plain HTTP in a private network is reached by `DynamoDb::in_private_network`
+  plain HTTP in a private network is reached by `DynamoDbKv::in_private_network`
   alone, and each request is signed with what `aws`'s `Provide` answers as
   it is sent.
   One given the process's nonce
-  (`DynamoDb::with_nonce`) draws nothing: each versionstamp is the nonce,
+  (`DynamoDbKv::with_nonce`) draws nothing: each versionstamp is the nonce,
   a `-` and how many had been made from it in the process before, which
   the stores of one process given one nonce count together. No other
   process that writes the table is ever given that nonce, and a drawn

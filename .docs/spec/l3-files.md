@@ -136,7 +136,7 @@ keep data are in [L3 storage](l3-storage.md).
   and given its name by a step that refuses to replace: a rename that
   does so on Linux, Android and Apple's systems. A move is that rename.
   What is moved is looked at before and after, and put back where
-  something else was swapped in between. `Directory::create_open` hands
+  something else was swapped in between. `StdFiles::create_open` hands
   back the open file of a name made new, for a caller that writes it as
   it goes; that file stands at its name before it is whole.
 - Where the platform or the file system has no such rename, a file takes a
@@ -156,14 +156,14 @@ keep data are in [L3 storage](l3-storage.md).
   directory made and none for one that was there.
 - Windows flushes no directory, so an answer there never says that a name is
   on the disk.
-- `Directory::overwrite_blocking` writes a file over where it stands, for one
+- `StdFiles::overwrite_blocking` writes a file over where it stands, for one
   that cannot be renamed over. It follows no link and makes no file, and a
   reader may see it half written.
 - A name on a disk that is no text stops a listing, unless
-  `Directory::with_no_text` passes it over or tells it as an `Entry` whose
+  `StdFiles::with_no_text` passes it over or tells it as an `Entry` whose
   `is_text` says no, which no `Below` names.
-- `Directory::unpack` unpacks a tar archive below a `Place`, and
-  `Directory::unpacking` one that arrives in pieces, over the same code and by
+- `StdFiles::unpack` unpacks a tar archive below a `Place`, and
+  `StdFiles::unpacking` one that arrives in pieces, over the same code and by
   the same rules: all of it is put in its place, or nothing.
 - Each entry is made under a hidden directory of mode `0700` on the same file
   system. Once the archive ended, every name is looked at where it is to go,
