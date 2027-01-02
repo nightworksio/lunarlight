@@ -100,7 +100,7 @@ type refusal = native.Refusal
 // `beyond`, and the byte it is at.
 type RangeError struct {
 	refusal
-	at   uint64
+	at uint64
 }
 
 // At is the byte of the field the reading stopped at.
