@@ -35,3 +35,10 @@ fn a_type_that_answers_what_it_sets_keeps_with_for_every_setter() {
         impl Event {\n    pub fn summary(&self) -> &str { \"\" }\n}\n";
     assert_eq!(found(text), Vec::<String>::new());
 }
+
+#[test]
+fn a_type_that_answers_what_it_sets_by_a_trait_keeps_with() {
+    let text = "impl FakeSamples {\n    pub fn with_metadata(self, metadata: Metadata) -> Self { self }\n}\n\
+        impl Samples for FakeSamples {\n    async fn metadata(&self, name: &str) -> u8 { 1 }\n}\n";
+    assert_eq!(found(text), Vec::<String>::new());
+}

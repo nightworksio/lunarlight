@@ -46,7 +46,9 @@ fn short<'a>(component: &'a Surveyed<'_>, prefix: &str) -> &'a str {
 /// Every public error of the components that is not named as one: an enum
 /// under another name, and a struct whose name another component gives.
 ///
-/// Not seen: an error a macro declares, and whether a name says what failed.
+/// Two of one name in one component are its own to tell apart, by the module
+/// each is in. Not seen: an error a macro declares, and whether a name says
+/// what failed.
 pub(super) fn findings(components: &[&Surveyed<'_>], prefix: &str) -> Vec<Finding> {
     let mut found = Vec::new();
     let mut named: BTreeMap<&str, Vec<(&str, &Item)>> = BTreeMap::new();
@@ -79,9 +81,8 @@ pub(super) fn findings(components: &[&Surveyed<'_>], prefix: &str) -> Vec<Findin
         }
     }
     for (name, held) in named {
-        for (at, (_, item)) in held.iter().enumerate() {
-            if let Some((_, (other, _))) = held.iter().enumerate().find(|(beside, _)| *beside != at)
-            {
+        for (owner, item) in &held {
+            if let Some((other, _)) = held.iter().find(|(other, _)| other != owner) {
                 found.push(item.finding(Rule::Errors, format!(
                     "`{name}` is an error of `{other}` too; a refusal with a name of its own has one no other component gives"
                 )));

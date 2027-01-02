@@ -61,13 +61,16 @@ fn a_refusal_with_a_name_of_its_own_has_one_no_other_component_gives() {
             "crates/kept/src/lib.rs:3: `Strayed` is an error of `core` too; a refusal with a name of its own has one no other component gives",
         ]
     );
-    assert_eq!(
-        named(&[
+    let apart = format!("{}mod inner {{\n{0}}}\n", error("struct", "Strayed"));
+    for files in [
+        [
             ("core", error("struct", "Strayed")),
             ("kept", error("struct", "Unread")),
-        ]),
-        Vec::<String>::new()
-    );
+        ],
+        [("core", apart), ("kept", error("struct", "Unread"))],
+    ] {
+        assert_eq!(named(&files), Vec::<String>::new());
+    }
 }
 
 fn ported(owner: &str, text: &str) -> Vec<String> {
