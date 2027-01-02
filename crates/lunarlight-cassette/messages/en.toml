@@ -79,12 +79,12 @@ message = "a body in one of its forms: `text`, `base64` or `omitted`"
 [read.too_long]
 note = "A cassette is a file of requests and their answers, which a test is run against again."
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
+.input {$most :integer useGrouping=never}
+.match $most
 1 {{the cassette is longer than 1 byte}}
-* {{the cassette is longer than {$limit} bytes}}
+* {{the cassette is longer than {$most} bytes}}
 """
-arguments.limit = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
 
 [read.not_json]
 note = "JSON is the format a cassette is written in."

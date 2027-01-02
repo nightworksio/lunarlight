@@ -89,7 +89,7 @@ mod tests {
     fn each_cassette_that_is_not_read_says_why_and_what_to_do() {
         for (error, todo, detail) in [
             (
-                ReadError::TooLong { limit: 16 },
+                ReadError::TooLong { most: 16 },
                 "Record fewer exchanges in one cassette.",
                 "the cassette is longer than 16 bytes".to_owned(),
             ),
