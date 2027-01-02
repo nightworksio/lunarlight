@@ -62,6 +62,7 @@ pub struct Returned {
 
 /// A column of what a statement returned.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Field {
     /// Its name.
     pub name: String,
