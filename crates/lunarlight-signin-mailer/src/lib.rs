@@ -15,7 +15,7 @@
 //! A notice names the language of its reader, where the application or the
 //! request said one. [`Notifier::also`] words every notice in another.
 //!
-//! What was not sent is answered as `Unsent`, which holds nothing. Why is
+//! What was not sent is answered as `NoticesError`, which holds nothing. Why is
 //! told by the notice's kind to what [`Notifier::telling`] names.
 //!
 //! ```
