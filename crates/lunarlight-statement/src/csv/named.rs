@@ -47,6 +47,7 @@ pub enum Denomination<'a> {
 /// the `signature` is some other export, and a file without one of the
 /// rest is this export in a version the profile does not describe.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Named<'a> {
     /// What separates the cells.
     pub delimiter: Delimiter,
