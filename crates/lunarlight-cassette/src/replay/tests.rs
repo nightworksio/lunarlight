@@ -74,7 +74,7 @@ fn an_exchange_that_answered_is_not_compared_again() {
     assert_eq!(compared.load(Ordering::Relaxed), 3);
     let strayed = replay.finish().unwrap_err();
     assert_eq!(strayed.unmatched(), ["GET https://api.example/notes"]);
-    assert!(strayed.unused().is_empty());
+    assert_eq!(strayed.unused(), []);
 }
 
 #[test]

@@ -80,8 +80,11 @@ mod tests {
     struct Down(UnconnectedKind);
 
     impl Http for Down {
-        async fn send(&self, request: Request) -> Result<Response, HttpError> {
-            Err(HttpError::unconnecting(&request.url, self.0, "down"))
+        fn send(
+            &self,
+            request: Request,
+        ) -> impl Future<Output = Result<Response, HttpError>> + Send {
+            std::future::ready(Err(HttpError::unconnecting(&request.url, self.0, "down")))
         }
     }
 
