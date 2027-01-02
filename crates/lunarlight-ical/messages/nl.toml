@@ -95,12 +95,12 @@ source = "30c0352603894ea4"
 
 [kind.recurrence]
 message = "de tijden waarop een afspraak terugkeert, passen niet bij het begin"
-state = "draft"
+state = "reviewed"
 source = "b2e6d11acd25a8f6"
 
 [kind.cut_short]
 message = "de agenda heeft meer tijden dan er worden uitgerekend"
-state = "draft"
+state = "reviewed"
 source = "6a2974f43e8d1062"
 
 [part.bytes]
