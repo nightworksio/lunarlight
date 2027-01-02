@@ -143,11 +143,12 @@ def test_a_member_whose_text_looks_like_the_end_of_the_answer_is_written_as_it_i
     written = document(replace(PROBLEM, members=[("nested", member)]))
     assert written.document.endswith(f',"nested":{member}}}')
     assert written.exit == 1
+    reserved = replace(PROBLEM, members=[("status", "1")])
     with pytest.raises(MemberError) as refused:
-        document(replace(PROBLEM, members=[("status", "1")]))
+        document(reserved)
     assert refused.value.kind == "reserved"
     with pytest.raises(MemberError) as unfolded:
-        folded([PROBLEM, replace(PROBLEM, members=[("status", "1")])])
+        folded([PROBLEM, reserved])
     assert unfolded.value.kind == "reserved"
 
 
