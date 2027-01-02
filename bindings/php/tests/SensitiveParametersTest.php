@@ -112,8 +112,8 @@ final class SensitiveParametersTest extends TestCase
     {
         $sensitive = array_filter(
             $method->getParameters(),
-            static fn(ReflectionParameter $parameter): bool =>
-                $parameter->getAttributes(SensitiveParameter::class) !== [],
+            static fn(ReflectionParameter $parameter): bool
+                => $parameter->getAttributes(SensitiveParameter::class) !== [],
         );
 
         return array_values(array_map(

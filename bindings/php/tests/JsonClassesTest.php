@@ -7,7 +7,6 @@ namespace Lunarlight\Native\Tests;
 use Closure;
 use Lunarlight\Json\Document;
 use Lunarlight\Json\Integers;
-use Lunarlight\Json\Itemised;
 use Lunarlight\Json\Json;
 use Lunarlight\Json\JsonError;
 use Lunarlight\Json\JsonNumber;

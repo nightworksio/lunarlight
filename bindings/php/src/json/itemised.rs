@@ -94,7 +94,10 @@ impl Itemised {
         let held = Options::new().limits(limits.bytes(outer.text().len()));
         Ok(Self {
             outer: Document::of(&outer, held),
-            depth: read.items().first().map_or(0, |item| item.most_depth()),
+            depth: read
+                .items()
+                .first()
+                .map_or(0, lunarlight_json::Item::most_depth),
             items: read
                 .items()
                 .iter()
