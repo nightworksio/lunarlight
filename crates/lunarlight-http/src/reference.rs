@@ -28,6 +28,7 @@ pub use grammar::{is_iri, is_iri_reference, is_uri, is_uri_reference, is_uri_tem
 /// an authority may hold a user and a password, and a query or a path the
 /// token of a signed address.
 #[derive(Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Parts<'a> {
     /// What comes before the first `:`, where no `/`, `?` or `#` comes
     /// before it and it is not empty.
