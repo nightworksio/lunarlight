@@ -116,14 +116,13 @@ class Walk {
         const from = this.#at;
         let quoted = false;
         let escaped = false;
-        while (this.#at < this.#text.length) {
-            const character = this.#text.charAt(this.#at);
-            if (!quoted && '{}[],:'.includes(character)) {
-                break;
-            }
+        let character = this.#text.charAt(from);
+        // Past the end of the text stands nothing, which ends the walk as a sign does.
+        while (quoted || !'{}[],:'.includes(character)) {
             quoted = quoted !== (character === '"' && !escaped);
             escaped = quoted && character === '\\' && !escaped;
             this.#at += 1;
+            character = this.#text.charAt(this.#at);
         }
         return this.#text.slice(from, this.#at);
     }
