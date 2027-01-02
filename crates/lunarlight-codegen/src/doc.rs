@@ -187,7 +187,7 @@ pub(crate) fn blockless(text: &str) -> String {
     let mut written = String::with_capacity(text.len());
     for run in spaced.chunk_by(|one, next| one == next) {
         match run.first().copied() {
-            Some(' ') => written.extend(run.iter().take(SPACES)),
+            Some(' ') => written.extend(run.iter().take(MOST_SPACES)),
             Some(mark @ ('`' | '~')) if run.len() >= FENCE => {
                 for _ in run {
                     written.push('\\');
@@ -204,7 +204,7 @@ pub(crate) fn blockless(text: &str) -> String {
 const FENCE: usize = 3;
 
 /// The most spaces left in a row: one fewer than indent a block of code.
-const SPACES: usize = 3;
+const MOST_SPACES: usize = 3;
 
 #[cfg(test)]
 mod tests;

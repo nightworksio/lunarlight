@@ -28,7 +28,7 @@ const ESCAPED: &str = "~/*?!#=@";
 /// The most paths a type has, and the characters of the longest, for another
 /// to list them as its own.
 const MOST_PATHS: usize = 64;
-const LONGEST: usize = 256;
+const MOST_PATH_CHARS: usize = 256;
 
 /// `name` as a part of a path.
 fn part(name: &str) -> String {
@@ -137,7 +137,7 @@ impl Hidden {
     /// The paths of `item` where another type holds it.
     fn nested(&self, item: &Reference) -> Vec<String> {
         let own = self.of(item.id);
-        let long = own.len() > MOST_PATHS || own.iter().any(|path| width(path) > LONGEST);
+        let long = own.len() > MOST_PATHS || own.iter().any(|path| width(path) > MOST_PATH_CHARS);
         if long || self.is(item.id, |held| held.circular) {
             vec![format!("/@{}", item.name)]
         } else {
