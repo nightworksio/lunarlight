@@ -102,15 +102,15 @@ final class HttpClassesTest extends TestCase
                     'XML' => Http\MediaType::XML,
                 ],
                 'MULTIPART' => [
-                    'MEDIA' => Http\Multipart::MEDIA,
-                    'MOST_BOUNDARY_BYTES' => Http\Boundary::MOST_BYTES,
                     'LIMITS' => [
                         'bytes' => Http\MultipartLimits::BYTES,
                         'header_bytes' => Http\MultipartLimits::HEADER_BYTES,
                         'name_bytes' => Http\MultipartLimits::NAME_BYTES,
-                        'parts' => Http\MultipartLimits::PARTS,
                         'part_bytes' => Http\MultipartLimits::PART_BYTES,
+                        'parts' => Http\MultipartLimits::PARTS,
                     ],
+                    'MEDIA' => Http\Multipart::MEDIA,
+                    'MOST_BOUNDARY_BYTES' => Http\Boundary::MOST_BYTES,
                 ],
                 'QUOTA' => [
                     'DRAFT' => Http\Quota::DRAFT,
@@ -367,7 +367,8 @@ final class HttpClassesTest extends TestCase
     }
 
     /**
-     * The tables' bounds and names, without the lists of kinds and cases.
+     * The tables' bounds and names, the defaults under `LIMITS` among them, without the lists of
+     * kinds and cases.
      *
      * @param array<string, mixed> $tables
      *
@@ -378,7 +379,11 @@ final class HttpClassesTest extends TestCase
         $kept = [];
         foreach ($tables as $key => $value) {
             if (\is_array($value) && !array_is_list($value)) {
-                $within = array_filter($value, static fn(mixed $inner): bool => !\is_array($inner));
+                $within = array_filter(
+                    $value,
+                    static fn(mixed $inner, int|string $name): bool => $name === 'LIMITS' || !\is_array($inner),
+                    \ARRAY_FILTER_USE_BOTH,
+                );
                 if ($within !== []) {
                     $kept[$key] = $within;
                 }
@@ -389,8 +394,8 @@ final class HttpClassesTest extends TestCase
     }
 
     /**
-     * The tables' lists of kinds and cases, without the bounds and the lists the extension asks
-     * the crate about and has no name for.
+     * The tables' lists of kinds and cases, without the bounds, the defaults under `LIMITS` among
+     * them, and the lists the extension asks the crate about and has no name for.
      *
      * @param array<string, mixed> $tables
      *
@@ -403,7 +408,7 @@ final class HttpClassesTest extends TestCase
             if (\is_array($value) && array_is_list($value)) {
                 $kept[$key] = $value;
             } elseif (\is_array($value)) {
-                $asked = array_flip(self::ASKED[$key] ?? []);
+                $asked = array_flip(['LIMITS', ...self::ASKED[$key] ?? []]);
                 $within = array_diff_key(array_filter($value, \is_array(...)), $asked);
                 if ($within !== []) {
                     $kept[$key] = $within;
