@@ -744,17 +744,15 @@ fn the_alias_is_named_where_it_is_a_word_of_its_own() {
 const CALLING: &str = "bindings/php/src/calling.rs";
 
 /// What calls PHP's code, as ext-php-rs names it: a class asked for by its
-/// name, or named by a callable, is one an autoloader may load, and the
-/// properties of a lazy object are made by code of the application's. So is
-/// what an `Iterable` walks, and the iterator ext-php-rs asks it for is let go
-/// of by nobody: `php::walked` has PHP walk it.
-const CALLS: [&str; 8] = [
+/// name, or named by a callable, is one an autoloader may load. So is what an
+/// `Iterable` walks, and the iterator ext-php-rs asks it for is let go of by
+/// nobody: `php::walked` has PHP walk it.
+const CALLS: [&str; 7] = [
     ".try_call",
     "::try_call",
     "::try_find(",
     "ZendCallable::new",
     ".is_callable(",
-    ".get_properties(",
     "Iterable",
     ".traversable(",
 ];
@@ -799,7 +797,7 @@ fn a_call_outside_the_guard_is_named_by_its_line() {
         ),
         (
             "bindings/php/src/asked.rs".to_owned(),
-            "ZendCallable::new(value)\nvalue.is_callable()\nobject.get_properties()\nknown: Iterable,\nvalue.traversable()\ncalling::callable(value)\n"
+            "ZendCallable::new(value)\nvalue.is_callable()\nknown: Iterable,\nvalue.traversable()\ncalling::callable(value)\n"
                 .to_owned(),
         ),
         (
@@ -817,7 +815,6 @@ fn a_call_outside_the_guard_is_named_by_its_line() {
             format!("bindings/php/src/asked.rs:2: {advice}"),
             format!("bindings/php/src/asked.rs:3: {advice}"),
             format!("bindings/php/src/asked.rs:4: {advice}"),
-            format!("bindings/php/src/asked.rs:5: {advice}"),
             format!("bindings/php/src/passed.rs:1: {advice}"),
         ]
     );

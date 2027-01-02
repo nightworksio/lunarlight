@@ -97,7 +97,8 @@ pub(crate) fn backed(value: &Zval, class: &str) -> Result<String, PhpException> 
         // Read from its table: a case's `value` is read-only, and reading it
         // as a property asks for it in a way that could change it.
         .and_then(|object| {
-            crate::calling::properties(object)
+            object
+                .get_properties()
                 .ok()?
                 .get("value")?
                 .str()
