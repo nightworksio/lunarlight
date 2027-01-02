@@ -114,7 +114,7 @@ lunarlight-pace = { path = "../crates/lunarlight-pace" }
 # How a target polls a future once, where its implementations answer at once.
 lunarlight-port = { path = "../crates/lunarlight-port" }
 # The index a project keeps of its errors.
-lunarlight-problem = { path = "../crates/lunarlight-problem" }
+lunarlight-problem = { path = "../crates/lunarlight-problem", features = ["index"] }
 lunarlight-prose = { path = "../crates/lunarlight-prose" }
 # An expression of Go's written for Rust, which promql compiles.
 lunarlight-re2 = { path = "../crates/lunarlight-re2" }
