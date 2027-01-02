@@ -24,6 +24,8 @@
 //! - What a caller may set is a `Limits` of one shape, as the `limits`
 //!   module says: private bounds, `new()` and `Default`, a setter named
 //!   after each bound and a `most_` that answers it.
+//! - A setter is named after what it sets, and `with_…` only on a type that
+//!   answers the thing by that name, as the `setters` module says.
 //! - A port is declared with `lunarlight_port::port!`, which writes its
 //!   twin and its forwards, and no crate but the port crate declares a
 //!   boxed future of its own: a port written by hand is a port some caller
@@ -206,6 +208,7 @@ fn held(component: &Surveyed<'_>, prefix: &str) -> Vec<Finding> {
     found.extend(called::ports(&component.ports, short));
     found.extend(bounds::findings(items, &listed(bounds::CEILINGS)));
     found.extend(limits::findings(items));
+    found.extend(setters::findings(items, &listed(setters::BESIDE)));
     if short != "withheld" {
         found.extend(quotes(items));
     }
@@ -809,6 +812,7 @@ mod carried;
 mod explained;
 pub mod handed;
 mod limits;
+mod setters;
 
 #[cfg(test)]
 mod tests;
