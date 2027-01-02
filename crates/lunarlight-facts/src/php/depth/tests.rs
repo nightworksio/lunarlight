@@ -557,6 +557,7 @@ fn a_head_that_is_wrong_opens_its_body_before_the_brace() {
         "switch (1 2) {} ",
         "$a = match (1, 2) {}; ",
         "$a = match (1 => 2) {}; ",
+        "try f() {} ",
         "try {} catch A {} ",
         "try {} catch (A B) {} ",
         "try {} catch ($a) {} ",
