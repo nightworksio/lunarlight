@@ -74,11 +74,11 @@ const HISTORY: &str = "lunarlight-kv";
 /// The most bytes of a row that are neither a name nor the value: the
 /// epoch's 32 digits, the version, and what the database writes of each
 /// column, with room to spare.
-const ROW: usize = 64;
+const MOST_ROW: usize = 64;
 
 /// The most bytes of a row that are not the value or the store's name: the
 /// key's name, in up to three bytes for each of the key's, and the rest.
-const NAME_AND_ROW: usize = 3 * MOST_KEY_BYTES + ROW;
+const MOST_NAME_AND_ROW: usize = 3 * MOST_KEY_BYTES + MOST_ROW;
 
 /// A character after every one a key's name holds, which closes the range
 /// of the names under a prefix.
@@ -477,7 +477,7 @@ impl<S: Sql> Kv for SqlKv<S> {
     /// takes: the store's name, the key's, which `names` writes in up to
     /// three bytes for each of its own, and the versionstamp.
     fn most_value(&self) -> usize {
-        let rest = self.store.len().saturating_add(NAME_AND_ROW);
+        let rest = self.store.len().saturating_add(MOST_NAME_AND_ROW);
         self.sql.most_bytes().saturating_sub(rest)
     }
 

@@ -29,7 +29,7 @@ use crate::sql::{Answer, Answers, Statement, Value};
 
 /// How deep a body is read: a value of a row of an answer is the deepest
 /// thing either is written with, seven down.
-const DEPTH: usize = 8;
+const MOST_DEPTH: usize = 8;
 
 /// The members an error is written with, where it has them.
 const ERROR: [&str; 5] = ["kind", "reason", "sqlstate", "sqlite_code", "constraint"];
@@ -298,10 +298,10 @@ fn kind(name: &str) -> Option<FailedKind> {
     .find(|kind| kind.name() == name)
 }
 
-/// `body` read as one object, within `most` bytes and [`DEPTH`] deep, with
+/// `body` read as one object, within `most` bytes and [`MOST_DEPTH`] deep, with
 /// no member named twice.
 fn document(body: &[u8], most: usize) -> Result<Document<'_>, lunarlight_json::Error> {
-    let limits = Limits::new().bytes(most).depth(DEPTH);
+    let limits = Limits::new().bytes(most).depth(MOST_DEPTH);
     parse_object(body, &Options::new().limits(limits))
 }
 
