@@ -11,7 +11,7 @@ use Random\Randomizer;
 
 $key = new SealingKey(str_repeat('k', 32));
 if (($_SERVER['REQUEST_URI'] ?? '') === '/fatal') {
-    $key->seal('bound', 'v', new Randomizer(new class () implements Engine {
+    $key->seal('bound', 'v', new Randomizer(new class implements Engine {
         public function generate(): string
         {
             eval('interface Unmade { private function unmade(); }');
