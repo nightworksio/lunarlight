@@ -114,13 +114,15 @@ def test_a_checked_text_is_made_by_a_gate_alone() -> None:
 
 
 def test_a_checked_text_is_made_by_nothing_that_says_it_is_a_gate() -> None:
+    posing = _Any()
     with pytest.raises(TypeError, match="made by a Gate"):
-        Checked(_Any(), "a")
+        Checked(posing, "a")
 
 
 def test_what_is_no_text_is_refused_by_what_reads_it() -> None:
+    no_text = Secret(b"\xff")
     with pytest.raises(ValueError, match=r"."):
-        Gate([Secret(b"\xff")])
+        Gate([no_text])
     with pytest.raises(ValueError, match="there is no spelling nothing"):
         spelled("sesame", "nothing")
 
