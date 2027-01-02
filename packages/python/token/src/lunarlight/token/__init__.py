@@ -22,14 +22,14 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable, Iterator
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 from enum import Enum
 from typing import Any, Final, Literal, NamedTuple
 from urllib.parse import quote
 
 import lunarlight_native
-from lunarlight.secret import Lent, Secret, instant
-from lunarlight_native import Failed, Refusal, Refusing, _native, shown, whole
+from lunarlight.secret import Lent, Secret
+from lunarlight_native import Failed, Refusal, Refusing, _native, instant_read, instant_written, shown, whole
 
 __all__ = [
     "MOST_SUBJECT_BYTES",
@@ -75,9 +75,6 @@ class _Untaken(Enum):
     UNTAKEN = "untaken"
 
 
-_EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
-
-
 class TokenError(Refusal, ValueError):
     """What the engine refuses, by its ``kind``: of a token read,
     ``malformed``, ``unknown_key``, ``bad_signature``, ``wrong_purpose``,
@@ -93,17 +90,6 @@ def _refusal(said: Failed) -> TokenError:
 
 
 _refusing: Final = Refusing({}, default=_refusal)
-
-
-def _milliseconds(now: datetime) -> int:
-    """``now``, refused without an offset from UTC, as its milliseconds since
-    1970."""
-    return (instant(now) - _EPOCH) // timedelta(milliseconds=1)
-
-
-def _at(seconds: int) -> datetime:
-    """The instant of ``seconds`` since 1970, in UTC."""
-    return _EPOCH + timedelta(seconds=seconds)
 
 
 class Key(NamedTuple):
@@ -192,14 +178,14 @@ def mint(
         "signing": signing.lent(lent),
         "purpose": purpose,
         "lasts": lasts,
-        "now": _milliseconds(now),
+        "now": instant_written(now),
     }
     for name, given in (("subject", subject), ("issuer", issuer), ("audience", audience)):
         if given is not None:
             request[name] = given
     with _refusing:
         answered, token = _secret(iter(_native.token_mint(json.dumps(request), random, lent.expose())), "token")
-    return Minted(token, answered["hash"], _at(answered["issued"]), _at(answered["expires"]))
+    return Minted(token, answered["hash"], instant_read(answered["issued"]), instant_read(answered["expires"]))
 
 
 def read(
@@ -221,7 +207,7 @@ def read(
     request: dict[str, Any] = {
         "keys": [key.lent(lent) for key in keys],
         "purpose": purpose,
-        "now": _milliseconds(now),
+        "now": instant_written(now),
         "token": {"secret": lent.place(token)},
     }
     optional = (("leeway", leeway), ("issuer", issuer), ("audience", audience), ("written", written))
@@ -233,12 +219,12 @@ def read(
     return Claims(
         claims["key_id"],
         claims["purpose"],
-        _at(claims["issued"]),
-        _at(claims["expires"]),
+        instant_read(claims["issued"]),
+        instant_read(claims["expires"]),
         claims["subject"],
         claims["issuer"],
         claims["hash"],
-        _at(claims["until"]),
+        instant_read(claims["until"]),
     )
 
 
@@ -448,7 +434,7 @@ class Totp:
         request["presented"] = {"secret": lent.place(Secret(whole(presented)))}
         # A code is a credential, let go of before anything can refuse.
         del presented
-        request["now"] = _milliseconds(now)
+        request["now"] = instant_written(now)
         if not isinstance(after, _Untaken):
             request["after"] = after
         with _refusing:
