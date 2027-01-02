@@ -14,16 +14,15 @@ use super::KvQueue;
 use super::written::{Row, State};
 use crate::message::DeadLetter;
 use crate::name::{MessageId, QueueName};
-use crate::table::{UNREADABLE, later};
+use crate::table::UNREADABLE;
 use crate::tries::{Aside, AsideKind};
 
 /// How many bytes of a value are kept free of the message: the longest line
 /// told of it, of 109, and a reason of a few hundred characters beside it.
 pub(super) const ROOM: usize = 512;
 
-/// Why a message whose next claim its store has no room for is listed as one
-/// set aside.
-const UNCOUNTED: &str = "its store has no room to count another try of it, so no claim takes it";
+/// Why a message whose next claim its store refuses is set aside.
+pub(super) const UNCOUNTED: &str = "its store refused to count another try of it";
 
 impl Row {
     /// Its value, of at most `most` bytes where cutting the reason it was set
@@ -65,69 +64,20 @@ impl<K: Kv, C: Clock> KvQueue<K, C> {
     ) -> Result<bool, StoreError> {
         Ok(self.held(queue, id).await?.is_some() || self.is_done(queue, id).await?)
     }
+}
 
-    /// `row` as its next claim counts it, with no body: due again at the end
-    /// of the claim's while from this moment on.
-    pub(super) fn next(&self, row: &Row) -> Row {
-        Row {
-            state: State::Waiting(later(self.now(), self.visibility)),
-            attempts: row.attempts.saturating_add(1),
-            claims: row.claims.saturating_add(1),
-            sent_at: row.sent_at,
-            body: String::new(),
-        }
-    }
-
-    /// The instant `row` is due at, where it is due and its next claim is
-    /// more than a value of the store holds, so that no claim takes it: one
-    /// that was sent with no room beside it, and tried often.
-    pub(super) fn stuck_since(&self, row: &Row) -> Option<i64> {
-        let State::Waiting(due) = row.state else {
-            return None;
-        };
-        let next = self.next(row).written().len();
-        let is_over = next.saturating_add(row.body.len()) > self.kv.most_value();
-        (is_over && due <= self.now()).then_some(due)
-    }
-
-    /// What `value`, kept as the message `id` of `queue`, is listed as among
-    /// those set aside, and its instant there: none for a message that waits
-    /// for a claim, or is done.
-    pub(super) fn letter(
-        &self,
-        queue: &QueueName,
-        id: MessageId,
-        value: &[u8],
-    ) -> Option<(i64, DeadLetter)> {
-        let Some(row) = Row::read(value) else {
-            // A value that is no message has no instant, and is told of first:
-            // no claim takes it up, and it waits for whoever reads it to let go
-            // of it.
-            let aside = Aside::new(AsideKind::Unreadable, UNREADABLE);
-            return Some((i64::MIN, DeadLetter::new(queue.clone(), id, None, 0, aside)));
-        };
-        let stuck = self.stuck_since(&row);
-        let Row {
-            state,
-            attempts,
-            body,
-            ..
-        } = row;
-        let (at, aside) = match state {
-            State::Aside(at, aside) => (at, aside),
-            State::Waiting(_) | State::Done(_) => {
-                (stuck?, Aside::new(AsideKind::Unreadable, UNCOUNTED))
-            }
-        };
-        Some((
-            at,
-            DeadLetter::new(queue.clone(), id, Some(body), attempts, aside),
-        ))
-    }
-
-    /// Whether `row` waits for whoever reads it: it is set aside, or no claim
-    /// takes it.
-    pub(super) fn is_aside(&self, row: &Row) -> bool {
-        matches!(row.state, State::Aside(..)) || self.stuck_since(row).is_some()
-    }
+/// What `value`, kept as the message `id` of `queue`, is listed as among those
+/// set aside, and its instant there: none for a message that waits, or is done.
+pub(super) fn letter(queue: &QueueName, id: MessageId, value: &[u8]) -> Option<(i64, DeadLetter)> {
+    let Some(row) = Row::read(value) else {
+        // A value that is no message has no instant, and is told of first: no
+        // claim takes it up, and it waits for whoever reads it to let go of it.
+        let aside = Aside::new(AsideKind::Unreadable, UNREADABLE);
+        return Some((i64::MIN, DeadLetter::new(queue.clone(), id, None, 0, aside)));
+    };
+    let State::Aside(at, aside) = row.state else {
+        return None;
+    };
+    let letter = DeadLetter::new(queue.clone(), id, Some(row.body), row.attempts, aside);
+    Some((at, letter))
 }

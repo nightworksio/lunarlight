@@ -65,11 +65,12 @@
 //!
 //! A message is one value with all that is told of it, and a store holds a
 //! value of so many bytes. So one is sent only where it leaves 512 of them, and
-//! the reason it is set aside for is cut to what is left. Where a store refuses
-//! to have the next claim of a message written, the claim lets go of its entry
-//! and takes the others: it is tried again once it is looked over. One that is
-//! due, and whose next claim is more than the store holds, is listed among those
-//! set aside, and is taken up again with no try counted, or let go of.
+//! the reason it is set aside for is cut to what is left, or let go of where a
+//! store that names no largest value refuses it. Where a store refuses to have
+//! the next claim of a message written, the claim takes the others and sets that
+//! one aside, with its body, as
+//! [`AsideKind::Lapsed`](crate::AsideKind::Lapsed): its tries are over, as no
+//! more of them can be counted, until it is taken up again with none.
 //!
 //! A message whose work is done is written so first, which is the one write
 //! that says it, and its mark is made and its value deleted after. A consumer
@@ -108,7 +109,7 @@ use crate::message::DeadLetter;
 use crate::name::{MessageId, QueueName};
 use crate::sender::{Outgoing, Sender, SenderError};
 use crate::table::{NoVisibility, later, millis};
-use crate::tries::Verdict;
+use crate::tries::{Aside, AsideKind, Verdict};
 
 mod done;
 mod room;
@@ -116,6 +117,7 @@ mod unkept;
 mod walk;
 mod written;
 
+use room::{UNCOUNTED, letter};
 pub use unkept::Unkept;
 use walk::{Firsts, Walk};
 use written::{Due, Row, State, done_at, only_id};
@@ -468,7 +470,9 @@ impl<K: Kv, C: Clock> KvQueue<K, C> {
     }
 
     /// Writes `row` in place of the message `id` of `queue` as it was at `at`:
-    /// its new version, or none where another wrote it since.
+    /// its new version, or none where another wrote it since. A reason the store
+    /// refuses is left out, as where the store names no largest value to cut it
+    /// to.
     async fn wrote(
         &self,
         queue: &QueueName,
@@ -478,7 +482,11 @@ impl<K: Kv, C: Clock> KvQueue<K, C> {
     ) -> Result<Option<Versionstamp>, StoreError> {
         let key = self.key(HELD, queue, id);
         let value = row.fitted(self.kv.most_value());
-        self.kv.set_if(&key, value, Some(at)).await
+        let wrote = self.kv.set_if(&key, value, Some(at.clone())).await;
+        if is_refused(&wrote) && !row.reason().is_empty() {
+            return self.kv.set_if(&key, row.saying(""), Some(at)).await;
+        }
+        wrote
     }
 
     /// Moves the entry of a message of `queue` from `old` to `new`, once the
@@ -609,28 +617,36 @@ impl<K: Kv, C: Clock> KvQueue<K, C> {
     /// The message and its entry are one write where the store makes them
     /// together, held to there being no mark. Where it does not, or something
     /// of it was not as it was read, they are written one after another, which
-    /// tells what was not. Where the store refuses the message as it is counted,
-    /// its entry is let go of, so that it is not the first of every claim.
+    /// tells what was not. A message the store refuses as it is counted is set
+    /// aside as it stood, and where that is refused too, its entry is let go of,
+    /// so that it is not the first of every claim.
     async fn claimed(
         &self,
         queue: &QueueName,
         found: Found,
     ) -> Result<Option<Delivery>, StoreError> {
-        let Found { id, row, at } = found;
+        let Found { id, mut row, at } = found;
         let old = Due::of(&id, &row);
-        let next = self.next(&row);
-        let row = Row {
-            body: row.body,
-            ..next
+        let next = Row {
+            state: State::Waiting(later(self.now(), self.visibility)),
+            attempts: row.attempts.saturating_add(1),
+            claims: row.claims.saturating_add(1),
+            sent_at: row.sent_at,
+            body: std::mem::take(&mut row.body),
         };
-        let new = Due::of(&id, &row);
-        let writes = self.waiting(queue, &id, &row, Some(at.clone()));
+        let new = Due::of(&id, &next);
+        let writes = self.waiting(queue, &id, &next, Some(at.clone()));
         if Together::made(&self.kv, writes).await? == Some(true) {
             self.reindexed(queue, old.as_ref(), None).await;
         } else {
-            let wrote = self.wrote(queue, &id, &row, at).await;
+            let wrote = self.wrote(queue, &id, &next, at.clone()).await;
             if is_refused(&wrote) {
+                // Shorter by a letter than it stands, so that it is held.
+                row.body = next.body;
+                row.state = State::Aside(self.now(), Aside::new(AsideKind::Lapsed, UNCOUNTED));
+                let laid_by = self.wrote(queue, &id, &row, at).await;
                 self.reindexed(queue, old.as_ref(), None).await;
+                return laid_by.and(Ok(None));
             }
             let Some(at) = wrote? else {
                 return Ok(None);
@@ -642,8 +658,8 @@ impl<K: Kv, C: Clock> KvQueue<K, C> {
                 return Ok(None);
             }
         }
-        let delivery = Delivery::new(id, row.body, row.attempts);
-        Ok(Some(delivery.claimed(row.claims)))
+        let delivery = Delivery::new(id, next.body, next.attempts);
+        Ok(Some(delivery.claimed(next.claims)))
     }
 
     /// What has the message `id` of `queue` wait as `row`, in one batch: the
@@ -813,7 +829,7 @@ impl<K: Kv, C: Clock> Backlog for KvQueue<K, C> {
             walk = next;
             for (id, stamped) in read {
                 // Those of one instant are in the order of their ids alone.
-                if let Some((at, letter)) = self.letter(queue, id, &stamped.value) {
+                if let Some((at, letter)) = letter(queue, id, &stamped.value) {
                     asides.take(at, at, letter);
                 }
             }
@@ -826,7 +842,7 @@ impl<K: Kv, C: Clock> Backlog for KvQueue<K, C> {
         let Some((Some(mut row), at)) = self.held(queue, id).await? else {
             return Ok(false);
         };
-        if !self.is_aside(&row) {
+        if !matches!(row.state, State::Aside(..)) {
             return Ok(false);
         }
         row.state = State::Waiting(self.now());
@@ -856,9 +872,14 @@ impl<K: Kv, C: Clock> Backlog for KvQueue<K, C> {
         match self.held(queue, id).await? {
             // One set aside, or a value that is no message, which is listed as
             // one set aside.
-            Some((row, at)) if row.as_ref().is_none_or(|row| self.is_aside(row)) => {
-                self.kv.delete_if(&self.key(HELD, queue, id), at).await
-            }
+            Some((
+                None
+                | Some(Row {
+                    state: State::Aside(..),
+                    ..
+                }),
+                at,
+            )) => self.kv.delete_if(&self.key(HELD, queue, id), at).await,
             _ => Ok(false),
         }
     }

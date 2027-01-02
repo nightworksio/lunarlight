@@ -7,7 +7,6 @@ use lunarlight_testkit::{FakeKv, FalselyCurrent, LaggingKv, StoppedClock, a_turn
 use super::*;
 use crate::table::UNREADABLE;
 use crate::testing::{event, id, mail, mail_queue, note, now};
-use crate::tries::{Aside, AsideKind};
 
 mod batches;
 mod entries;
