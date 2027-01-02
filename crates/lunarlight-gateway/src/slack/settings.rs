@@ -8,7 +8,7 @@ use lunarlight_http::{Headers, HostName};
 // connection goes to where the session is told nowhere else.
 use lunarlight_slack::API;
 
-use super::{DOMAIN, HELLO_WITHIN, LONGEST_LIFETIME, RENEW_BEFORE};
+use super::{DOMAIN, HELLO_WITHIN, MOST_LIFETIME, RENEW_BEFORE};
 use crate::error::{Error, Reason};
 use crate::frame::Limits;
 
@@ -31,7 +31,7 @@ impl Settings {
     /// Slack's own [`API`], asked with no `User-Agent`, connecting only under
     /// [`DOMAIN`], waiting as
     /// [`Backoff::STANDARD`], greeted within [`HELLO_WITHIN`], renewing
-    /// [`RENEW_BEFORE`] a connection ends, [`LONGEST_LIFETIME`] after it began
+    /// [`RENEW_BEFORE`] a connection ends, [`MOST_LIFETIME`] after it began
     /// at the latest, and reading within the default
     /// [`Limits`].
     #[must_use]
@@ -43,7 +43,7 @@ impl Settings {
             backoff: Backoff::STANDARD,
             hello: HELLO_WITHIN,
             renew: RENEW_BEFORE,
-            lasts: LONGEST_LIFETIME,
+            lasts: MOST_LIFETIME,
             limits: Limits::default(),
         }
     }

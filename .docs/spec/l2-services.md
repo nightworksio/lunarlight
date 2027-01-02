@@ -343,7 +343,7 @@ one that speaks to GitHub, GitLab and Forgejo in
   greets it, waits as Slack's rate limit says, and stops where Slack
   refuses the token or Socket Mode is off. Its request for a connection
   may name its sender in a `User-Agent`.
-- A connection to Slack is taken to last an hour at most, `LONGEST_LIFETIME`,
+- A connection to Slack is taken to last an hour at most, `MOST_LIFETIME`,
   or what `Settings::lasts_at_most` says from ten minutes on: where Slack
   says longer, nothing, or less than those ten. So one that died without a
   word is replaced on a host that cannot ping. Slack's documentation shows an
