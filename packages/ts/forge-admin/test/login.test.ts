@@ -141,7 +141,7 @@ describe("a token's login", () => {
         }
         const [once, limited] = over([403, '{"message":"exceeded a secondary rate limit"}']);
         await expect(limited).rejects.toMatchObject({ kind: 'rate_limited' });
-        expect(once.length).toBe(1);
+        expect(once).toHaveLength(1);
     });
 
     test('is found by any HTTP client, as every flow is run', async () => {
