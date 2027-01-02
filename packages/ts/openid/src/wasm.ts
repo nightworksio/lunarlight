@@ -157,7 +157,7 @@ function stated(given: IdTokenScreen, secrets: string[]): object {
         access_token: lent(rules.accessToken?.expose()),
         code: lent(rules.code?.expose()),
         require_hashes: rules.requireHashes,
-        algorithms: rules.algorithms.map(nameOf),
+        algorithms: rules.algorithms.map((algorithm) => nameOf(algorithm)),
         leeway: rules.leeway,
         max_age: rules.maxAge,
         lifetime: rules.lifetime,

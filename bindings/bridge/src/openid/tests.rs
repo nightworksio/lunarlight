@@ -216,6 +216,18 @@ fn a_floor_of_rsa_bits_past_what_a_machine_counts_in_refuses_every_rsa_key() {
 }
 
 #[test]
+fn a_token_is_checked_with_an_rsa_key_of_the_fewest_bits_the_engine_takes() {
+    // A modulus of 256 bytes whose first is 1 has 2041 bits; one of 255
+    // bytes has 2040 at most.
+    let mut modulus = [0xff; 256];
+    modulus[0] = 1;
+    let fewest = lunarlight_crypto::PublicKey::rsa(&modulus, &[1, 0, 1]).unwrap();
+    assert!(verifier().takes(&fewest));
+    let fewer = lunarlight_crypto::PublicKey::rsa(&[0xff; 255], &[1, 0, 1]).unwrap();
+    assert!(!verifier().takes(&fewer));
+}
+
+#[test]
 fn the_algorithms_a_token_is_checked_with_are_told() {
     for name in [
         "RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "EdDSA", "Ed25519",

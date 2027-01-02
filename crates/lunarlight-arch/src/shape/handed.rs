@@ -145,7 +145,8 @@ fn leaves(tokens: &[TokenTree], prefix: &[String], found: &mut Vec<Handed>) {
                 TokenTree::Ident(ident) if ident == "self" => {}
                 TokenTree::Ident(ident) => path.push(ident.to_string()),
                 TokenTree::Punct(punct) if punct.as_char() == '*' => glob = true,
-                TokenTree::Group(group) if group.delimiter() == Delimiter::Brace => {
+                // No other group is in a `use` tree.
+                TokenTree::Group(group) => {
                     leaves(&trees(group.stream()), &path, found);
                     opened = true;
                 }
