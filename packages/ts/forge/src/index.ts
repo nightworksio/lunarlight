@@ -156,10 +156,10 @@ export {
     GITHUB_VERSION,
     GITLAB_API,
     Limits,
-    MOST_ANSWER_BYTES,
-    MOST_ITEMS,
+    ANSWER_BYTES,
+    ITEMS,
     MOST_PAGE,
-    MOST_PAGES,
+    PAGES,
     type State,
     Token,
     type Which,
@@ -191,7 +191,7 @@ export { QUEUE_STATES, QueueEntry, type QueueState } from './queued.ts';
 export { OwnedRepository, VISIBILITIES, type Visibility } from './owned.ts';
 export { GRAPHQL_RATE_LIMITED, GRAPHQL_RATE_LIMITED_AT } from './graphql.ts';
 export { type ObjectKind, Tag, type TagTarget, Tagging } from './tag.ts';
-export { GITHUB_VARIABLES_PAGE, Making, Variable, VariableOptions } from './variable.ts';
+export { MOST_GITHUB_VARIABLES_PAGE, Making, Variable, VariableOptions } from './variable.ts';
 export {
     type Flow,
     type HttpRequest,

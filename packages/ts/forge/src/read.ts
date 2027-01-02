@@ -11,7 +11,7 @@ import { ForgeError } from './error.ts';
 import { Moment } from './moment.ts';
 
 /** The arrays and objects open at once that the Rust crate's reader takes: it refuses the 128th. */
-const DEPTH = 127;
+const MOST_DEPTH = 127;
 
 /**
  * The name each node read was asked for by, which a refusal says it is of: a member's own, and that
@@ -91,7 +91,7 @@ export function bodyText(body: Uint8Array | string): string {
 /** The value `body` is, read whole, where it is JSON. */
 export function root(body: string): Node {
     try {
-        return parse(body, new Limits().bytes(Number.MAX_SAFE_INTEGER).depth(DEPTH)).root();
+        return parse(body, new Limits().bytes(Number.MAX_SAFE_INTEGER).depth(MOST_DEPTH)).root();
     } catch {
         throw malformed();
     }

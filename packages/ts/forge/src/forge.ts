@@ -38,16 +38,16 @@ export const MOST_PAGE = 100;
 export const FORGEJO_PAGE = 50;
 
 /** The most items a listing reads, where the caller sets no other. */
-export const MOST_ITEMS = 1_000;
+export const ITEMS = 1_000;
 
 /**
  * The most pages a listing reads, where the caller sets no other. A page of issues on GitHub may
  * hold nothing but pull requests, which are left out, so the items alone do not bound the pages.
  */
-export const MOST_PAGES = 100;
+export const PAGES = 100;
 
 /** The most bytes of an answer read, where the caller sets no other. A page of a hundred pull requests runs to a megabyte or two. */
-export const MOST_ANSWER_BYTES: number = 8 << 20;
+export const ANSWER_BYTES: number = 8 << 20;
 
 /**
  * A forge, by its name in every language: GitHub, a GitHub Enterprise Server or a GHE.com tenant
@@ -135,9 +135,9 @@ export class Limits {
      */
     constructor(
         page?: number,
-        items: number = MOST_ITEMS,
-        pages: number = MOST_PAGES,
-        answer: number = MOST_ANSWER_BYTES,
+        items: number = ITEMS,
+        pages: number = PAGES,
+        answer: number = ANSWER_BYTES,
         outside = false,
     ) {
         this.#page = page === undefined ? undefined : Math.min(Math.max(page, 1), MOST_PAGE);

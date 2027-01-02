@@ -17,10 +17,10 @@ import {
     Issue,
     KINDS,
     Limits,
-    MOST_ANSWER_BYTES,
-    MOST_ITEMS,
+    ANSWER_BYTES,
+    ITEMS,
     MOST_NUMBER,
-    MOST_PAGES,
+    PAGES,
     Moment,
     NewIssue,
     NewPull,
@@ -107,9 +107,9 @@ describe('an API', () => {
         const limits = new Limits();
         expect([limits.pageOn('github'), limits.pageOn('forgejo')]).toEqual([100, 50]);
         expect([limits.mostItems(), limits.mostPages(), limits.mostAnswer()]).toEqual([
-            MOST_ITEMS,
-            MOST_PAGES,
-            MOST_ANSWER_BYTES,
+            ITEMS,
+            PAGES,
+            ANSWER_BYTES,
         ]);
         const set = limits.page(500).items(0).pages(0).answer(9);
         expect([set.pageOn('forgejo'), set.mostItems(), set.mostPages(), set.mostAnswer()]).toEqual(
