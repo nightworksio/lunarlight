@@ -11,6 +11,7 @@ import { POSITIONS, type Position, Url, UrlError } from '../src/index.ts';
 export function answer(input: Fields): unknown {
     const { kind, ...rest } = input;
     switch (text(kind)) {
+        case 'parse':
         case 'wpt/parse': {
             const { cases } = fields(rest, ['cases']);
             return list(cases).map(parsed);

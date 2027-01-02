@@ -35,6 +35,7 @@ test("a refusal's kinds are the crate's", () => {
             kind,
             `url.kind.${kind}`,
         ]);
+        expect(Object.hasOwn(error, 'cause'), kind).toBe(false);
     }
 });
 

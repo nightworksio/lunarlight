@@ -72,9 +72,6 @@ export function hostOf(input: string, opaque: boolean): Host {
     if (opaque) {
         return opaqueHost(input);
     }
-    if (input === '') {
-        throw new UrlError('empty_host');
-    }
     const ascii = domainToAscii(lossy(percentDecode(input)));
     if (endsInANumber(ascii)) {
         return { kind: 'ipv4', text: ipv4(ascii) };
@@ -140,8 +137,8 @@ const DIGITS = '0123456789abcdef';
 /**
  * The URL Standard's IPv4 number parser (section 3.5): decimal, octal after a `0`, or hexadecimal
  * after `0x`. A number past 2^53 loses its last digits, but one so long could never be an
- * address's, and stays past every bound it is held to. A lone `0` is read as the octal number with
- * no digits after its `0`, which is the zero its decimal reading is.
+ * address's, and stays past every bound it is held to. The `0` an octal number starts with is read
+ * as a digit of it, which adds nothing, so a lone `0` is zero.
  */
 export function number(part: string): number | undefined {
     if (part === '') {
@@ -149,11 +146,10 @@ export function number(part: string): number | undefined {
     }
     let digits = part;
     let radix = 10;
-    if (/^0x/iu.test(part)) {
+    if (part.slice(0, 2).toLowerCase() === '0x') {
         digits = part.slice(2);
         radix = 16;
     } else if (part.startsWith('0')) {
-        digits = part.slice(1);
         radix = 8;
     }
     let value = 0;
@@ -195,7 +191,7 @@ function ipv4(domain: string): string {
         (sum, each, at) => sum + Number(each) * 256 ** (3 - at),
         last,
     );
-    return [24, 16, 8, 0].map((shift) => (address >>> shift) & 255).join('.');
+    return [24, 16, 8, 0].map((shift) => (address >> shift) & 255).join('.');
 }
 
 /**
@@ -328,8 +324,8 @@ function dotted(
 }
 
 /**
- * The groups `address` holds up to `piece`, the run written as `::` at `compress` moved to the
- * end, or none where there is no run and fewer than eight groups were written.
+ * The groups `address` holds up to `piece`, those after the run written as `::` at `compress` moved
+ * to the end, or none where there is no run and fewer than eight groups were written.
  */
 function finish(
     address: number[],
@@ -339,13 +335,9 @@ function finish(
     if (compress === undefined) {
         return piece === 8 ? address : undefined;
     }
-    let swaps = piece - compress;
-    for (let at = 7; at !== 0 && swaps > 0; at -= 1, swaps -= 1) {
-        const other = compress + swaps - 1;
-        const kept = Number(address[at]);
-        address[at] = Number(address[other]);
-        address[other] = kept;
-    }
+    // The groups from `piece` on are the zeros nothing was written over, which the run stands for.
+    const zeros = address.splice(piece);
+    address.splice(compress, 0, ...zeros);
     return address;
 }
 
@@ -353,16 +345,13 @@ function finish(
 function longestZeros(groups: readonly number[]): number | undefined {
     let found: number | undefined;
     let longest = 1;
-    for (let at = 0; at < groups.length;) {
-        let run = 0;
-        while (groups[at + run] === 0) {
-            run += 1;
-        }
+    let run = 0;
+    for (const [at, group] of groups.entries()) {
+        run = group === 0 ? run + 1 : 0;
         if (run > longest) {
-            found = at;
+            found = at - run + 1;
             longest = run;
         }
-        at += Math.max(run, 1);
     }
     return found;
 }

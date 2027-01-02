@@ -365,7 +365,7 @@ export class Url {
             case 'before_query':
                 return at.queryStart === undefined ? afterPath : at.queryStart + 1;
             case 'after_query':
-                return at.queryStart === undefined ? afterPath : (at.fragmentStart ?? length);
+                return at.fragmentStart ?? length;
             case 'before_fragment':
                 return at.fragmentStart === undefined ? length : at.fragmentStart + 1;
             case 'after_fragment':

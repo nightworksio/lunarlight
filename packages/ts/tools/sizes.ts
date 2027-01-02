@@ -648,7 +648,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // exponent.
     // Raised for a duration as ISO 8601 writes one, and a decimal one within its bound.
     units: 3_700,
-    // The URL Standard's parser, state for state as the crate's: its twenty states, the hosts of
+    // The URL Standard's parser, state for state as the crate's: its eighteen states, the hosts of
     // each kind with the IPv4 and IPv6 readers and writer, the percent-encode sets, each part's
     // place in the text, the origin and the id of each refusal. A host past ASCII is read by
     // `idna`, an escape written by `encoding`, and its login redacted through `secret`.

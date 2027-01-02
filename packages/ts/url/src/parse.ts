@@ -4,6 +4,10 @@
 // The parser is the standard's state machine, state for state, so that what a browser makes of a
 // text this makes of it too. Each state reads the character at the pointer, or the end, and may
 // step the pointer back to read a character again in another state.
+//
+// Two of the standard's states are not here, as each reads every text as the state it leads to would
+// and differs in the errors it reports alone: *special relative or authority*, which is *relative*
+// here, and *special authority slashes*, which is *special authority ignore slashes*.
 
 import { SecretText } from '@nightworksio/lunarlight-secret';
 import { longerThan } from '@nightworksio/lunarlight-shared';
@@ -44,11 +48,9 @@ type State =
     | 'scheme_start'
     | 'scheme'
     | 'no_scheme'
-    | 'special_relative_or_authority'
     | 'path_or_authority'
     | 'relative'
     | 'relative_slash'
-    | 'special_authority_slashes'
     | 'special_authority_ignore_slashes'
     | 'authority'
     | 'host'
@@ -77,16 +79,10 @@ function copied(path: string | string[]): string[] {
  */
 function prepared(input: string): string[] {
     const characters = Array.from(input);
-    let start = 0;
-    let end = characters.length;
-    while (start < end && String(characters[start]) <= ' ') {
-        start += 1;
-    }
-    while (end > start && String(characters[end - 1]) <= ' ') {
-        end -= 1;
-    }
+    const kept = (character: string): boolean => character > ' ';
+    // Where none is kept, the run ends before it starts, and is empty.
     return characters
-        .slice(start, end)
+        .slice(characters.findIndex(kept), characters.findLastIndex(kept) + 1)
         .filter((character) => character !== '\t' && character !== '\n' && character !== '\r');
 }
 
@@ -205,16 +201,12 @@ class Parser {
                 return this.#scheme(c);
             case 'no_scheme':
                 return this.#noScheme(c);
-            case 'special_relative_or_authority':
-                return this.#specialRelativeOrAuthority(c);
             case 'path_or_authority':
                 return this.#pathOrAuthority(c);
             case 'relative':
                 return this.#relative(c);
             case 'relative_slash':
                 return this.#relativeSlash(c);
-            case 'special_authority_slashes':
-                return this.#specialAuthoritySlashes(c);
             case 'special_authority_ignore_slashes':
                 return this.#specialAuthorityIgnoreSlashes(c);
             case 'authority':
@@ -244,8 +236,8 @@ class Parser {
 
     /** The standard's *scheme start state*. */
     #schemeStart(c: string | undefined): boolean {
-        if (c !== undefined && /^[A-Za-z]$/u.test(c)) {
-            this.#buffer += c.toLowerCase();
+        if (c !== undefined && /[A-Za-z]/u.test(c)) {
+            this.#url.scheme += c.toLowerCase();
             this.#state = 'scheme';
             return false;
         }
@@ -253,32 +245,30 @@ class Parser {
         return true;
     }
 
-    /** The standard's *scheme state*. */
+    /**
+     * The standard's *scheme state*. The scheme is written as it is read: where the text turns out
+     * to have none, the state that reads it writes another in its place, the base's or `file`.
+     */
     #scheme(c: string | undefined): boolean {
-        if (c !== undefined && /^[A-Za-z0-9+.-]$/u.test(c)) {
-            this.#buffer += c.toLowerCase();
+        if (c !== undefined && /[A-Za-z0-9+.-]/u.test(c)) {
+            this.#url.scheme += c.toLowerCase();
             return false;
         }
         if (c !== ':') {
             // No scheme after all: the text is read again from its start as one without.
-            this.#buffer = '';
             this.#state = 'no_scheme';
             this.#pointer = 0;
             return true;
         }
-        this.#url.scheme = this.#buffer;
-        this.#buffer = '';
         if (this.#url.scheme === 'file') {
             this.#state = 'file';
-        } else if (this.#special() && this.#base?.scheme === this.#url.scheme) {
-            this.#state = 'special_relative_or_authority';
         } else if (this.#special()) {
-            this.#state = 'special_authority_slashes';
+            const based = this.#base?.scheme === this.#url.scheme;
+            this.#state = based ? 'relative' : 'special_authority_ignore_slashes';
         } else if (this.#next() === '/') {
             this.#state = 'path_or_authority';
             this.#pointer += 1;
         } else {
-            this.#url.path = '';
             this.#state = 'opaque_path';
         }
         return false;
@@ -294,22 +284,10 @@ class Parser {
             this.#url.scheme = base.scheme;
             this.#url.path = base.path;
             this.#url.query = base.query;
-            this.#url.fragment = '';
             this.#state = 'fragment';
             return false;
         }
         this.#state = base.scheme === 'file' ? 'file' : 'relative';
-        return true;
-    }
-
-    /** The standard's *special relative or authority state*. */
-    #specialRelativeOrAuthority(c: string | undefined): boolean {
-        if (c === '/' && this.#next() === '/') {
-            this.#state = 'special_authority_ignore_slashes';
-            this.#pointer += 1;
-            return false;
-        }
-        this.#state = 'relative';
         return true;
     }
 
@@ -333,10 +311,8 @@ class Parser {
         }
         this.#takeFrom(base);
         if (c === '?') {
-            this.#url.query = '';
             this.#state = 'query';
         } else if (c === '#') {
-            this.#url.fragment = '';
             this.#state = 'fragment';
         } else if (c !== undefined) {
             this.#url.query = undefined;
@@ -349,12 +325,9 @@ class Parser {
 
     /** The standard's *relative slash state*. */
     #relativeSlash(c: string | undefined): boolean {
-        if (this.#special() && (c === '/' || c === '\\')) {
-            this.#state = 'special_authority_ignore_slashes';
-            return false;
-        }
-        if (c === '/') {
-            this.#state = 'authority';
+        const special = this.#special();
+        if (c === '/' || (special && c === '\\')) {
+            this.#state = special ? 'special_authority_ignore_slashes' : 'authority';
             return false;
         }
         // Only a text without a scheme of its own reaches this state, so there is a base.
@@ -364,16 +337,6 @@ class Parser {
         this.#url.host = base.host;
         this.#url.port = base.port;
         this.#state = 'path';
-        return true;
-    }
-
-    /** The standard's *special authority slashes state*. */
-    #specialAuthoritySlashes(c: string | undefined): boolean {
-        this.#state = 'special_authority_ignore_slashes';
-        if (c === '/' && this.#next() === '/') {
-            this.#pointer += 1;
-            return false;
-        }
         return true;
     }
 
@@ -492,10 +455,8 @@ class Parser {
         this.#url.path = copied(base.path);
         this.#url.query = base.query;
         if (c === '?') {
-            this.#url.query = '';
             this.#state = 'query';
         } else if (c === '#') {
-            this.#url.fragment = '';
             this.#state = 'fragment';
         } else if (c !== undefined) {
             this.#url.query = undefined;
@@ -530,8 +491,8 @@ class Parser {
 
     /** The standard's *file host state*. */
     #fileHost(c: string | undefined): boolean {
-        if (!(c === undefined || c === '/' || c === '\\' || c === '?' || c === '#')) {
-            this.#buffer += c;
+        if (!ends(c, true)) {
+            this.#buffer += String(c);
             return false;
         }
         if (drive(this.#buffer)) {
@@ -543,8 +504,7 @@ class Parser {
             this.#state = 'path_start';
         } else {
             const host = hostOf(this.#buffer, false);
-            this.#url.host =
-                host.kind === 'domain' && host.text === 'localhost' ? EMPTY_HOST : host;
+            this.#url.host = host.text === 'localhost' ? EMPTY_HOST : host;
             this.#buffer = '';
             this.#state = 'path_start';
         }
@@ -558,15 +518,13 @@ class Parser {
             return c !== '/' && c !== '\\';
         }
         if (c === '?') {
-            this.#url.query = '';
             this.#state = 'query';
         } else if (c === '#') {
-            this.#url.fragment = '';
             this.#state = 'fragment';
-        } else if (c !== undefined) {
+        } else {
             // The host and the port end at the end, a `/`, a `?` or a `#` where the scheme is not
-            // special, so what is left here is the `/` the path starts with, which the path's
-            // state skips.
+            // special, so what is left here is the end, where the path stays empty, or the `/` the
+            // path starts with, which the path's state skips.
             this.#state = 'path';
         }
         return false;
@@ -597,10 +555,8 @@ class Parser {
         }
         this.#buffer = '';
         if (c === '?') {
-            this.#url.query = '';
             this.#state = 'query';
         } else if (c === '#') {
-            this.#url.fragment = '';
             this.#state = 'fragment';
         }
         return false;
@@ -616,10 +572,8 @@ class Parser {
             this.#url.path = this.#buffer;
             this.#buffer = '';
             if (c === '?') {
-                this.#url.query = '';
                 this.#state = 'query';
             } else if (c === '#') {
-                this.#url.fragment = '';
                 this.#state = 'fragment';
             }
         } else if (c === ' ' && (this.#next() === '?' || this.#next() === '#')) {
@@ -632,13 +586,15 @@ class Parser {
         return false;
     }
 
-    /** The standard's *query state*. */
+    /**
+     * The standard's *query state*. The query is written in the buffer, which is empty where this
+     * state starts, and is the URL's where it ends, so a `?` with nothing after it is an empty one.
+     */
     #query(c: string | undefined): boolean {
         if (c !== undefined && c !== '#') {
             this.#buffer += c;
             return false;
         }
-        // The query is empty where this state starts, and is the URL's where it ends.
         const set: EncodeSet = this.#special() ? 'special_query' : 'query';
         let query = '';
         for (const character of this.#buffer) {
@@ -647,7 +603,6 @@ class Parser {
         this.#url.query = query;
         this.#buffer = '';
         if (c === '#') {
-            this.#url.fragment = '';
             this.#state = 'fragment';
         }
         return false;
