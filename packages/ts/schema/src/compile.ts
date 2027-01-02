@@ -12,7 +12,7 @@ import { TYPES, taken } from './keyword.ts';
 import { Limits } from './limits.ts';
 import type { Model, Preset } from './model.ts';
 import { modelOf } from './modelled.ts';
-import { DIVISOR_DIGITS, Decimal } from './number.ts';
+import { MOST_DIVISOR_DIGITS, Decimal } from './number.ts';
 import { Regex } from './regex.ts';
 import { type Held, heldOf } from './value.ts';
 
@@ -707,10 +707,10 @@ class Reader {
         if (divisor.isZero() || divisor.isNegative()) {
             throw this.#error('invalid', key);
         }
-        if (divisor.precision() > DIVISOR_DIGITS) {
+        if (divisor.precision() > MOST_DIVISOR_DIGITS) {
             throw this.#error('too_large', key, undefined, {
                 what: 'digits',
-                limit: DIVISOR_DIGITS,
+                limit: MOST_DIVISOR_DIGITS,
             });
         }
         return divisor;
