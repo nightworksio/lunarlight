@@ -6,6 +6,7 @@ from __future__ import annotations
 import base64
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 
@@ -33,11 +34,11 @@ VENDOR = "standard_webhooks"
 class Counted:
     """A clock stopped at ``at``, which counts how often it is asked."""
 
-    def __init__(self, at: datetime | str) -> None:
+    def __init__(self, at: datetime) -> None:
         self.at = at
         self.asked = 0
 
-    def __call__(self) -> datetime | str:
+    def __call__(self) -> datetime:
         self.asked += 1
         return self.at
 
@@ -63,10 +64,10 @@ def test_a_delivery_is_judged_at_the_time_its_clock_tells() -> None:
     assert timing(headers, Counted(AT - timedelta(days=1))) is Timing.ISSUED_AHEAD
 
 
-def test_a_clock_tells_the_time_as_text_too() -> None:
-    headers = signed(AT)
-    assert verify(body=BODY, headers=headers, keys=[KEY], clock=lambda: "2027-01-15T08:00:00Z", vendor=VENDOR)
-    assert timing(headers, lambda: "2027-01-16T08:00:00Z") is Timing.EXPIRED
+def test_a_clock_that_tells_the_time_as_text_is_refused() -> None:
+    told: Any = AT.isoformat()
+    with pytest.raises(TypeError, match="an instant is a datetime"):
+        verify(body=BODY, headers=signed(AT), keys=[KEY], clock=lambda: told, vendor=VENDOR)
 
 
 def test_the_hosts_clock_is_read_where_none_is_handed() -> None:

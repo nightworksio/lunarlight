@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Mapping
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -23,6 +24,7 @@ from lunarlight.webhook import (
 )
 from lunarlight_native import _native
 
+AT = datetime(2027, 1, 15, 8, tzinfo=UTC)
 NONE: Mapping[str, Any] = {"keys": []}
 
 
@@ -62,5 +64,5 @@ def test_a_refusal_names_the_header_it_is_about_or_none(
 ) -> None:
     keys = [Key(Secret("a-token-made-for-this-test"))]
     with pytest.raises(Refused) as refused:
-        verify(body=b"{}", headers=headers, keys=keys, clock=lambda: "2027-01-15T08:00:00Z", vendor="gitlab_token")
+        verify(body=b"{}", headers=headers, keys=keys, clock=lambda: AT, vendor="gitlab_token")
     assert (refused.value.kind, refused.value.what) == (kind, what)

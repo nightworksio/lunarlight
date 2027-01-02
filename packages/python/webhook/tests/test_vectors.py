@@ -92,17 +92,22 @@ def jwks(given: Any) -> Any:
     return given if isinstance(given, dict) else json.dumps(given)
 
 
+def now(given: dict[str, Any]) -> datetime:
+    """The vector's ``now``, which RFC 3339 writes in either case of its
+    letters."""
+    return datetime.fromisoformat(given["now"].upper())
+
+
 def once(given: dict[str, Any], verified: Verified) -> Verified:
     """The delivery, accepted once where the input lists what was seen."""
     if "seen" not in given:
         return verified
-    return verified.once(Store(given["seen"]), given["now"])
+    return verified.once(Store(given["seen"]), now(given))
 
 
 def stopped(given: dict[str, Any]) -> Clock:
-    """A clock stopped at the vector's ``now``, as its text, which keeps a
-    precision past the microsecond."""
-    told: str = given["now"]
+    """A clock stopped at the vector's ``now``."""
+    told = now(given)
     return lambda: told
 
 
@@ -270,7 +275,7 @@ def signed_again(case: str, given: dict[str, Any]) -> list[tuple[list[list[str]]
     """The delivery of ``given`` signed again, each time with a key it is to
     be verified with, and those keys."""
     carried = [(name, value) for name, value in given["headers"]]
-    at: datetime | str = signed_at(carried) or given["now"]
+    at = signed_at(carried) or now(given)
     named: dict[str, Any] = {field: given[field] for field in ("vendor", "method", "url") if field in given}
     if "scheme" in given:
         named["scheme"] = scheme(given["scheme"])
@@ -347,7 +352,7 @@ def signs_nothing(vendor: str) -> bool:
     """Whether the scheme of ``vendor`` signs nothing, which it tells by
     refusing a key as presented."""
     try:
-        sign(body=b"", key=Key(Secret("x")), at="1970-01-01T00:00:00Z", vendor=vendor)
+        sign(body=b"", key=Key(Secret("x")), at=datetime(1970, 1, 1, tzinfo=UTC), vendor=vendor)
     except Unsigned as refused:
         return refused.kind == "presented"
     return False

@@ -41,8 +41,19 @@ from typing import Any, Final, NamedTuple, Protocol, TypeAlias, final
 
 import lunarlight_native
 from lunarlight.openid import IdToken
-from lunarlight.secret import HoldsSecret, Secret, instant
-from lunarlight_native import Failed, Failure, Fault, Refusal, Refusing, shown, whole
+from lunarlight.secret import HoldsSecret, Secret
+from lunarlight_native import (
+    Failed,
+    Failure,
+    Fault,
+    Refusal,
+    Refusing,
+    instant_read,
+    instant_written,
+    kept_until,
+    shown,
+    whole,
+)
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -204,36 +215,15 @@ _refusing: Final = Refusing(_REFUSALS)
 _signing: Final = Refusing({}, default=lambda said: Unsigned(said.kind, said.message))
 
 
-def _instant(moment: datetime | str) -> str:
-    """An instant as the engine reads one, RFC 3339: a ``datetime`` with
-    its offset from UTC, refused without one as
-    :func:`~lunarlight.secret.instant` refuses it, or the text of one,
-    which keeps a precision past the microsecond."""
-    if isinstance(moment, str):
-        return moment
-    return instant(moment).isoformat()
-
-
-Clock: TypeAlias = Callable[[], datetime | str]
+Clock: TypeAlias = Callable[[], datetime]
 """What a check reads the time from: called with nothing, it answers the
-instant it is, a ``datetime`` with its offset from UTC or the RFC 3339
-text of one, which keeps a precision past the microsecond."""
+instant it is, a ``datetime`` with its offset from UTC, of which a part of a
+millisecond is cut toward the past."""
 
 
 def _now() -> datetime:
     """The host's clock, which a check reads where it is handed none."""
     return datetime.now(UTC)
-
-
-def _told(clock: Clock) -> str:
-    """The instant ``clock`` tells, as the engine reads one. Every check
-    calls this once, so that one check judges every time it holds by one
-    instant."""
-    return _instant(clock())
-
-
-def _read_instant(text: str | None) -> datetime | None:
-    return None if text is None else datetime.fromisoformat(text)
 
 
 @final
@@ -396,7 +386,8 @@ class Verified:
     def until(self) -> datetime | None:
         """Until when its signed time is accepted, or ``None`` where nothing
         signed a time."""
-        return _read_instant(self._proven["until"])
+        found = self._proven["until"]
+        return None if found is None else instant_read(found)
 
     @property
     def key(self) -> str | None:
@@ -418,10 +409,10 @@ class Verified:
     def __repr__(self) -> str:
         return f"Verified(scheme={self.scheme!r}, proof={self.proof!r}, id={self.id!r})"
 
-    def once(self, seen: Seen, until: datetime | str) -> Verified:
+    def once(self, seen: Seen, until: datetime) -> Verified:
         """The delivery, unless ``seen`` was told of it before. It is
-        remembered until ``until``, and never for less long than its signed
-        time is accepted.
+        remembered until ``until``, a part of a millisecond cut to the next,
+        and never for less long than its signed time is accepted.
 
         :raises Refused: ``replayed`` where the store held it,
             ``unidentified`` where nothing says which delivery it is, and
@@ -429,9 +420,9 @@ class Verified:
         """
 
         def insert(question: dict[str, Any]) -> bool:
-            return bool(seen.insert(str(question["id"]), datetime.fromisoformat(question["until"])))
+            return bool(seen.insert(str(question["id"]), instant_read(question["until"])))
 
-        done = _stored(lambda: self._native.once(_instant(until)), insert)
+        done = _stored(lambda: self._native.once(kept_until(until)), insert)
         assert isinstance(done, native.Verified)
         return Verified._of(done)
 
@@ -543,7 +534,7 @@ def verify(
     request: dict[str, Any] = {
         "headers": lent,
         "keys": [key._written(secrets) for key in keys],
-        "now": _told(clock),
+        "now": instant_written(clock()),
     }
     if vendor is not None:
         request["vendor"] = vendor
@@ -594,7 +585,7 @@ def verify_token(
         "jwks": _jwks(jwks),
         "audience": audience,
         "email": email,
-        "now": _told(clock),
+        "now": instant_written(clock()),
     }
     if issuers is not None:
         request["issuers"] = list(issuers)
@@ -658,7 +649,7 @@ def check_bot_framework(
         "jwks": None if jwks is None else _jwks(jwks),
         "app_id": app_id,
         "channel": channel,
-        "now": _told(clock),
+        "now": instant_written(clock()),
     }
     if cloud is not None:
         request["cloud"] = cloud
@@ -708,7 +699,7 @@ def sign(
     *,
     body: bytes,
     key: Key | PrivateKey,
-    at: datetime | str,
+    at: datetime,
     vendor: str | None = None,
     scheme: Scheme | None = None,
     id: str | None = None,
@@ -724,7 +715,7 @@ def sign(
         signs nothing.
     """
     secrets: list[Secret] = []
-    request: dict[str, Any] = {"key": key._written(secrets), "at": _instant(at)}
+    request: dict[str, Any] = {"key": key._written(secrets), "at": instant_written(at)}
     for name, value in (("vendor", vendor), ("id", id), ("method", method), ("url", url)):
         if value is not None:
             request[name] = value

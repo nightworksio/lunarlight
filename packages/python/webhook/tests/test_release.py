@@ -6,7 +6,7 @@ raised."""
 from __future__ import annotations
 
 import base64
-from datetime import datetime
+from datetime import UTC, datetime
 
 import pytest
 
@@ -16,7 +16,7 @@ from lunarlight.webhook import Key, Refused, Verified, sign, verify
 # Standard Webhooks' prefix before a key made up for these tests, which
 # reads as what it is.
 KEY = Key(Secret("whsec_" + base64.b64encode(b"not a real key, made for these tests").decode()))
-AT = "2027-01-15T08:00:00Z"
+AT = datetime(2027, 1, 15, 8, tzinfo=UTC)
 BODY = b'{"event":"order.paid"}'
 
 

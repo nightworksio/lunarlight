@@ -32,9 +32,10 @@ that held, by its id, and the `digest` of the body it was checked with. Hold
 what you read to that digest, and to your own key.
 
 Every check reads the time through its `clock`, a `Clock`: a function of
-nothing that answers a `datetime` with its offset from UTC, or the RFC
-3339 text of one. It is asked once, and it is the host's clock where none
-is given, so a test or a queue judges a delivery at the time it chooses.
+nothing that answers a `datetime` with its offset from UTC, of which a part
+of a millisecond is cut toward the past. It is asked once, and it is the
+host's clock where none is given, so a test or a queue judges a delivery at
+the time it chooses.
 
 - `tolerance` narrows or widens how many seconds its signed time is
   accepted from what the clock tells, to at most `MOST_TOLERANCE` (1200).
