@@ -4,7 +4,7 @@ use lunarlight_store::{Answer, Answers, Dialect, Sql, Statement, StoreError};
 use lunarlight_withheld::withheld_text;
 
 use crate::awaited::awaited;
-use crate::script::{Script, Strayed};
+use crate::script::{Script, ScriptError};
 
 /// A [`Sql`] that answers the transactions a test scripted, each once, and keeps
 /// every transaction it was sent.
@@ -84,7 +84,7 @@ impl ScriptedSql {
     /// # Errors
     ///
     /// Each transaction that was one and not the other, without a bound value.
-    pub fn finish(&self) -> Result<(), Strayed> {
+    pub fn finish(&self) -> Result<(), ScriptError> {
         self.script.finish()
     }
 

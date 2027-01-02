@@ -59,7 +59,7 @@ impl<E, A: Clone> Script<E, A> {
         self.0.lock().asked.clone()
     }
 
-    pub(crate) fn finish(&self) -> Result<(), Strayed> {
+    pub(crate) fn finish(&self) -> Result<(), ScriptError> {
         let told = self.0.lock();
         let unexpected = if told.strays_answered {
             Vec::new()
@@ -69,7 +69,7 @@ impl<E, A: Clone> Script<E, A> {
         if told.left.is_empty() && unexpected.is_empty() {
             return Ok(());
         }
-        Err(Strayed {
+        Err(ScriptError {
             unexpected,
             unused: told.left.iter().map(|(shown, _)| shown.clone()).collect(),
         })
@@ -78,12 +78,12 @@ impl<E, A: Clone> Script<E, A> {
 
 /// What was asked and what was scripted are not the same.
 #[derive(Clone, PartialEq, Eq)]
-pub struct Strayed {
+pub struct ScriptError {
     unexpected: Vec<String>,
     unused: Vec<String>,
 }
 
-impl Strayed {
+impl ScriptError {
     /// What strayed in a conversation: what was asked and not scripted, and
     /// what was scripted and not asked, or nothing where both are empty.
     #[cfg(feature = "socket")]
@@ -102,7 +102,7 @@ impl Strayed {
     }
 }
 
-impl fmt::Display for Strayed {
+impl fmt::Display for ScriptError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("what was asked is not what was scripted")?;
         for shown in &self.unexpected {
@@ -116,10 +116,10 @@ impl fmt::Display for Strayed {
 }
 
 /// The list as it reads, for the test that unwraps it.
-impl fmt::Debug for Strayed {
+impl fmt::Debug for ScriptError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Display::fmt(self, f)
     }
 }
 
-impl std::error::Error for Strayed {}
+impl std::error::Error for ScriptError {}

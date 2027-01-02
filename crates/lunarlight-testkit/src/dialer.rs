@@ -10,7 +10,7 @@ use lunarlight_socket::{Dial, Dialer, DynStream, SocketError, Stream};
 use crate::StoppedTimer;
 use crate::awaited::awaited;
 use crate::held::Held;
-use crate::script::Strayed;
+use crate::script::ScriptError;
 use crate::talk::{Arrival, Attempt, Opener, Shared, Shown, Steps, failed, strayed};
 
 /// What a scripted stream does next.
@@ -191,9 +191,9 @@ impl ScriptedStream {
     ///
     /// What was asked and not scripted, and what was scripted and not
     /// asked, without its secrets.
-    pub fn finish(&self) -> Result<(), Strayed> {
+    pub fn finish(&self) -> Result<(), ScriptError> {
         let unused = self.steps.lock().unused();
-        Strayed::of(self.log.lock().strayed.clone(), unused)
+        ScriptError::of(self.log.lock().strayed.clone(), unused)
     }
 
     fn note(&self, line: String) {
@@ -413,7 +413,7 @@ impl ScriptedDialer {
     ///
     /// What was asked and not scripted, and what was scripted and not
     /// asked, without its secrets.
-    pub fn finish(&self) -> Result<(), Strayed> {
+    pub fn finish(&self) -> Result<(), ScriptError> {
         self.0.finish()
     }
 }

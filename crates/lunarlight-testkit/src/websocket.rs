@@ -10,7 +10,7 @@ use lunarlight_socket::{DynWebSocket, Handshake, Received, SocketError, WebSocke
 use crate::StoppedTimer;
 use crate::awaited::awaited;
 use crate::held::Held;
-use crate::script::Strayed;
+use crate::script::ScriptError;
 use crate::talk::{Arrival, Attempt, Opener, Shared, Shown, Steps, failed, strayed};
 
 /// What a scripted WebSocket does next.
@@ -330,7 +330,7 @@ impl ScriptedWebSockets {
     ///
     /// What was asked and not scripted, and what was scripted and not
     /// asked, without its secrets.
-    pub fn finish(&self) -> Result<(), Strayed> {
+    pub fn finish(&self) -> Result<(), ScriptError> {
         self.0.finish()
     }
 }
