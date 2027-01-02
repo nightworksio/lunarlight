@@ -123,6 +123,7 @@ final class FatalErrorTest extends TestCase
             . ' public function release(string $id): void {} }';
 
         return [
+            'a generator' => [self::walked('exit(3);')],
             'a sender' => [self::keys() . '->key(static fn() => exit(3), ' . self::ALGORITHM . ', "one");'],
             'a store' => [
                 'new Lunarlight\Webhook\Verifier(Lunarlight\Webhook\Vendor::Shopify, "key")->verify(['
@@ -174,6 +175,11 @@ final class FatalErrorTest extends TestCase
         self::assertStringEndsWith('|dropped 1|' . self::FAULT, $answered);
     }
 
+    public function testAnErrorInWhatIsWalkedEndsTheRequest(): void
+    {
+        self::assertStringContainsString(self::SAID, self::ended(self::walked(self::FATAL)));
+    }
+
     public function testAnExitInAnAutoloaderEndsTheRequest(): void
     {
         $code = self::autoloading('exit(3);')
@@ -194,6 +200,14 @@ final class FatalErrorTest extends TestCase
         );
 
         self::assertSame('finally end', $answered);
+    }
+
+    public function testAnErrorMetInAHandlerItselfDropsWhatAGuardHolds(): void
+    {
+        $answered = self::ended('Lunarlight\Native\Tests\erred();');
+
+        self::assertStringContainsString('met in a handler', $answered);
+        self::assertStringEndsWith('|dropped 1|' . self::FAULT, $answered);
     }
 
     public function testAnErrorMetInPhpsAllocatorDropsWhatAGuardHolds(): void
@@ -219,6 +233,12 @@ final class FatalErrorTest extends TestCase
         self::assertStringContainsString('Access type for interface method Unmade::unmade()', $fatal);
         self::assertSame(1, substr_count($fatal, 'Fatal error'));
         self::assertSame($before, $after);
+    }
+
+    /** The code that walks a generator of names, which runs `$code` after the first. */
+    private static function walked(string $code): string
+    {
+        return "Lunarlight\\Named\\Nearest::to('max', (static function () { yield 'may'; {$code} })());";
     }
 
     /** The code of an autoloader that runs `$code`. */

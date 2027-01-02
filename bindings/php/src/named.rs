@@ -15,7 +15,7 @@ use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use ext_php_rs::types::Iterable;
+use ext_php_rs::types::{ZendHashTable, Zval};
 
 use crate::identity::Classes;
 use crate::number::{count, whole};
@@ -134,18 +134,19 @@ impl Nearest {
     ///
     /// # Errors
     ///
-    /// A `TypeError` where a known name is not a string.
+    /// A `TypeError` where `known` is no iterable or a known name is not a
+    /// string, and what `known` throws as it is walked.
     #[php(sensitive(name, known))]
     pub fn to(
         name: BinarySlice<u8>,
-        known: Iterable,
+        known: &Zval,
         budget: Option<&Budget>,
     ) -> Result<Option<Binary<u8>>, PhpException> {
         let budget = budget.map_or(lunarlight_named::Budget::STANDARD, |budget| budget.0);
         let mut written = Vec::new();
-        let mut known = known;
-        for (_, candidate) in &mut known {
-            let bytes = php::bytes(&candidate)
+        let known = php::walked(known, "the known names are an iterable")?;
+        for candidate in known.array().into_iter().flat_map(ZendHashTable::values) {
+            let bytes = php::bytes(candidate)
                 .ok_or_else(|| failure::type_error("a known name is a string"))?;
             written.push(bytes.to_vec());
         }

@@ -33,7 +33,7 @@ pub(crate) fn bytes(value: &Zval) -> Option<&[u8]> {
     value.zend_str().map(ext_php_rs::types::ZendStr::as_bytes)
 }
 
-#[cfg(failure_call)]
+#[cfg(php_text)]
 /// `value` as PHP's `(string)` writes it, by PHP's own conversion, so that
 /// what it accepts and what it refuses are PHP's.
 ///
@@ -49,6 +49,22 @@ pub(crate) fn text(value: &Zval) -> Result<Vec<u8>, PhpException> {
     let text = bytes(&written).map(<[u8]>::to_vec);
     text.ok_or("the value has no text")
         .map_err(failure::type_error)
+}
+
+#[cfg(feature = "named")]
+/// The values of `value`, a list or an object PHP walks, in the order they
+/// come, as a list of its own. PHP walks it, as what it runs is code of the
+/// application's: a generator, or an iterator's methods.
+///
+/// # Errors
+///
+/// A `TypeError` that says `wanted` where it is neither, and what it throws
+/// as it is walked.
+pub(crate) fn walked(value: &Zval, wanted: &str) -> Result<Zval, PhpException> {
+    if value.array().is_none() && !value.is_traversable() {
+        return Err(failure::type_error(wanted));
+    }
+    failure::call("iterator_to_array", vec![value, &false])
 }
 
 #[cfg(any(feature = "http", feature = "redact"))]

@@ -32,8 +32,8 @@ shared! {
     asked: ["codegen", "glob", "ical", "secret"],
     calling: [
         "backoff", "cbor", "clock", "codegen", "codeowners", "crawl", "csv", "glob",
-        "ical", "ident", "ip", "locale", "merge", "messageformat", "openid", "schedule",
-        "secret", "sse", "statement", "toml", "units", "yaml",
+        "ical", "ident", "ip", "locale", "merge", "messageformat", "named", "openid",
+        "schedule", "secret", "sse", "statement", "toml", "units", "yaml",
     ],
     calling_callable: ["codegen", "glob", "ical", "messageformat", "secret"],
     calling_class: ["backoff", "clock", "ical", "openid", "schedule", "secret"],
@@ -78,7 +78,7 @@ shared! {
         "ident", "ip", "locale", "merge", "messageformat", "named", "openid",
         "schedule", "secret", "shown", "sse", "statement", "toml", "units", "yaml",
     ],
-    failure_call: ["backoff", "clock", "ical", "openid", "redact", "schedule", "secret"],
+    failure_call: ["backoff", "clock", "ical", "named", "openid", "redact", "schedule", "secret"],
     failure_cased: ["crypto", "ical", "mail", "toml", "webhook"],
     failure_failed: [
         "backoff", "cbor", "clock", "codegen", "codeowners", "crawl", "csv", "glob",
@@ -88,8 +88,8 @@ shared! {
     ],
     failure_new: ["backoff", "clock", "ical", "openid", "schedule", "secret"],
     failure_thrown: [
-        "backoff", "clock", "codegen", "glob", "ical", "messageformat", "openid",
-        "redact", "schedule", "secret",
+        "backoff", "clock", "codegen", "glob", "ical", "messageformat", "named",
+        "openid", "redact", "schedule", "secret",
     ],
     failure_type_error: [
         "backoff", "clock", "codegen", "crawl", "csv", "glob", "ical", "json", "jsonld",
@@ -152,7 +152,11 @@ shared! {
     ],
     php: ["backoff", "clock", "ical", "named", "openid", "schedule", "secret", "webpush"],
     php_bytes: ["backoff", "clock", "ical", "named", "openid", "redact", "schedule", "secret"],
-    php_throws: ["backoff", "clock", "http", "ical", "openid", "redact", "schedule", "secret"],
+    php_text: ["backoff", "clock", "ical", "openid", "redact", "schedule", "secret"],
+    php_throws: [
+        "backoff", "clock", "http", "ical", "named", "openid", "redact", "schedule",
+        "secret",
+    ],
     php_values: [
         "backoff", "clock", "http", "ical", "named", "openid", "redact", "schedule",
         "secret",
