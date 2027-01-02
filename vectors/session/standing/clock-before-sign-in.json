@@ -2,9 +2,9 @@
   "component": "session",
   "case": "standing/clock-before-sign-in",
   "input": {
-    "created": 1800000000,
-    "seen": 1800000000,
-    "now": 1799999990
+    "created": "2027-01-15T08:00:00Z",
+    "seen": "2027-01-15T08:00:00Z",
+    "now": "2027-01-15T07:59:50Z"
   },
   "expect": {
     "ok": {

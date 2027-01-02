@@ -2,9 +2,9 @@
   "component": "session",
   "case": "standing/just-begun",
   "input": {
-    "created": 1800000000,
-    "seen": 1800000000,
-    "now": 1800000000
+    "created": "2027-01-15T08:00:00Z",
+    "seen": "2027-01-15T08:00:00Z",
+    "now": "2027-01-15T08:00:00Z"
   },
   "expect": {
     "ok": {

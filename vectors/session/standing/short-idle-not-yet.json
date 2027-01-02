@@ -3,9 +3,9 @@
   "case": "standing/short-idle-not-yet",
   "input": {
     "idle": 90,
-    "created": 1800000000,
-    "seen": 1800000000,
-    "now": 1800000044
+    "created": "2027-01-15T08:00:00Z",
+    "seen": "2027-01-15T08:00:00Z",
+    "now": "2027-01-15T08:00:44Z"
   },
   "expect": {
     "ok": {
