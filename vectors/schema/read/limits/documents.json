@@ -20,6 +20,6 @@
     "error": "too_large",
     "document": "b",
     "what": "documents",
-    "limit": 1
+    "most": 1
   }
 }

@@ -23,7 +23,7 @@
         "error": "too_deep",
         "at": 72,
         "line": 1,
-        "limit": 2
+        "most": 2
       },
       "nodes": [
         {

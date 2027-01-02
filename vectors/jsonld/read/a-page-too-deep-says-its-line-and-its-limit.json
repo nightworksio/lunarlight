@@ -15,7 +15,7 @@
         "error": "too_deep",
         "at": 20,
         "line": 3,
-        "limit": 3
+        "most": 3
       },
       "nodes": []
     }

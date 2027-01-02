@@ -16,6 +16,6 @@
   "expect": {
     "error": "too_deep",
     "what": "nesting",
-    "limit": 1
+    "most": 1
   }
 }

@@ -15,6 +15,6 @@
   },
   "expect": {
     "error": "too_much",
-    "limit": 3
+    "most": 3
   }
 }
