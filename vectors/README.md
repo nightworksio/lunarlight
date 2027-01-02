@@ -232,7 +232,7 @@ validator, and is written from the row.
 | `bytes` | the head of `crates/lunarlight-bytes/tests/vectors.rs` | the key of `input`: `reads`, `lower_hex` or `decimal` |
 | `calendar` | the head of `crates/lunarlight-calendar/tests/vectors.rs` | the directory: `days/`, `civil/`, `days_in/`, `leap/` or `weekday/` |
 | `cassette` | [`cassette/README.md`](cassette/README.md) | the directory: `read/`, `replay/` or `scrub/` |
-| `catalog` | the head of `crates/lunarlight-catalog/tests/vectors.rs` | the directory: `check/`, `translation/`, `lasting/`, `source/` or `agreed/` |
+| `catalog` | [`catalog/README.md`](catalog/README.md) | the directory: `check/`, `dropped/`, `render/`, `lasting/`, `agreed/`, `translation/` or `source/` |
 | `cbor` | the head of `crates/lunarlight-cbor/tests/vectors.rs` | the directory: `read/` or `prefix/` |
 | `chat` | the head of `crates/lunarlight-chat/tests/vectors.rs` | the directories: `post/`, `answer/`, `act/`, `done/`, `pins/`, `whoami/`, `history/`, `interaction/`, `reply/` or `call/` |
 | `ci` | the head of `crates/lunarlight-ci/tests/vectors.rs` | the directories: `job/`, `annotation/`, `mask/`, `output/`, `inert/`, `continuing/`, `json/`, `log/`, `inline/`, `summary/`, `id-token/`, `uses/`, `workflow/`, `action/`, `results/request/` or `results/answer/` |
