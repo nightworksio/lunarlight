@@ -446,6 +446,30 @@ pub(super) fn flush(held: &impl Queued, batch: usize, send: &Zval) -> Result<usi
     sent(held, rounds, &mut || Ok(held.taken()), send)
 }
 
+/// Records taken to be sent, which are counted as failed as this drops,
+/// unless the collector answered: what was taken is taken for good, and a
+/// sender may throw, answer something else, or end the request or the fiber
+/// it runs in.
+struct Unsettled<'h> {
+    held: &'h dyn Settles,
+    records: usize,
+}
+
+impl Unsettled<'_> {
+    /// The collector answered, so what came of them is counted by its
+    /// answer, and none is left to count.
+    fn answered(mut self) {
+        self.records = 0;
+    }
+}
+
+impl Drop for Unsettled<'_> {
+    fn drop(&mut self) {
+        let broken = Err(unanswered(UnansweredKind::Broken));
+        let _counted = self.held.settled(self.records, &broken);
+    }
+}
+
 /// Sends what `take` takes through `send`, at most `rounds` times, settling
 /// each answer, and answers how many records the collector took. It is one
 /// function for a tracer, a logger and a meter alike, taking each as a
@@ -470,14 +494,13 @@ pub(super) fn sent(
             break;
         };
         let records = taken.engine.records();
+        let unsettled = Unsettled { held, records };
         let answered = calling::call(&send, vec![&object(taken)]);
         let Some(answer) = answered
             .as_ref()
             .ok()
             .and_then(Zval::extract::<ClassRef<Answer>>)
         else {
-            // What was taken is taken for good: it is counted as failed.
-            let _counted = held.settled(records, &Err(unanswered(UnansweredKind::Broken)));
             return Err(if answered.is_ok() {
                 failure::type_error("the sender answered no Answer")
             } else {
@@ -485,6 +508,7 @@ pub(super) fn sent(
             });
         };
         let answer = answer.0.read()?;
+        unsettled.answered();
         let settled = held
             .settled(records, &answer)
             .map_err(ExportError::thrown)?;
