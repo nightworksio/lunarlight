@@ -111,7 +111,7 @@ mod runner {
     /// the most bytes that were read.
     pub(crate) fn refused(kind: Kind) -> Json {
         match kind {
-            Kind::TooLarge { limit } => json!({ "error": kind.name(), "most_bytes": limit }),
+            Kind::TooLarge { most } => json!({ "error": kind.name(), "most_bytes": most }),
             kind => json!({ "error": kind.name() }),
         }
     }

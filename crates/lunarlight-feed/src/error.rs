@@ -29,17 +29,17 @@ pub enum Kind {
     /// The text is longer than the caller allows.
     TooLarge {
         /// The most bytes the caller allows.
-        limit: usize,
+        most: usize,
     },
     /// The text nests deeper than the caller allows.
     TooDeep {
         /// The deepest the caller allows.
-        limit: usize,
+        most: usize,
     },
     /// The feed holds more entries than the caller allows.
     TooMany {
         /// The most entries the caller allows.
-        limit: usize,
+        most: usize,
     },
 }
 
@@ -69,9 +69,9 @@ impl Kind {
             Self::Encoding => messages::kind_encoding(),
             Self::Xml(kind) => messages::kind_xml(&kind.message()).into_owned(),
             Self::Json(kind) => messages::kind_json(&kind.message()).into_owned(),
-            Self::TooLarge { limit } => lunarlight_said::refused::text_too_long(limit).into(),
-            Self::TooDeep { limit } => lunarlight_said::refused::too_deep(limit).into(),
-            Self::TooMany { limit } => messages::kind_too_many(limit),
+            Self::TooLarge { most } => lunarlight_said::refused::text_too_long(most).into(),
+            Self::TooDeep { most } => lunarlight_said::refused::too_deep(most).into(),
+            Self::TooMany { most } => messages::kind_too_many(most),
         }
     }
 }
@@ -99,7 +99,7 @@ pub type Error = Refusal<Kind>;
 /// reader stops at is this crate's limit.
 pub(crate) fn from_xml(error: lunarlight_xml::Error, text: &str) -> Error {
     let kind = match error.reason() {
-        lunarlight_xml::Kind::TooDeep { limit } => Kind::TooDeep { limit },
+        lunarlight_xml::Kind::TooDeep { limit } => Kind::TooDeep { most: limit },
         other => Kind::Xml(other),
     };
     Error::new(kind, text, error.at())
@@ -110,7 +110,7 @@ pub(crate) fn from_xml(error: lunarlight_xml::Error, text: &str) -> Error {
 /// either reader starts.
 pub(crate) fn from_json(error: lunarlight_json::Error, text: &str) -> Error {
     let kind = match error.reason() {
-        lunarlight_json::Kind::TooDeep { limit } => Kind::TooDeep { limit },
+        lunarlight_json::Kind::TooDeep { limit } => Kind::TooDeep { most: limit },
         other => Kind::Json(other),
     };
     Error::new(kind, text, error.at())

@@ -378,7 +378,7 @@ impl<'t> Reading<'t> {
             return Ok(());
         }
         if self.drafts.len().saturating_add(self.unreadable) >= self.most {
-            let kind = Kind::TooMany { limit: self.most };
+            let kind = Kind::TooMany { most: self.most };
             return Err(Error::new(kind, self.text, element.start_tag().start));
         }
         let about = self.scopes.attribute(element, Space::Rdf, "about");

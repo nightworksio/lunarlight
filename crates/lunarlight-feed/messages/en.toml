@@ -23,8 +23,8 @@ arguments.fault = { kind = "message", shown = "public" }
 
 [kind.too_many]
 note = "A feed is a file in which a site lists its newest pages, each an entry."
-message = "the feed holds more than {$limit :integer useGrouping=never} entries"
-arguments.limit = { kind = "whole", shown = "public" }
+message = "the feed holds more than {$most :integer useGrouping=never} entries"
+arguments.most = { kind = "whole", shown = "public" }
 
 # Why a feed could not be asked for, in one sentence. A feed may be cut in pages.
 

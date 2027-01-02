@@ -325,7 +325,7 @@ impl Flow for Poll {
             // where it read more.
             let most = response.most.min(self.options.limits.most_bytes());
             return Err(PollError::Unread(Error::new(
-                Kind::TooLarge { limit: most },
+                Kind::TooLarge { most },
                 "",
                 0,
             )));

@@ -24,22 +24,22 @@ fn each_kind_has_a_name_and_a_message() {
             "the JSON is not whole: something follows the value",
         ),
         (
-            Kind::TooLarge { limit: 9 },
+            Kind::TooLarge { most: 9 },
             "too_large",
             "the text is longer than 9 bytes",
         ),
         (
-            Kind::TooLarge { limit: 1 },
+            Kind::TooLarge { most: 1 },
             "too_large",
             "the text is longer than 1 byte",
         ),
         (
-            Kind::TooDeep { limit: 3 },
+            Kind::TooDeep { most: 3 },
             "too_deep",
             "the text nests deeper than 3",
         ),
         (
-            Kind::TooMany { limit: 100 },
+            Kind::TooMany { most: 100 },
             "too_many",
             "the feed holds more than 100 entries",
         ),
@@ -61,8 +61,8 @@ fn each_kind_has_a_name_and_a_message() {
 #[test]
 fn an_error_says_where_and_never_what() {
     let text = "<rss>\n<channel>\n<item>secret</item>";
-    let error = Error::new(Kind::TooMany { limit: 0 }, text, 16);
-    assert_eq!(error.reason(), Kind::TooMany { limit: 0 });
+    let error = Error::new(Kind::TooMany { most: 0 }, text, 16);
+    assert_eq!(error.reason(), Kind::TooMany { most: 0 });
     assert_eq!((error.at(), error.line()), (16, 3));
     assert_eq!(
         error.to_string(),
@@ -70,7 +70,7 @@ fn an_error_says_where_and_never_what() {
     );
     assert_eq!(
         format!("{error:?}"),
-        "Error { kind: TooMany { limit: 0 }, at: 16, line: 3 }"
+        "Error { kind: TooMany { most: 0 }, at: 16, line: 3 }"
     );
     let source: &dyn std::error::Error = &error;
     assert!(source.source().is_none());
@@ -84,7 +84,7 @@ fn a_reader_s_error_keeps_its_place_and_its_limit_becomes_this_crate_s() {
     assert_eq!(error.reason(), Kind::Xml(lunarlight_xml::Kind::Mismatched));
     assert_eq!((error.at(), error.line()), (xml.at(), 2));
     let deep = lunarlight_xml::parse(text, lunarlight_xml::Options::new(1)).unwrap_err();
-    assert_eq!(from_xml(deep, text).reason(), Kind::TooDeep { limit: 1 });
+    assert_eq!(from_xml(deep, text).reason(), Kind::TooDeep { most: 1 });
 
     let text = "{\n\"a\": [1,]}";
     let options = lunarlight_json::Options::new();
@@ -94,5 +94,5 @@ fn a_reader_s_error_keeps_its_place_and_its_limit_becomes_this_crate_s() {
     assert_eq!((error.at(), error.line()), (json.at(), 2));
     let shallow = options.limits(lunarlight_json::Limits::default().bytes(1024).depth(1));
     let deep = lunarlight_json::parse(text, &shallow).unwrap_err();
-    assert_eq!(from_json(deep, text).reason(), Kind::TooDeep { limit: 1 });
+    assert_eq!(from_json(deep, text).reason(), Kind::TooDeep { most: 1 });
 }
