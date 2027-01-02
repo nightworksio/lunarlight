@@ -29,9 +29,9 @@
 //!   consumer, and settled in SQS as its verdict says.
 //! - [`serve`], the program's whole work: the application built, started,
 //!   and run until Lambda's runtime API is gone, on one thread of a
-//!   runtime of tokio's; and [`Ended`], why it ended.
-//! - With the `problem` feature, which is off by default, `Ended`, `RuleError`,
-//!   `Unnamable` and `Unset` explain themselves as a
+//!   runtime of tokio's; and [`ServeError`], why it ended.
+//! - With the `problem` feature, which is off by default, `ServeError`, `RuleError`,
+//!   `Unnamable` and `NotALambda` explain themselves as a
 //!   `lunarlight_problem::Problem`.
 //!
 //! ```no_run
@@ -207,7 +207,7 @@ mod sqs;
 mod testing;
 
 pub use deliveries::Deliveries;
-pub use host::{Host, Unset};
+pub use host::{Host, NotALambda};
 pub use lambda::{Answering, Events, JOB_FAILED, Lambda, MOST_RULE_BYTES, RuleError, UNKNOWN_JOB};
-pub use serve::{Client, Ended, LambdaHost, UNSTARTED, serve};
+pub use serve::{Client, LambdaHost, ServeError, UNSTARTED, serve};
 pub use sqs::{DEAD_LETTERS, MOST_DELAY, MOST_HIDDEN, Sqs, Unnamable};

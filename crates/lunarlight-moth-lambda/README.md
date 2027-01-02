@@ -31,9 +31,9 @@ What is here:
   consumer, and settled in SQS as its verdict says.
 - `serve`, the program's whole work: the application built, started,
   and run until Lambda's runtime API is gone, on one thread of a
-  runtime of tokio's; and `Ended`, why it ended.
-- With the `problem` feature, which is off by default, `Ended`, `RuleError`,
-  `Unnamable` and `Unset` explain themselves as a
+  runtime of tokio's; and `ServeError`, why it ended.
+- With the `problem` feature, which is off by default, `ServeError`, `RuleError`,
+  `Unnamable` and `NotALambda` explain themselves as a
   `lunarlight_problem::Problem`.
 
 ```rust

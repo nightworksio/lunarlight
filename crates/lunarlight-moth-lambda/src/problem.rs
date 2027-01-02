@@ -3,14 +3,14 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Ended, RuleError, Unnamable, Unset};
+use crate::{NotALambda, RuleError, ServeError, Unnamable};
 
 /// What it means where the function's process does not serve.
 const UNSERVED: &str = "The function answers no invocation, and its process ends.";
 
 /// Where the runtime API is not Lambda's, its client cannot be built or it is
 /// gone, the crate the error is of explains it.
-impl Explain for Ended {
+impl Explain for ServeError {
     fn explain(&self, code: Code) -> Problem {
         let (what, todo) = match self {
             Self::NotLambda(error) => return error.explain(code),
@@ -63,7 +63,7 @@ impl Explain for Unnamable {
     }
 }
 
-impl Explain for Unset {
+impl Explain for NotALambda {
     fn explain(&self, code: Code) -> Problem {
         Problem::new(
             code,
@@ -98,13 +98,13 @@ mod tests {
         let http = ScriptedHttp::default();
         for (problem, what, means, todo) in [
             (
-                Ended::NoRuntime(io::Error::other("why")).explain(HOST),
+                ServeError::NoRuntime(io::Error::other("why")).explain(HOST),
                 "The function's runtime could not be made.",
                 "The function answers no invocation, and its process ends.",
                 "Give the function what the detail says it lacks, such as more memory.",
             ),
             (
-                Ended::Unstarted(Failure::new("Moth.Unstarted", "why")).explain(HOST),
+                ServeError::Unstarted(Failure::new("Moth.Unstarted", "why")).explain(HOST),
                 "The function did not start.",
                 "The function answers no invocation, and its process ends.",
                 "Mend what the detail says failed; Lambda starts the function again at its next invocation.",
@@ -149,15 +149,15 @@ mod tests {
     #[test]
     fn what_another_crate_refused_is_explained_as_it_explains_it() {
         assert_eq!(
-            Ended::NotLambda(RuntimeError::Unset).explain(HOST),
+            ServeError::NotLambda(RuntimeError::Unset).explain(HOST),
             RuntimeError::Unset.explain(HOST)
         );
         assert_eq!(
-            Ended::NoClient(BuildError::Unchecked).explain(HOST),
+            ServeError::NoClient(BuildError::Unchecked).explain(HOST),
             BuildError::Unchecked.explain(HOST)
         );
         assert_eq!(
-            Ended::Stopped(RunError::Unidentified).explain(HOST),
+            ServeError::Stopped(RunError::Unidentified).explain(HOST),
             RunError::Unidentified.explain(HOST)
         );
     }

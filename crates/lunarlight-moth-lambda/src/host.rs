@@ -80,9 +80,9 @@ impl<H, K, R> fmt::Debug for Host<H, K, R> {
 /// A variable Lambda sets that is not set, or is empty: the program is not
 /// running as a Lambda function, or its role gave it no credentials.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Unset(&'static str);
+pub struct NotALambda(&'static str);
 
-impl Unset {
+impl NotALambda {
     /// The variable.
     #[must_use]
     pub const fn variable(&self) -> &'static str {
@@ -96,13 +96,13 @@ impl Unset {
     }
 }
 
-impl fmt::Display for Unset {
+impl fmt::Display for NotALambda {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "the variable {} is not set", self.0)
     }
 }
 
-impl std::error::Error for Unset {}
+impl std::error::Error for NotALambda {}
 
 impl<H, K, R> Host<H, K, R> {
     /// What Lambda gives, read from `vars`, the process's environment,
@@ -113,7 +113,7 @@ impl<H, K, R> Host<H, K, R> {
     ///
     /// # Errors
     ///
-    /// [`Unset`] where the region, the access key's id or its secret is not
+    /// [`NotALambda`] where the region, the access key's id or its secret is not
     /// set. The region is read as the AWS SDKs read it, `AWS_REGION` and
     /// then `AWS_DEFAULT_REGION`, and is told as `AWS_REGION`, the one
     /// Lambda sets. A session token is read where there is one: long-lived
@@ -123,10 +123,10 @@ impl<H, K, R> Host<H, K, R> {
         http: H,
         clock: K,
         random: R,
-    ) -> Result<Self, Unset> {
+    ) -> Result<Self, NotALambda> {
         let set = |name: &'static str| {
             let value = vars(name).filter(|value| !value.is_empty());
-            value.ok_or(Unset(name))
+            value.ok_or(NotALambda(name))
         };
         let key = |name: &'static str| set(name).map(|value| Secret::named(name, value));
         let mut credentials = Credentials::new(key(ACCESS_KEY_ID)?, key(SECRET_ACCESS_KEY)?);
@@ -134,7 +134,7 @@ impl<H, K, R> Host<H, K, R> {
             credentials = credentials.with_session_token(token);
         }
         Ok(Self {
-            region: configured_region(&vars).map_err(|_| Unset(REGION))?,
+            region: configured_region(&vars).map_err(|_| NotALambda(REGION))?,
             credentials,
             dynamodb: configured(DYNAMODB_ID, &vars),
             sqs: configured(SERVICE_ID, &vars),
