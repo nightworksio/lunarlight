@@ -56,7 +56,7 @@ impl<S: Scopes> AccessToken<S> {
     ///
     /// The refusal of the token the request carried, of its having none, or
     /// of its lacking a scope, each a [`Refusal::Feature`] made of an
-    /// [`AccessRefused`]; and [`Refusal::Unwired`] where the application
+    /// [`AccessError`]; and [`Refusal::Unwired`] where the application
     /// admits no access token.
     pub fn admitted(extensions: &Extensions) -> Result<Self, Refusal> {
         let Some(Presented { resource, found }) = extensions.get::<Presented>() else {
@@ -64,7 +64,7 @@ impl<S: Scopes> AccessToken<S> {
         };
         let granted = found.clone().and_then(|says| {
             let granted = says.granted(S::SCOPES).map(|()| says);
-            granted.map_err(AccessRefused::Refused)
+            granted.map_err(AccessError::Refused)
         });
         match granted {
             Ok(says) => Ok(Self {
@@ -156,7 +156,7 @@ fn challenge<S: Scopes>() -> BearerChallenge {
 /// forges one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum AccessRefused {
+pub enum AccessError {
     /// The request carries none.
     Absent,
     /// Its `Authorization` cannot be read, is there twice, or is of the
@@ -166,7 +166,7 @@ pub enum AccessRefused {
     Refused(Refused),
 }
 
-impl AccessRefused {
+impl AccessError {
     /// Its kind, in `snake_case`: `no_access_token`, `unread_authorization`,
     /// `insufficient_scope`, `unchecked_access_token` or
     /// `refused_access_token`.
@@ -279,7 +279,7 @@ impl AccessRefused {
     }
 }
 
-impl AccessRefused {
+impl AccessError {
     const fn message(&self) -> Sentence<'static> {
         match self {
             Self::Absent => messages::access_absent(),
@@ -291,9 +291,9 @@ impl AccessRefused {
     }
 }
 
-lunarlight_said::says!(AccessRefused);
+lunarlight_said::says!(AccessError);
 
-impl std::error::Error for AccessRefused {
+impl std::error::Error for AccessError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Refused(refused) => Some(refused),
@@ -455,10 +455,10 @@ impl AccessAdmission {
     async fn found(
         &self,
         headers: &HeaderMap,
-    ) -> Result<Arc<lunarlight_oauth::AccessToken>, AccessRefused> {
+    ) -> Result<Arc<lunarlight_oauth::AccessToken>, AccessError> {
         let presented = Bearers::presented(headers).map_err(|refused| match refused {
-            SignInRefusal::NoBearer { .. } => AccessRefused::Absent,
-            _ => AccessRefused::Unread,
+            SignInRefusal::NoBearer { .. } => AccessError::Absent,
+            _ => AccessError::Unread,
         })?;
         let (http, clock) = (&*self.http, &*self.clock);
         let presented = presented.expose();
@@ -466,7 +466,7 @@ impl AccessAdmission {
             Check::Signed(tokens, verifier) => tokens.check(http, clock, verifier, presented).await,
             Check::Asked(introspector) => introspector.check(http, clock, presented).await,
         };
-        says.map(Arc::new).map_err(AccessRefused::Refused)
+        says.map(Arc::new).map_err(AccessError::Refused)
     }
 }
 
@@ -487,7 +487,7 @@ impl Admission for AccessAdmission {
 #[derive(Clone)]
 struct Presented {
     resource: Arc<ProtectedResource>,
-    found: Result<Arc<lunarlight_oauth::AccessToken>, AccessRefused>,
+    found: Result<Arc<lunarlight_oauth::AccessToken>, AccessError>,
 }
 
 #[cfg(test)]

@@ -3,7 +3,7 @@
 use lunarlight_problem::{Code, Explain, Problem};
 
 #[cfg(feature = "oauth")]
-use crate::access::AccessRefused;
+use crate::access::AccessError;
 use crate::app::AdmitError;
 use crate::messages;
 use crate::refused::AuthRefusal;
@@ -20,7 +20,7 @@ impl Explain for AuthRefusal {
 /// Why an access token does not let a request past, as it is answered with
 /// no code: the same three sentences, the detail its own.
 #[cfg(feature = "oauth")]
-impl Explain for AccessRefused {
+impl Explain for AccessError {
     fn explain(&self, code: Code) -> Problem {
         let [what, means, todo] = self.sentences();
         Problem::saying(code, &what, &means, &todo).detailed(self)
@@ -75,9 +75,9 @@ mod tests {
     #[cfg(feature = "oauth")]
     #[test]
     fn a_refused_access_token_says_what_to_send() {
-        let explained = AccessRefused::Unread.explain(REFUSED);
+        let explained = AccessError::Unread.explain(REFUSED);
         assert_eq!(explained.code(), REFUSED);
-        assert_eq!(explained.what(), AccessRefused::Unread.explanation()[0]);
+        assert_eq!(explained.what(), AccessError::Unread.explanation()[0]);
         assert_eq!(
             explained.detail(),
             Some("the request's credentials cannot be read")
