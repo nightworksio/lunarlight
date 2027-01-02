@@ -105,7 +105,10 @@ namespace Lunarlight\WebPush {
         /** The message is larger than the push service takes, `413`. */
         case TooLarge = 'too_large';
 
-        /** The push service asks the sender to slow down, `429` or a `403` that asks for a wait or says no push is left. */
+        /**
+         * The push service asks the sender to slow down, `429` or a `403` that asks for a wait or says
+         * no push is left.
+         */
         case RateLimited = 'rate_limited';
 
         /** The push service refused the VAPID authorization, `401` or any other `403`. */
