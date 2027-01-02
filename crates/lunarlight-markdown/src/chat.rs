@@ -57,7 +57,7 @@ mod tables;
 
 pub use chunk::longest;
 pub use escape::starts_a_reference;
-pub use held::Fault;
+pub use held::ProfileError;
 pub use lenient::Written;
 pub use profile::{Escape, Fences, Heading, LastResort, Links, Message, Part, Profile};
 

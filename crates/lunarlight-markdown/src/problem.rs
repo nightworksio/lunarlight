@@ -89,7 +89,7 @@ impl Explain for Error {
 /// A profile held to a target's own and refused: the fault says where it
 /// writes the target's markup otherwise.
 #[cfg(feature = "parse")]
-impl Explain for crate::chat::Fault {
+impl Explain for crate::chat::ProfileError {
     fn explain(&self, code: Code) -> Problem {
         Problem::saying(
             code,
@@ -263,7 +263,7 @@ mod tests {
 
     #[test]
     fn a_profile_that_is_not_held_says_where_it_writes_otherwise() {
-        for fault in crate::chat::Fault::ALL {
+        for fault in crate::chat::ProfileError::ALL {
             let problem = fault.explain(NO_PAGE);
             assert_eq!(problem.code(), NO_PAGE);
             assert_eq!(problem.what(), "The profile cannot write for that target.");

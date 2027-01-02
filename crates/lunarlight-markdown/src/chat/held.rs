@@ -18,7 +18,7 @@ use crate::messages;
 /// are declared.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum Fault {
+pub enum ProfileError {
     /// It escapes text otherwise.
     Escape,
     /// It writes links otherwise.
@@ -52,7 +52,7 @@ pub enum Fault {
     Rule,
 }
 
-impl Fault {
+impl ProfileError {
     /// Every fault, in the order they are declared.
     pub const ALL: [Self; 14] = [
         Self::Escape,
@@ -94,7 +94,7 @@ impl Fault {
     }
 }
 
-impl Fault {
+impl ProfileError {
     const fn message(self) -> Message<'static> {
         match self {
             Self::Escape => messages::fault_escape(),
@@ -115,59 +115,65 @@ impl Fault {
     }
 }
 
-lunarlight_said::says!(Fault);
+lunarlight_said::says!(ProfileError);
 
-impl std::error::Error for Fault {}
+impl std::error::Error for ProfileError {}
 
 /// Whether `profile` keeps all that `own` keeps, as
 /// [`Profile::held_to`] says.
-pub(crate) fn held_to(profile: &Profile, own: &Profile) -> Result<(), Fault> {
+pub(crate) fn held_to(profile: &Profile, own: &Profile) -> Result<(), ProfileError> {
     // The sigils a mark may not hold are the profile's, which, once held,
     // are all of `own`'s and perhaps more.
     let marks = Marks(profile.sigils);
     let held = [
-        (profile.escape == own.escape, Fault::Escape),
-        (profile.links == own.links, Fault::Links),
+        (profile.escape == own.escape, ProfileError::Escape),
+        (profile.links == own.links, ProfileError::Links),
         (
             profile.as_written == own.as_written,
-            Fault::TargetsAsWritten,
+            ProfileError::TargetsAsWritten,
         ),
-        (profile.html == own.html, Fault::Html),
+        (profile.html == own.html, ProfileError::Html),
         (
             own.sigils
                 .iter()
                 .all(|sigil| profile.sigils.contains(sigil)),
-            Fault::Sigils,
+            ProfileError::Sigils,
         ),
         (
             own.mentions
                 .iter()
                 .all(|prefix| profile.mentions.contains(prefix)),
-            Fault::Mentions,
+            ProfileError::Mentions,
         ),
         (
             own.fences != Fences::None || profile.fences == Fences::None,
-            Fault::Fences,
+            ProfileError::Fences,
         ),
-        (marks.heading(profile.heading, own.heading), Fault::Heading),
+        (
+            marks.heading(profile.heading, own.heading),
+            ProfileError::Heading,
+        ),
         (
             marks.emphatic(profile.marks.emphasis, own.marks.emphasis),
-            Fault::Emphasis,
+            ProfileError::Emphasis,
         ),
         (
             marks.emphatic(profile.marks.strong, own.marks.strong),
-            Fault::Strong,
+            ProfileError::Strong,
         ),
         (
             marks.emphatic(profile.marks.strike, own.marks.strike),
-            Fault::Strike,
+            ProfileError::Strike,
         ),
-        (marks.plain(profile.bullet, own.bullet), Fault::Bullet),
+        (
+            marks.plain(profile.bullet, own.bullet),
+            ProfileError::Bullet,
+        ),
         (
             marks.plain(profile.done, own.done) && marks.plain(profile.todo, own.todo),
-            Fault::Tasks,
+            ProfileError::Tasks,
         ),
-        (marks.plain(profile.rule, own.rule), Fault::Rule),
+        (marks.plain(profile.rule, own.rule), ProfileError::Rule),
     ];
     match held.into_iter().find(|(kept, _)| !kept) {
         Some((_, fault)) => Err(fault),

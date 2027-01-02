@@ -7,12 +7,12 @@ use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
 use super::held::{ASCII_MARKS, SYMBOLS};
-use super::{Fault, LastResort};
+use super::{LastResort, ProfileError};
 use crate::Limits;
 
 #[test]
 fn the_tables_are_what_a_profile_is_held_to() {
-    let faults = Fault::ALL.map(|fault| json!([fault.kind(), fault.to_string()]));
+    let faults = ProfileError::ALL.map(|fault| json!([fault.kind(), fault.to_string()]));
     let symbols = SYMBOLS.map(|range| [u32::from(*range.start()), u32::from(*range.end())]);
     let limits = Limits::new();
     Tables::new(env!("CARGO_MANIFEST_DIR"))
