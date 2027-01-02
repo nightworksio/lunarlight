@@ -105,7 +105,7 @@ class Bounded(unittest.TestCase):
                 with self.subTest(line=line):
                     self.assertTrue('"${here}/kit-mutants.sh" ' in line
                                     or line.strip().startswith(("host=(cargo mutants ", "run=(cargo mutants ")))
-        self.assertIn("mutants) NEXTEST_PROFILE=mutants ../../.github/scripts/bounded.sh cargo mutants ",
+        self.assertIn("mutants) try mutants env NEXTEST_PROFILE=mutants ../../.github/scripts/bounded.sh cargo mutants ",
                       (HERE / "standalone.sh").read_text())
 
     @unittest.skipUnless(platform.system() == "Linux" and shutil.which("prlimit"), "prlimit is Linux's")

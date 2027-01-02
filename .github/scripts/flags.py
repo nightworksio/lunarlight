@@ -64,9 +64,9 @@ def standalone_mutants(root: pathlib.Path) -> list[str]:
     the variables it sets for it, such as nextest's profile, and bounded.sh,
     which it runs cargo mutants under."""
     text = (root / ".github/scripts/standalone.sh").read_text()
-    called = re.search(r"^\s*mutants\) (?:[A-Z_]+=\S+ )*(?:\S*/bounded\.sh )?cargo mutants (.*?) ;;$", text, re.M)
+    called = re.search(r"^\s*mutants\) try mutants (?:env (?:[A-Z_]+=\S+ )+)?(?:\S*/bounded\.sh )?cargo mutants (.*?) ;;$", text, re.M)
     if called is None:
-        raise ValueError("standalone.sh has no `mutants) cargo mutants ... ;;` step")
+        raise ValueError("standalone.sh has no `mutants) try mutants cargo mutants ... ;;` step")
     return shlex.split(called.group(1))
 
 

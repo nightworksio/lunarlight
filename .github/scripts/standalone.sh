@@ -13,6 +13,10 @@
 #   fmt clippy deny test coverage viceroy mutants, in the order given.
 #   `check`, the default, is every step but mutants.
 #
+# No step needs the one before it, so each runs whatever another said, and so
+# does each check within one; the run ends red with a list of those that
+# failed (steps.sh).
+#
 # clippy and viceroy need the wasm32-wasip1 target, which is the one a
 # Compute service runs on. viceroy needs the Viceroy install-tool.sh pins
 # on the PATH, the version the crates' documentation describes: each
@@ -48,6 +52,8 @@ if [[ "$name" == */* || ! -f "${root}/standalone/${name}/Cargo.toml" ]]; then
   echo "standalone: there is no workspace standalone/${name}" >&2
   exit 2
 fi
+# shellcheck source=steps.sh
+. "${root}/.github/scripts/steps.sh"
 cd "${root}/standalone/${name}"
 
 viceroy_wanted="$(../../.github/scripts/install-tool.sh --version viceroy)"
@@ -58,12 +64,25 @@ limited=../../crates/lunarlight-testkit/node/limited.mjs
 # What a workspace runs in Viceroy beside its library's tests, by its name.
 hosted() {
   case "$name" in
-    lunarlight-egress-fastly) cargo nextest run --locked --run-ignored only --test conformance ;;
-    lunarlight-moth-fastly) node "$limited" tests/viceroy.mjs && node "$limited" tests/conformance.mjs ;;
+    lunarlight-egress-fastly) try "viceroy, the suite of every host" cargo nextest run --locked --no-fail-fast --run-ignored only --test conformance ;;
+    lunarlight-moth-fastly)
+      try "viceroy, the example service" node "$limited" tests/viceroy.mjs
+      try "viceroy, the suite of every host" node "$limited" tests/conformance.mjs
+      ;;
     # 6,400 requests, one at a time, each to a program Viceroy starts anew.
-    lunarlight-store-fastly-kv) node "$limited" --within=180,600 tests/viceroy.mjs ;;
+    lunarlight-store-fastly-kv) try "viceroy, the race" node "$limited" --within=180,600 tests/viceroy.mjs ;;
     *) ;;
   esac
+}
+
+# Whether the Viceroy on the PATH is the one the tests run in.
+viceroy_held() {
+  local found
+  found="$(viceroy --version 2>/dev/null | awk '{ print $2 }' || true)"
+  if [[ "$found" != "$viceroy_wanted" ]]; then
+    echo "standalone ${name}: the tests run in Viceroy ${viceroy_wanted}, and the one on the PATH is ${found:-missing}" >&2
+    return 1
+  fi
 }
 
 step() {
@@ -72,24 +91,23 @@ step() {
   case "$each" in
     # `--all` would reach the crates of the main workspace it depends on by
     # path, which the main workspace's own gate holds.
-    fmt) cargo fmt --check ;;
+    fmt) try fmt cargo fmt --check ;;
     clippy)
-      cargo clippy --all-targets --all-features --locked -- -D warnings
-      cargo clippy --all-targets --all-features --locked --target wasm32-wasip1 -- -D warnings
+      try clippy cargo clippy --all-targets --all-features --locked -- -D warnings
+      try "clippy for wasm32-wasip1" cargo clippy --all-targets --all-features --locked --target wasm32-wasip1 -- -D warnings
       ;;
-    deny) cargo deny --locked check bans licenses sources ;;
-    test) cargo nextest run --all-features --locked ;;
-    coverage) cargo llvm-cov nextest --all-features --locked --fail-under-lines 100 --show-missing-lines ;;
+    deny) try deny cargo deny --locked check bans licenses sources ;;
+    test) try test cargo nextest run --all-features --locked --no-fail-fast ;;
+    coverage) try coverage cargo llvm-cov nextest --all-features --locked --fail-under-lines 100 --show-missing-lines ;;
     viceroy)
-      found="$(viceroy --version 2>/dev/null | awk '{ print $2 }' || true)"
-      if [[ "$found" != "$viceroy_wanted" ]]; then
-        echo "standalone ${name}: the tests run in Viceroy ${viceroy_wanted}, and the one on the PATH is ${found:-missing}" >&2
-        exit 1
+      if viceroy_held; then
+        try "viceroy, the library's tests" cargo test --locked --lib --target wasm32-wasip1
+        hosted
+      else
+        failed+=(viceroy)
       fi
-      cargo test --locked --lib --target wasm32-wasip1
-      hosted
       ;;
-    mutants) NEXTEST_PROFILE=mutants ../../.github/scripts/bounded.sh cargo mutants --in-place --no-shuffle ;;
+    mutants) try mutants env NEXTEST_PROFILE=mutants ../../.github/scripts/bounded.sh cargo mutants --in-place --no-shuffle ;;
     check) for one in fmt clippy deny test coverage viceroy; do step "$one"; done ;;
     *)
       echo "standalone ${name}: there is no step ${each}" >&2
@@ -104,3 +122,4 @@ fi
 for each in "$@"; do
   step "$each"
 done
+tried "standalone ${name}"
