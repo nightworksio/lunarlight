@@ -206,7 +206,7 @@ final class YamlAnswersTest extends TestCase
         $deep = new Limits()->depth(17);
         $large = new Limits()->bytes(65_000);
         self::assertSame(
-            [Limits::MOST_BYTES, 17, 65_000, Limits::MOST_DEPTH],
+            [Limits::BYTES, 17, 65_000, Limits::DEPTH],
             [$deep->mostBytes(), $deep->mostDepth(), $large->mostBytes(), $large->mostDepth()],
         );
         $kept = $set->values(4321)->tags(false)->mergeKeys(MergeKeys::Refused)->quoting(Quoting::Core);

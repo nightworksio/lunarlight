@@ -35,16 +35,16 @@ final class GlobClassesTest extends TestCase
         self::assertSame(
             [
                 'LIMITS' => [
-                    'bytes' => Limits::MOST_BYTES,
-                    'product' => Limits::MOST_PRODUCT,
-                    'slot' => Limits::MOST_SLOT,
+                    'bytes' => Limits::BYTES,
+                    'product' => Limits::PRODUCT,
+                    'slot' => Limits::SLOT,
                 ],
             ],
             array_diff_key(Tables::of('glob'), ['KINDS' => true]),
         );
         $limits = new Limits();
         self::assertSame(
-            [Limits::MOST_BYTES, Limits::MOST_PRODUCT, Limits::MOST_SLOT],
+            [Limits::BYTES, Limits::PRODUCT, Limits::SLOT],
             [$limits->mostBytes(), $limits->mostProduct(), $limits->mostSlot()],
         );
         $limits = $limits->bytes(3)->product(4)->slot(5);

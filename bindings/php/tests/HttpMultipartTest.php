@@ -115,11 +115,11 @@ final class HttpMultipartTest extends TestCase
         self::assertSame([0, 0, 0, 0, 0], $bounds(new MultipartLimits(0, 0, 0, 0, 0)));
         self::assertSame(
             [
-                MultipartLimits::MOST_BYTES,
-                MultipartLimits::MOST_PARTS,
-                MultipartLimits::MOST_HEADER_BYTES,
-                MultipartLimits::MOST_PART_BYTES,
-                MultipartLimits::MOST_NAME_BYTES,
+                MultipartLimits::BYTES,
+                MultipartLimits::PARTS,
+                MultipartLimits::HEADER_BYTES,
+                MultipartLimits::PART_BYTES,
+                MultipartLimits::NAME_BYTES,
             ],
             $bounds(new MultipartLimits()),
         );

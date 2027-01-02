@@ -259,7 +259,7 @@ final class RedactClassesTest extends TestCase
 
     public function testTheLongestLineReadWholeIsTheCrates(): void
     {
-        self::assertSame(Tables::of('redact')['LONGEST'], Redactor::LONGEST_LINE);
+        self::assertSame(Tables::of('redact')['LONGEST_LINE'], Redactor::LONGEST_LINE);
     }
 
     public function testAnExceptionKeepsWhatIsSafeOfIt(): void

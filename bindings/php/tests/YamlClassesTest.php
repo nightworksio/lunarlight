@@ -63,7 +63,7 @@ final class YamlClassesTest extends TestCase
                 'VALUES' => $options->values,
             ],
         );
-        self::assertSame([Limits::MOST_BYTES, Limits::MOST_DEPTH], [$limits->mostBytes(), $limits->mostDepth()]);
+        self::assertSame([Limits::BYTES, Limits::DEPTH], [$limits->mostBytes(), $limits->mostDepth()]);
         self::assertSame(Options::VALUES, $options->values);
     }
 
@@ -74,7 +74,7 @@ final class YamlClassesTest extends TestCase
             ->mergeKeys(MergeKeys::Plain)->quoting(Quoting::Yaml11);
 
         self::assertSame(
-            [Limits::MOST_BYTES, Limits::MOST_DEPTH, Options::VALUES, false, MergeKeys::Refused, Quoting::Core],
+            [Limits::BYTES, Limits::DEPTH, Options::VALUES, false, MergeKeys::Refused, Quoting::Core],
             [
                 $default->limits->mostBytes(),
                 $default->limits->mostDepth(),

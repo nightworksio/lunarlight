@@ -81,7 +81,7 @@ final class ActivityPubClassesTest extends TestCase
                 $crate['LABEL'], $crate['MOST_COUNT'], $crate['MOST_DIGEST'], $crate['MOST_RESOURCE'],
             ],
             [
-                Limits::MOST_BYTES, Limits::MOST_DEPTH, Outbox::MOST_ANSWER_BYTES, Outbox::LABEL, Usage::MOST_COUNT,
+                Limits::BYTES, Limits::DEPTH, Outbox::MOST_ANSWER_BYTES, Outbox::LABEL, Usage::MOST_COUNT,
                 Inbox::MOST_DIGEST, Resource::MOST_BYTES,
             ],
         );
@@ -144,12 +144,12 @@ final class ActivityPubClassesTest extends TestCase
         $limits = new Limits();
         $set = $limits->bytes(10)->depth(2);
         self::assertSame(
-            [Limits::MOST_BYTES, Limits::MOST_DEPTH, 10, 2],
+            [Limits::BYTES, Limits::DEPTH, 10, 2],
             [$limits->mostBytes(), $limits->mostDepth(), $set->mostBytes(), $set->mostDepth()],
         );
         $own = new Rules();
         self::assertSame(
-            [false, Limits::MOST_BYTES, Context::Required, MediaReading::Strict],
+            [false, Limits::BYTES, Context::Required, MediaReading::Strict],
             [$own->ids->http, $own->limits->mostBytes(), $own->context, $own->media],
         );
         $given = new Rules($ids->withHttp(), $set, Context::Assumed, MediaReading::Lenient);
@@ -172,7 +172,7 @@ final class ActivityPubClassesTest extends TestCase
     {
         $request = Document::fetch(Federated::KEY_ID, new Rules(), 'app/1.0');
         self::assertSame(
-            [Method::Get, Federated::ACTOR, Limits::MOST_BYTES, 'app/1.0', true],
+            [Method::Get, Federated::ACTOR, Limits::BYTES, 'app/1.0', true],
             [
                 $request->method,
                 $request->url()->expose(),
@@ -346,7 +346,7 @@ final class ActivityPubClassesTest extends TestCase
             ['https://social.example/.well-known/webfinger?resource=acct%3Aana%40social.example&rel=self', 1000],
             [$request->url()->expose(), $request->most],
         );
-        self::assertSame(Limits::MOST_BYTES, $resource->request([], 'app/1.0')->most);
+        self::assertSame(Limits::BYTES, $resource->request([], 'app/1.0')->most);
         $asked = Asked::of('resource=acct%3Aana%40social.example&rel=self');
         self::assertSame(['acct:ana@social.example', ['self']], [$asked->resource->uri(), $asked->rels]);
 
@@ -390,7 +390,7 @@ final class ActivityPubClassesTest extends TestCase
     {
         $discover = Located::discover('social.example', 'app/1.0', (new Limits())->bytes(500));
         self::assertSame(
-            ['https://social.example/.well-known/nodeinfo', 500, Limits::MOST_BYTES],
+            ['https://social.example/.well-known/nodeinfo', 500, Limits::BYTES],
             [$discover->url()->expose(), $discover->most, Located::discover('social.example', 'app/1.0')->most],
         );
         $located = Located::read(Located::links('https://social.example/nodeinfo/2.1'), new Limits());
@@ -399,7 +399,7 @@ final class ActivityPubClassesTest extends TestCase
             ['2.1', 'https://social.example/nodeinfo/2.1', 'https://social.example/nodeinfo/2.1', 700],
             [$located->version, $located->href, $fetch->url()->expose(), $fetch->most],
         );
-        self::assertSame(Limits::MOST_BYTES, $located->fetch('app/1.0')->most);
+        self::assertSame(Limits::BYTES, $located->fetch('app/1.0')->most);
 
         $software = new Software('lunarlight', '0.1.0', 'https://git.example/lunarlight');
         $usage = new Usage(10, 5, 2, Usage::MOST_COUNT);

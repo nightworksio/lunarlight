@@ -41,11 +41,11 @@ final class CryptoJoseTest extends TestCase
         $limits = Tables::of('crypto')['JWK_LIMITS'];
         $own = new Limits();
 
-        self::assertSame($limits, ['bytes' => Limits::MOST_BYTES, 'keys' => Limits::MOST_KEYS]);
+        self::assertSame($limits, ['bytes' => Limits::BYTES, 'keys' => Limits::KEYS]);
         self::assertSame($limits, ['bytes' => $own->mostBytes(), 'keys' => $own->mostKeys()]);
         $set = $own->bytes(10)->keys(2);
         self::assertSame([10, 2], [$set->mostBytes(), $set->mostKeys()]);
-        self::assertSame([Limits::MOST_BYTES, Limits::MOST_KEYS], [$own->mostBytes(), $own->mostKeys()]);
+        self::assertSame([Limits::BYTES, Limits::KEYS], [$own->mostBytes(), $own->mostKeys()]);
         foreach ([static fn(): Limits => $own->bytes(-1), static fn(): Limits => $own->keys(-1)] as $below) {
             $refused = Printing::thrown($below);
             self::assertSame([ValueError::class, 'a limit is a count from 0, not -1'], [

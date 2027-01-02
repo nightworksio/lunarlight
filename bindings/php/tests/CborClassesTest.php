@@ -114,7 +114,7 @@ final class CborClassesTest extends TestCase
             ['bytes' => $limits->mostBytes(), 'depth' => $limits->mostDepth(), 'items' => $limits->mostItems()],
         );
         self::assertSame(
-            [Limits::MOST_BYTES, Limits::MOST_DEPTH, Limits::MOST_ITEMS],
+            [Limits::BYTES, Limits::DEPTH, Limits::ITEMS],
             [$limits->mostBytes(), $limits->mostDepth(), $limits->mostItems()],
         );
         $set = $limits->bytes(1)->depth(2)->items(3);

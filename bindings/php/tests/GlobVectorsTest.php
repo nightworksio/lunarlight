@@ -51,9 +51,9 @@ final class GlobVectorsTest extends VectorsTestCase
     private static function glob(Input $input, string $text): Glob
     {
         $limits = new Limits()
-            ->bytes(self::number($input, 'most_bytes') ?? Limits::MOST_BYTES)
-            ->product(self::number($input, 'most_product') ?? Limits::MOST_PRODUCT)
-            ->slot(self::number($input, 'most_slot') ?? Limits::MOST_SLOT);
+            ->bytes(self::number($input, 'most_bytes') ?? Limits::BYTES)
+            ->product(self::number($input, 'most_product') ?? Limits::PRODUCT)
+            ->slot(self::number($input, 'most_slot') ?? Limits::SLOT);
         $options = new Options()
             ->deep(self::flag($input, 'deep') ?? true)
             ->confined(self::flag($input, 'confined') ?? false)

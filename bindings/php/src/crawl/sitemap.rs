@@ -92,6 +92,13 @@ pub struct Sitemap(lunarlight_crawl::Sitemap);
 
 #[php_impl]
 impl Sitemap {
+    /// The most entries of a sitemap that is written, as the protocol has it.
+    const MOST_ENTRIES: i64 = 50_000;
+
+    /// The most bytes of a sitemap that is written, as the protocol has it:
+    /// 50 MiB.
+    const MOST_SITEMAP_BYTES: i64 = 52_428_800;
+
     /// The sitemap the bytes `bytes` are, read within `limits`, or the
     /// reader's own: a `urlset`, whose entries are its `url`s, or a
     /// `sitemapindex`, whose entries are its `sitemap`s. Elements are told
