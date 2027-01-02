@@ -13,7 +13,7 @@ categories = ["asynchronous", "database"]
 
 [features]
 # Every error explains itself as a `lunarlight_problem::Problem`, a
-# handler's `Failure` among them. Off by default, so that taking this crate
+# handler's `WorkError` among them. Off by default, so that taking this crate
 # never brings in the error model.
 problem = [
     "dep:lunarlight-problem",
