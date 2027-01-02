@@ -234,7 +234,7 @@ fn a_store_out_of_reach_as_a_message_is_claimed_sets_none_aside_and_a_later_clai
     let failing = failing_once(&kv, &clock, away.clone());
     // `b` is not tried for: the store that is out of reach for `a` is for it.
     assert_eq!(now(failing.claim(&mail())).unwrap_err(), away);
-    assert!(letters(&plain).is_empty());
+    assert_eq!(letters(&plain), [] as [DeadLetter; 0]);
     assert_eq!(entries(&kv).len(), 2);
     // Neither was counted a try it did not have.
     let later = now(failing.claim(&mail())).unwrap();
@@ -252,7 +252,7 @@ fn a_store_out_of_reach_as_a_message_is_set_aside_costs_it_no_reason() {
     let failing = failing_once(&kv, &clock, away.clone());
     let aside = Verdict::Aside(Aside::new(AsideKind::Refused, "no such page"));
     assert_eq!(now(failing.settle(&mail(), &claim, &aside)), Err(away));
-    assert!(letters(&plain).is_empty());
+    assert_eq!(letters(&plain), [] as [DeadLetter; 0]);
     assert_eq!(now(failing.settle(&mail(), &claim, &aside)), Ok(true));
     let [letter] = letters(&plain).try_into().unwrap();
     assert_eq!(letter.aside().reason(), "no such page");
