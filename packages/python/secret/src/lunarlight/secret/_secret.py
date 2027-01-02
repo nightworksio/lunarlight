@@ -8,7 +8,7 @@ import hmac
 import re
 from collections.abc import Callable, Iterable, Sequence
 from datetime import datetime
-from typing import Any, Final, NoReturn, final
+from typing import Any, Final, NamedTuple, NoReturn, final
 
 from lunarlight_native import shown
 
@@ -467,7 +467,7 @@ class SecretText(_Redacted):
         not kept, as ``Secret.derived`` does not keep it."""
         bound = self.bound()
         names = [secret.name for secret in self.secrets() if bound is None or secret.bound is not None]
-        made = Secret(value, names[0] if len(names) == 1 else None)
+        made = Secret(value, names.pop() if len(names) == 1 else None)
         return made if bound is None else made.bound_to(bound)
 
     def holds_secret(self) -> bool:
@@ -518,6 +518,16 @@ class HoldsSecret(_Redacted):
         return self.__secret
 
 
+class _Run(NamedTuple):
+    """What is taken out of a text as one: values that overlap."""
+
+    start: int
+    end: int
+    """Where it ends before."""
+    rank: int
+    """Which of the secrets, the longest first, it is written as."""
+
+
 def without_secrets(text: str, secrets: Iterable[Secret], stand_in: Callable[[Secret], str]) -> str:
     """``text`` with the value of each of ``secrets`` replaced by what
     ``stand_in`` answers for it, wherever it stands. A secret whose value is
@@ -533,25 +543,21 @@ def without_secrets(text: str, secrets: Iterable[Secret], stand_in: Callable[[Se
     """
     held = [secret for secret in secrets if secret._text and secret.expose_bytes()]
     held.sort(key=lambda secret: len(secret.expose_bytes()), reverse=True)
-    said: list[str] = []
-    # The run being taken out: the place it ends before, or None where there
-    # is none, and the place in ``held`` of the secret it is written as.
-    end: int | None = None
-    rank = 0
-    for at, character in enumerate(text):
-        if end is not None and at >= end:
-            said.append(stand_in(held[rank]))
-            end = None
+    runs: list[_Run] = []
+    for at in range(len(text)):
         # Sorted longest first, the first value that starts here reaches
         # furthest and is the one to name.
         found = next((place for place, secret in enumerate(held) if text.startswith(secret.expose(), at)), None)
         if found is None:
-            if end is None:
-                said.append(character)
-        elif end is None:
-            end, rank = at + len(held[found].expose()), found
-        else:
-            end, rank = max(end, at + len(held[found].expose())), min(rank, found)
-    if end is not None:
-        said.append(stand_in(held[rank]))
-    return "".join(said)
+            continue
+        run = _Run(at, at + len(held[found].expose()), found)
+        if runs and at < runs[-1].end:
+            last = runs.pop()
+            run = _Run(last.start, max(last.end, run.end), min(last.rank, run.rank))
+        runs.append(run)
+    said: list[str] = []
+    kept = 0
+    for run in runs:
+        said += (text[kept : run.start], stand_in(held[run.rank]))
+        kept = run.end
+    return "".join((*said, text[kept:]))

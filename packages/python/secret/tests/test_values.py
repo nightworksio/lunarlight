@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 
 from lunarlight import secret
-from lunarlight.secret import Bound, Carried, Misdirected, MisdirectedKind
+from lunarlight.secret import Bound, Carried, HoldsSecret, Login, Misdirected, MisdirectedKind, SecretHeader
 from lunarlight_testing import unchanging, unmade
 
 
@@ -24,6 +24,11 @@ def test_a_value_is_not_changed(held: object) -> None:
 
 def test_what_is_not_made_yet_is_shown_as_that() -> None:
     assert unmade(secret) == {"Bound": "Bound(not made)"}
+
+
+@pytest.mark.parametrize("kind", [HoldsSecret, Login, SecretHeader])
+def test_what_shows_a_credential_and_is_not_made_yet_is_shown_as_that(kind: type[object]) -> None:
+    assert repr(kind.__new__(kind)) == f"{kind.__name__}(not made)"
 
 
 def test_a_binding_is_equal_to_one_of_the_same_hosts_over_the_same() -> None:
