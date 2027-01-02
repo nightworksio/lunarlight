@@ -40,7 +40,7 @@ pub const TOTP_WINDOW: u64 = 1;
 pub const TOTP_DIGITS: usize = 6;
 
 /// The most digits a TOTP code has: RFC 6238 prints its codes in eight.
-pub const TOTP_MOST_DIGITS: usize = 8;
+pub const MOST_TOTP_DIGITS: usize = 8;
 
 /// The bytes of a drawn secret: 160 bits, as RFC 4226 recommends, the
 /// length of an HMAC-SHA-1 key's digest.
@@ -51,13 +51,13 @@ pub const TOTP_FEWEST_SECRET_BYTES: usize = 16;
 
 /// The most bytes of a secret: an HMAC-SHA-1 key's block, past which a key
 /// is only hashed first.
-pub const TOTP_MOST_SECRET_BYTES: usize = 64;
+pub const MOST_TOTP_SECRET_BYTES: usize = 64;
 
 /// The last step a code is worked out at or taken after: 2^53 − 1, the
 /// largest whole number every language holds exactly, so a step one twin
 /// writes is the step another reads. It is some 8.6 billion years past
 /// 1970.
-pub const TOTP_MOST_STEP: u64 = (1 << 53) - 1;
+pub const MOST_TOTP_STEP: u64 = (1 << 53) - 1;
 
 /// The base32 alphabet of RFC 4648.
 const ALPHABET: &[u8; 32] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -79,11 +79,11 @@ impl Totp {
     /// # Errors
     ///
     /// [`Kind::BadSecret`] where `secret` is fewer than
-    /// [`TOTP_FEWEST_SECRET_BYTES`] or more than [`TOTP_MOST_SECRET_BYTES`]
+    /// [`TOTP_FEWEST_SECRET_BYTES`] or more than [`MOST_TOTP_SECRET_BYTES`]
     /// bytes.
     pub fn new(secret: Secret<Vec<u8>>) -> Result<Self, Error> {
         let length = secret.expose().len();
-        if !(TOTP_FEWEST_SECRET_BYTES..=TOTP_MOST_SECRET_BYTES).contains(&length) {
+        if !(TOTP_FEWEST_SECRET_BYTES..=MOST_TOTP_SECRET_BYTES).contains(&length) {
             return Err(Error::new(Kind::BadSecret));
         }
         let secret = SharedKey::new(secret).map_err(|_| Error::new(Kind::BadSecret))?;
@@ -112,7 +112,7 @@ impl Totp {
     ///
     /// [`Kind::BadSecret`] where it is not base32, its last character
     /// carries bits past the last byte, or it is not a secret of
-    /// [`TOTP_FEWEST_SECRET_BYTES`] to [`TOTP_MOST_SECRET_BYTES`] bytes.
+    /// [`TOTP_FEWEST_SECRET_BYTES`] to [`MOST_TOTP_SECRET_BYTES`] bytes.
     pub fn from_base32(text: &str) -> Result<Self, Error> {
         let bytes = unbase32(text).ok_or(Error::new(Kind::BadSecret))?;
         Self::new(Secret::new(bytes))
@@ -123,9 +123,9 @@ impl Totp {
     /// # Errors
     ///
     /// [`Kind::BadDigits`] where `digits` is fewer than [`TOTP_DIGITS`] or
-    /// more than [`TOTP_MOST_DIGITS`].
+    /// more than [`MOST_TOTP_DIGITS`].
     pub fn digits(self, digits: usize) -> Result<Self, Error> {
-        if !(TOTP_DIGITS..=TOTP_MOST_DIGITS).contains(&digits) {
+        if !(TOTP_DIGITS..=MOST_TOTP_DIGITS).contains(&digits) {
             return Err(Error::new(Kind::BadDigits));
         }
         Ok(Self { digits, ..self })
@@ -193,7 +193,7 @@ impl Totp {
     ///
     /// # Errors
     ///
-    /// [`Kind::BadStep`] where `step` is past [`TOTP_MOST_STEP`].
+    /// [`Kind::BadStep`] where `step` is past [`MOST_TOTP_STEP`].
     pub fn code(&self, step: u64) -> Result<Code, Error> {
         Ok(Code::of(self.worked_out(stepped(step)?)))
     }
@@ -213,7 +213,7 @@ impl Totp {
     ///
     /// # Errors
     ///
-    /// [`Kind::BadStep`] where `after` is past [`TOTP_MOST_STEP`]: a step
+    /// [`Kind::BadStep`] where `after` is past [`MOST_TOTP_STEP`]: a step
     /// taken that no twin writes is the caller's mistake, refused rather
     /// than read as a step, so no code is taken twice by a step written
     /// two ways.
@@ -272,9 +272,9 @@ impl Totp {
     }
 }
 
-/// `step`, where it is at most [`TOTP_MOST_STEP`].
+/// `step`, where it is at most [`MOST_TOTP_STEP`].
 fn stepped(step: u64) -> Result<u64, Error> {
-    if step > TOTP_MOST_STEP {
+    if step > MOST_TOTP_STEP {
         return Err(Error::new(Kind::BadStep));
     }
     Ok(step)
