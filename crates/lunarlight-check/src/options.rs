@@ -486,8 +486,8 @@ pub fn options<S: AsRef<str>>(arguments: &[S]) -> Result<Options, OptionsError> 
 }
 
 /// The word after `option`, which names one of `names`.
-fn word(option: &'static str, names: Named, named: Option<&str>) -> Result<String, OptionsError> {
-    named
+fn word(option: &'static str, names: Named, given: Option<&str>) -> Result<String, OptionsError> {
+    given
         .map(str::to_owned)
         .ok_or(OptionsError::NoValue { option, names })
 }
