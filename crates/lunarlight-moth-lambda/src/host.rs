@@ -131,7 +131,7 @@ impl<H, K, R> Host<H, K, R> {
         let key = |name: &'static str| set(name).map(|value| Secret::named(name, value));
         let mut credentials = Credentials::new(key(ACCESS_KEY_ID)?, key(SECRET_ACCESS_KEY)?);
         if let Ok(token) = key(SESSION_TOKEN) {
-            credentials = credentials.with_session_token(token);
+            credentials = credentials.session_token(token);
         }
         Ok(Self {
             region: configured_region(&vars).map_err(|_| NotALambda(REGION))?,

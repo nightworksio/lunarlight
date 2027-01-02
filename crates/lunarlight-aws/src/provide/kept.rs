@@ -47,7 +47,7 @@ impl<P, C> Kept<P, C> {
 
     /// The same, asking again `margin` before what it holds expires.
     #[must_use]
-    pub fn with_margin(self, margin: Duration) -> Self {
+    pub fn margin(self, margin: Duration) -> Self {
         Self { margin, ..self }
     }
 }

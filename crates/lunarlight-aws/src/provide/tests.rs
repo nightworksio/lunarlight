@@ -23,7 +23,7 @@ fn keys() -> Credentials {
 }
 
 fn temporary(token: &str) -> Credentials {
-    keys().with_session_token(Secret::new(token))
+    keys().session_token(Secret::new(token))
 }
 
 fn answer(status: u16, body: &str) -> Response {
@@ -230,7 +230,7 @@ fn a_margin_of_its_own_is_kept_to() {
     let first = Dated::new(temporary("first"), Some(at(LATER)));
     let second = Dated::new(temporary("second"), None);
     let source = Scripted::new([Ok(first.clone()), Ok(second.clone())]);
-    let kept = Kept::new(&source, clock.clone()).with_margin(Duration::from_secs(60));
+    let kept = Kept::new(&source, clock.clone()).margin(Duration::from_secs(60));
     assert_eq!(answered(kept.credentials()).unwrap(), Ok(first.clone()));
     // A second before the margin, what is held.
     assert_eq!(answered(kept.credentials()).unwrap(), Ok(first));
