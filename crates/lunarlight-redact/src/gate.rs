@@ -744,11 +744,11 @@ fn spaced(text: &[u8]) -> Escaped<'_> {
 
 /// `&amp;` and `&#x2F;`, as XML and HTML write a character.
 fn entity(text: &[u8]) -> Escaped<'_> {
-    const LONGEST: usize = 8;
+    const MOST_ENTITY: usize = 8;
     let written = text.strip_prefix(b"&")?;
     let end = written
         .iter()
-        .take(LONGEST)
+        .take(MOST_ENTITY)
         .position(|byte| *byte == b';')?;
     let (name, after) = written.split_at(end);
     let said = match std::str::from_utf8(name).ok()? {
