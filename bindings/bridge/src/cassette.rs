@@ -58,7 +58,7 @@ use std::fmt;
 use std::str::from_utf8;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use lunarlight_cassette::{Body, Ids, Limits, Matching, Refused, Scrub};
+use lunarlight_cassette::{Body, Ids, Limits, Matching, Scrub, ScrubError};
 use lunarlight_encoding::{decode_base64, encode_base64};
 use lunarlight_http::{
     Headers, Http, HttpError, Method, PathTemplate, Request, Response, UnansweredKind,
@@ -301,10 +301,10 @@ fn unread(error: &lunarlight_cassette::ReadError) -> Failure {
 
 /// Why a recording is not handed over, as the host is told it: the places
 /// a credential is still at, and never the credential.
-fn refused(why: &Refused) -> Failure {
+fn refused(why: &ScrubError) -> Failure {
     let failure = Failure::new(why.kind(), why).said_by(why);
     match why {
-        Refused::Leak(leaks) => {
+        ScrubError::Leak(leaks) => {
             let places = leaks.places().iter().map(ToString::to_string);
             failure.with("places", places.collect::<Vec<_>>())
         }

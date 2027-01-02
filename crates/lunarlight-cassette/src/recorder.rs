@@ -12,7 +12,7 @@ use crate::body::{Body, OmittedKind};
 use crate::cassette::{Answered, Asked, Cassette, Exchange, address};
 use crate::limits::Limits;
 use crate::marker::marked;
-use crate::scrub::{Refused, Scrub};
+use crate::scrub::{Scrub, ScrubError};
 use crate::write::writes;
 
 /// An [`Http`] that sends through another and records what was asked and
@@ -93,7 +93,7 @@ impl<H: Http, C: Clock> Recorder<H, C> {
     /// # Errors
     ///
     /// When it still holds a credential, or cannot be written.
-    pub fn cassette(&self) -> Result<Cassette, Refused> {
+    pub fn cassette(&self) -> Result<Cassette, ScrubError> {
         // What is scrubbed is taken out first, so that a request sent on
         // another thread meanwhile is not held up for as long as a large
         // recording takes to scrub.
@@ -110,10 +110,10 @@ impl<H: Http, C: Clock> Recorder<H, C> {
         let json = scrub
             .scrubbed(&recorded)?
             .to_json()
-            .map_err(Refused::Format)?;
+            .map_err(ScrubError::Format)?;
         // As its file holds it, so that the one read and this one are equal,
         // and within the default limits, so that every reader takes it.
-        Cassette::from_json(&json, Limits::new()).map_err(Refused::Format)
+        Cassette::from_json(&json, Limits::new()).map_err(ScrubError::Format)
     }
 
     fn taken(&self) -> MutexGuard<'_, Taken> {

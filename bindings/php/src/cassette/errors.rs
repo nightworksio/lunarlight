@@ -88,7 +88,7 @@ impl Explain for ReadError {
 #[derive(Default)]
 pub struct Refused {
     /// The crate's refusal, or none as a `ReadError`'s.
-    error: Option<lunarlight_cassette::Refused>,
+    error: Option<lunarlight_cassette::ScrubError>,
 }
 
 #[php_impl]
@@ -98,7 +98,7 @@ impl Refused {
     pub fn get_reason(&self) -> &'static str {
         self.error
             .as_ref()
-            .map_or_else(Default::default, lunarlight_cassette::Refused::kind)
+            .map_or_else(Default::default, lunarlight_cassette::ScrubError::kind)
     }
 
     /// The same name, which every refusal answers as its kind.
@@ -110,7 +110,7 @@ impl Refused {
     #[php(getter)]
     pub fn get_places(&self) -> Vec<String> {
         let mut places = Vec::new();
-        if let Some(lunarlight_cassette::Refused::Leak(leaks)) = &self.error {
+        if let Some(lunarlight_cassette::ScrubError::Leak(leaks)) = &self.error {
             places.extend(leaks.places().iter().map(ToString::to_string));
         }
         places
@@ -119,7 +119,7 @@ impl Refused {
 
 impl Refused {
     /// The crate's refusal, to be thrown.
-    pub(super) fn thrown(error: lunarlight_cassette::Refused) -> PhpException {
+    pub(super) fn thrown(error: lunarlight_cassette::ScrubError) -> PhpException {
         Made::told(error, |error| Self { error }).thrown()
     }
 }
@@ -175,7 +175,7 @@ impl Unused {
 #[derive(Default)]
 pub struct Strayed {
     /// What the crate says strayed, or none as a `ReadError`'s.
-    error: Option<lunarlight_cassette::Strayed>,
+    error: Option<lunarlight_cassette::ReplayError>,
 }
 
 #[php_impl]
@@ -194,7 +194,7 @@ impl Strayed {
         let unused = self
             .error
             .iter()
-            .flat_map(lunarlight_cassette::Strayed::unused);
+            .flat_map(lunarlight_cassette::ReplayError::unused);
         unused
             .map(|(place, request)| Unused {
                 place: whole(*place),
@@ -208,13 +208,13 @@ impl Strayed {
     pub fn kind(&self) -> &'static str {
         self.error
             .as_ref()
-            .map_or_else(Default::default, lunarlight_cassette::Strayed::kind)
+            .map_or_else(Default::default, lunarlight_cassette::ReplayError::kind)
     }
 }
 
 impl Strayed {
     /// What the crate says strayed, to be thrown.
-    pub(super) fn thrown(strayed: lunarlight_cassette::Strayed) -> PhpException {
+    pub(super) fn thrown(strayed: lunarlight_cassette::ReplayError) -> PhpException {
         Made::told(strayed, |error| Self { error }).thrown()
     }
 }

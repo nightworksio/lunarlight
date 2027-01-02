@@ -95,7 +95,7 @@
 //! recording before it is committed.
 //!
 //! With the `problem` feature, which is off by default, a [`ReadError`] and a
-//! [`Refused`] each explain themselves as a `lunarlight_problem::Problem`.
+//! [`ScrubError`] each explain themselves as a `lunarlight_problem::Problem`.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each
@@ -134,8 +134,8 @@ pub use limits::Limits;
 pub use matching::Matching;
 pub use read::{ReadError, Wanted};
 pub use recorder::Recorder;
-pub use replay::{Replay, Strayed};
-pub use scrub::{Refused, SHORTEST_FROM_URL, Scrub};
+pub use replay::{Replay, ReplayError};
+pub use scrub::{SHORTEST_FROM_URL, Scrub, ScrubError};
 
 /// The version of the format this writes, and the only one it reads.
 pub const VERSION: u32 = 1;

@@ -7,7 +7,7 @@ use crate::testing::{answered, asked, cassette, exchange, headers};
 const URL: &str = "https://api.example/";
 
 /// The only exchange of what `scrub` makes of one with `body` as its response.
-fn scrubbed(scrub: &Scrub, body: &str) -> Result<String, Refused> {
+fn scrubbed(scrub: &Scrub, body: &str) -> Result<String, ScrubError> {
     let recorded = cassette(vec![exchange(asked(URL), answered(200, body))]);
     let made = scrub.scrubbed(&recorded)?;
     let response = made.exchanges[0].answer.as_ref().unwrap();
@@ -68,7 +68,7 @@ fn a_secret_written_otherwise_is_refused() {
         refused.to_string(),
         "the cassette would hold a credential:\n- exchange 0, in the body of the response"
     );
-    assert!(matches!(refused, Refused::Leak(_)));
+    assert!(matches!(refused, ScrubError::Leak(_)));
     assert_eq!(refused.kind(), "leak");
 }
 
@@ -79,7 +79,7 @@ fn a_secret_is_looked_for_before_ids_are_renumbered() {
     // A leak, in the body of the response, and no other refusal.
     let leaked = |scrub: &Scrub, body: &str| {
         let refused = scrubbed(scrub, body).unwrap_err();
-        assert!(matches!(refused, Refused::Leak(_)), "{refused}");
+        assert!(matches!(refused, ScrubError::Leak(_)), "{refused}");
         refused.to_string()
     };
     let in_the_body =
@@ -312,14 +312,14 @@ fn the_rules_are_the_caller_s() {
     );
     let shown = scrub.showing("Colour");
     assert_eq!(header(&shown), headers(&["colour: red", "shade: red"]));
-    let formatted = Refused::Format(ReadError::NotJson).to_string();
+    let formatted = ScrubError::Format(ReadError::NotJson).to_string();
     assert_eq!(formatted, "the cassette is not JSON");
-    let message = Refused::Rules(RuleError::Known).to_string();
+    let message = ScrubError::Rules(RuleError::Known).to_string();
     assert_eq!(message, RuleError::Known.to_string());
     assert_eq!(
         [
-            Refused::Format(ReadError::NotJson).kind(),
-            Refused::Rules(RuleError::Known).kind()
+            ScrubError::Format(ReadError::NotJson).kind(),
+            ScrubError::Rules(RuleError::Known).kind()
         ],
         ["format", "rules"]
     );
