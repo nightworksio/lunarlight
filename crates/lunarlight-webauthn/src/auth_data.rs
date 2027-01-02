@@ -26,10 +26,10 @@ pub const MOST_EXTENSION_BYTES: usize = 4096;
 
 /// How deep the extensions are read: a map of them, and two levels of
 /// maps or lists within each.
-const EXTENSION_DEPTH: usize = 3;
+const MOST_EXTENSION_DEPTH: usize = 3;
 
 /// The most items the extensions are read with.
-const EXTENSION_ITEMS: usize = 64;
+const MOST_EXTENSION_ITEMS: usize = 64;
 
 /// The authenticator data, read: the hash of the relying party's id, the
 /// flags, the signature counter, and the passkey's id and key and the
@@ -104,8 +104,8 @@ impl<'a> AuthenticatorData<'a> {
         let extensions = if follow {
             let limits = Limits::new()
                 .bytes(MOST_EXTENSION_BYTES)
-                .depth(EXTENSION_DEPTH)
-                .items(EXTENSION_ITEMS);
+                .depth(MOST_EXTENSION_DEPTH)
+                .items(MOST_EXTENSION_ITEMS);
             let read = Document::read(rest, limits).ok()?;
             // Each extension is named by text.
             let named = read.root().map()?.all(|(name, _)| name.text().is_some());
