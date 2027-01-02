@@ -459,7 +459,7 @@ mod outward;
 pub use crate::host::{Fetch, Host, HostLimits};
 pub use lunarlight_moth_fetch_handler::Told;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use lunarlight_moth_fetch_handler::{Console, Ports, Unbound, Unported};
+pub use lunarlight_moth_fetch_handler::{Console, PortError, Ports, UnboundPort};
 
 /// The module the runtime's own main module imports: `host(app, ports)`,
 /// the application served, and `every(served)`, its jobs run each at its

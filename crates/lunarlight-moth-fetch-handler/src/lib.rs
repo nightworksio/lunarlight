@@ -171,7 +171,7 @@ pub use crate::ports::Ports;
 pub use crate::time::{instant, millis, span_millis};
 pub use crate::told::{Told, told};
 #[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
-pub use crate::unbound::{Unbound, Unported};
+pub use crate::unbound::{PortError, UnboundPort};
 pub use crate::unserved::Unserved;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use crate::voice::{Console, Voice};

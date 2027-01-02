@@ -15,7 +15,7 @@ use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
 use web_sys::TransformStream;
 
-use crate::unbound::{Unbound, Unported};
+use crate::unbound::{PortError, UnboundPort};
 use crate::written::{Piping, transform};
 
 /// The ports the JavaScript in front of the application hands in: an
@@ -49,7 +49,7 @@ use crate::written::{Piping, transform};
 ///   bigint past 2³² − 1. Without it, or for an answer that announces no
 ///   length, the pipe is Fetch's own `TransformStream`.
 ///
-/// A member it lacks is [`Unbound`], named, where the application asks for
+/// A member it lacks is [`UnboundPort`], named, where the application asks for
 /// it.
 #[derive(Clone)]
 pub struct Ports {
@@ -82,26 +82,28 @@ impl Ports {
     ///
     /// # Errors
     ///
-    /// [`Unbound`] where it was handed no member of the name.
-    pub fn port(&self, name: &str) -> Result<JsValue, Unbound> {
+    /// [`UnboundPort`] where it was handed no member of the name.
+    pub fn port(&self, name: &str) -> Result<JsValue, UnboundPort> {
         present(member(&self.ports, name), || name.to_owned())
     }
 
     /// The function `name`.
-    fn function(&self, name: &str) -> Result<Function, Unbound> {
+    fn function(&self, name: &str) -> Result<Function, UnboundPort> {
         self.port(name)?
             .dyn_into::<Function>()
-            .map_err(|_| Unbound::named(name.to_owned()))
+            .map_err(|_| UnboundPort::named(name.to_owned()))
     }
 
     /// What the function `name` answers of `asked`: none where it is not
     /// handed in, or answers nothing, or throws.
-    fn asked(&self, name: &str, asked: &str) -> Result<JsValue, Unbound> {
+    fn asked(&self, name: &str, asked: &str) -> Result<JsValue, UnboundPort> {
         let unbound = || format!("{name}({asked})");
-        let function = self.function(name).map_err(|_| Unbound::named(unbound()))?;
+        let function = self
+            .function(name)
+            .map_err(|_| UnboundPort::named(unbound()))?;
         let answer = function
             .call1(&self.ports, &JsValue::from(asked))
-            .map_err(|_| Unbound::named(unbound()))?;
+            .map_err(|_| UnboundPort::named(unbound()))?;
         present(answer, unbound)
     }
 
@@ -112,9 +114,9 @@ impl Ports {
     ///
     /// # Errors
     ///
-    /// [`Unported::Unbound`] where no `fetch` was handed in, and
-    /// [`Unported::Unkept`] where the policy asks what `fetch` cannot keep.
-    pub fn http(&self, policy: Policy) -> Result<Egress<FetchHttp, Timed<FetchTimer>>, Unported> {
+    /// [`PortError::Unbound`] where no `fetch` was handed in, and
+    /// [`PortError::Unkept`] where the policy asks what `fetch` cannot keep.
+    pub fn http(&self, policy: Policy) -> Result<Egress<FetchHttp, Timed<FetchTimer>>, PortError> {
         self.http_named("fetch", policy)
     }
 
@@ -124,12 +126,12 @@ impl Ports {
     ///
     /// # Errors
     ///
-    /// As [`http`](Self::http), [`Unported::Unbound`] naming `name`.
+    /// As [`http`](Self::http), [`PortError::Unbound`] naming `name`.
     pub fn http_named(
         &self,
         name: &str,
         policy: Policy,
-    ) -> Result<Egress<FetchHttp, Timed<FetchTimer>>, Unported> {
+    ) -> Result<Egress<FetchHttp, Timed<FetchTimer>>, PortError> {
         let fetch = self.function(name)?;
         Ok(client_through(policy, fetch)?)
     }
@@ -140,10 +142,10 @@ impl Ports {
     ///
     /// # Errors
     ///
-    /// [`Unported::Unbound`] where no `connect` was handed in, and
-    /// [`Unported::Unkept`] where the policy asks what the opener cannot
+    /// [`PortError::Unbound`] where no `connect` was handed in, and
+    /// [`PortError::Unkept`] where the policy asks what the opener cannot
     /// keep.
-    pub fn sockets(&self, policy: Policy) -> Result<Egress<Workers, NoResolver>, Unported> {
+    pub fn sockets(&self, policy: Policy) -> Result<Egress<Workers, NoResolver>, PortError> {
         self.sockets_named("connect", policy)
     }
 
@@ -152,12 +154,12 @@ impl Ports {
     ///
     /// # Errors
     ///
-    /// As [`sockets`](Self::sockets), [`Unported::Unbound`] naming `name`.
+    /// As [`sockets`](Self::sockets), [`PortError::Unbound`] naming `name`.
     pub fn sockets_named(
         &self,
         name: &str,
         policy: Policy,
-    ) -> Result<Egress<Workers, NoResolver>, Unported> {
+    ) -> Result<Egress<Workers, NoResolver>, PortError> {
         let connect = self.function(name)?;
         Ok(lunarlight_egress_workers::client(policy, connect)?)
     }
@@ -171,11 +173,11 @@ impl Ports {
     ///
     /// # Errors
     ///
-    /// [`Unbound`] where `secret` answers no text of the name, or a promise
+    /// [`UnboundPort`] where `secret` answers no text of the name, or a promise
     /// that is refused, whose reason is not read: it is the store's, and may
     /// quote what it was asked with.
-    pub async fn secret(&self, name: &str) -> Result<Secret<String>, Unbound> {
-        let unbound = || Unbound::named(format!("secret({name})"));
+    pub async fn secret(&self, name: &str) -> Result<Secret<String>, UnboundPort> {
+        let unbound = || UnboundPort::named(format!("secret({name})"));
         let answer = Promise::resolve(&self.asked("secret", name)?);
         let value = JsFuture::from(answer).await.map_err(|_| unbound())?;
         let value = value.as_string().ok_or_else(unbound)?;
@@ -186,13 +188,15 @@ impl Ports {
     ///
     /// # Errors
     ///
-    /// [`Unbound`] where `vars` holds no text of the name.
-    pub fn var(&self, name: &str) -> Result<String, Unbound> {
+    /// [`UnboundPort`] where `vars` holds no text of the name.
+    pub fn var(&self, name: &str) -> Result<String, UnboundPort> {
         let unbound = || format!("vars.{name}");
-        let vars = self.port("vars").map_err(|_| Unbound::named(unbound()))?;
+        let vars = self
+            .port("vars")
+            .map_err(|_| UnboundPort::named(unbound()))?;
         present(member(&vars, name), unbound)?
             .as_string()
-            .ok_or_else(|| Unbound::named(unbound()))
+            .ok_or_else(|| UnboundPort::named(unbound()))
     }
 
     /// The SQL database of `kind`, as the runtime holds it, for the adapter
@@ -200,8 +204,8 @@ impl Ports {
     ///
     /// # Errors
     ///
-    /// [`Unbound`] where `sql` answers none of the kind.
-    pub fn sql(&self, kind: &str) -> Result<JsValue, Unbound> {
+    /// [`UnboundPort`] where `sql` answers none of the kind.
+    pub fn sql(&self, kind: &str) -> Result<JsValue, UnboundPort> {
         self.asked("sql", kind)
     }
 
@@ -210,8 +214,8 @@ impl Ports {
     ///
     /// # Errors
     ///
-    /// [`Unbound`] where `kv` answers none of the kind.
-    pub fn kv(&self, kind: &str) -> Result<JsValue, Unbound> {
+    /// [`UnboundPort`] where `kv` answers none of the kind.
+    pub fn kv(&self, kind: &str) -> Result<JsValue, UnboundPort> {
         self.asked("kv", kind)
     }
 
@@ -219,8 +223,8 @@ impl Ports {
     ///
     /// # Errors
     ///
-    /// [`Unbound`] where no `ai` was handed in.
-    pub fn ai(&self) -> Result<JsValue, Unbound> {
+    /// [`UnboundPort`] where no `ai` was handed in.
+    pub fn ai(&self) -> Result<JsValue, UnboundPort> {
         self.port("ai")
     }
 
@@ -228,8 +232,8 @@ impl Ports {
     ///
     /// # Errors
     ///
-    /// [`Unbound`] where no `streams` was handed in.
-    pub fn streams(&self) -> Result<JsValue, Unbound> {
+    /// [`UnboundPort`] where no `streams` was handed in.
+    pub fn streams(&self) -> Result<JsValue, UnboundPort> {
         self.port("streams")
     }
 }
@@ -248,11 +252,11 @@ impl Piping for Ports {
     }
 }
 
-/// `value`, where it is one: `undefined` and `null` are [`Unbound`], named
+/// `value`, where it is one: `undefined` and `null` are [`UnboundPort`], named
 /// by `named`.
-fn present(value: JsValue, named: impl FnOnce() -> String) -> Result<JsValue, Unbound> {
+fn present(value: JsValue, named: impl FnOnce() -> String) -> Result<JsValue, UnboundPort> {
     if value.is_undefined() || value.is_null() {
-        return Err(Unbound::named(named()));
+        return Err(UnboundPort::named(named()));
     }
     Ok(value)
 }
