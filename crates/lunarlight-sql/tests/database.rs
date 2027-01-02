@@ -6,13 +6,13 @@
 #[cfg(test)]
 mod database {
     use lunarlight_sql::{Bound, Columns, Database, Field as _, Named, SqlError, Value};
-    use lunarlight_store_sqlite::Sqlite;
+    use lunarlight_store_sqlite::SqliteSql;
     use lunarlight_testkit::sendable;
 
     const NOTES: &str = "CREATE TABLE notes (id INTEGER PRIMARY KEY, owner TEXT NOT NULL, body BLOB, pinned INTEGER NOT NULL, rank INTEGER)";
 
-    async fn notes() -> Database<Sqlite> {
-        let database = Database::new(Sqlite::in_memory().unwrap());
+    async fn notes() -> Database<SqliteSql> {
+        let database = Database::new(SqliteSql::in_memory().unwrap());
         database.change(NOTES, ()).await.unwrap();
         for (id, owner, pinned) in [(1_i64, "ada", true), (2, "ada", false), (3, "bo", false)] {
             let changed = database

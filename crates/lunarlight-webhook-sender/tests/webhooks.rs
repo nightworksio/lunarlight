@@ -18,7 +18,7 @@ mod webhooks {
     use lunarlight_rand::Undrawn;
     use lunarlight_secret::Secret;
     use lunarlight_store::{Answer, Dialect, Sql as _, Statement, StoreError};
-    use lunarlight_store_sqlite::Sqlite;
+    use lunarlight_store_sqlite::SqliteSql;
     use lunarlight_testkit::{
         FakeRandom, FakeResolver, FakeSubscribers, ScriptedHttp, ScriptedSql, StoppedClock,
         answered,
@@ -82,13 +82,13 @@ mod webhooks {
     }
 
     type Over<'a, H> =
-        Webhooks<&'a FakeSubscribers, H, FakeResolver, &'a Sqlite, StoppedClock, Undrawn>;
+        Webhooks<&'a FakeSubscribers, H, FakeResolver, &'a SqliteSql, StoppedClock, Undrawn>;
 
     /// The webhooks of `subscribers` in `sqlite`, by `clock`, sent through
     /// `http`, laid out, each delivery tried three times, a minute apart at
     /// first.
     async fn over<'a, H: Http>(
-        sqlite: &'a Sqlite,
+        sqlite: &'a SqliteSql,
         clock: &StoppedClock,
         subscribers: &'a FakeSubscribers,
         http: H,
@@ -107,7 +107,7 @@ mod webhooks {
 
     /// Writes the event `id` for each of `subscribers`.
     async fn write<H: Http>(
-        sqlite: &Sqlite,
+        sqlite: &SqliteSql,
         webhooks: &Over<'_, H>,
         subscribers: &[&str],
         id: &str,
@@ -125,7 +125,7 @@ mod webhooks {
 
     #[tokio::test]
     async fn an_event_is_sent_signed_to_each_and_a_record_is_kept() {
-        let sqlite = Sqlite::in_memory().unwrap();
+        let sqlite = SqliteSql::in_memory().unwrap();
         let (clock, subscribers) = (StoppedClock::default(), both());
         let http = ScriptedHttp::default()
             .answering(Method::Post, ONE, answer(200))
@@ -193,7 +193,7 @@ mod webhooks {
 
     #[tokio::test]
     async fn an_event_is_sent_once_however_long_after_it_is_written_again() {
-        let sqlite = Sqlite::in_memory().unwrap();
+        let sqlite = SqliteSql::in_memory().unwrap();
         let (clock, subscribers) = (StoppedClock::default(), both());
         let http = ScriptedHttp::default()
             .answering(Method::Post, ONE, answer(200))
@@ -226,7 +226,7 @@ mod webhooks {
             }
         }
 
-        let sqlite = Sqlite::in_memory().unwrap();
+        let sqlite = SqliteSql::in_memory().unwrap();
         let (clock, subscribers) = (StoppedClock::default(), both());
         let webhooks = over(&sqlite, &clock, &subscribers, Waiting::default(), out()).await;
         write(&sqlite, &webhooks, &["one"], "e-1").await;
@@ -238,7 +238,7 @@ mod webhooks {
 
     #[tokio::test]
     async fn one_that_is_down_is_asked_once_and_rests_and_then_is_given_up() {
-        let sqlite = Sqlite::in_memory().unwrap();
+        let sqlite = SqliteSql::in_memory().unwrap();
         let (clock, subscribers) = (StoppedClock::default(), both());
         let mut http = ScriptedHttp::default()
             .failing(Method::Post, ONE, UnansweredKind::TimedOut)
@@ -303,7 +303,7 @@ mod webhooks {
 
     #[tokio::test]
     async fn an_answer_that_is_no_yes_holds_up_only_its_own_event() {
-        let sqlite = Sqlite::in_memory().unwrap();
+        let sqlite = SqliteSql::in_memory().unwrap();
         let (clock, subscribers) = (StoppedClock::default(), both());
         let busy = Headers::received([("Retry-After", "7200")]);
         let http = ScriptedHttp::default()
@@ -329,7 +329,7 @@ mod webhooks {
 
     #[tokio::test]
     async fn a_short_wait_that_is_named_shortens_no_wait_of_the_tries() {
-        let sqlite = Sqlite::in_memory().unwrap();
+        let sqlite = SqliteSql::in_memory().unwrap();
         let (clock, subscribers) = (StoppedClock::default(), both());
         let mut http = ScriptedHttp::default();
         for _ in 0..3 {
@@ -356,7 +356,7 @@ mod webhooks {
 
     #[tokio::test]
     async fn a_wait_longer_than_any_is_given_up_and_the_rest_waits_half_a_day() {
-        let sqlite = Sqlite::in_memory().unwrap();
+        let sqlite = SqliteSql::in_memory().unwrap();
         let (clock, subscribers) = (StoppedClock::default(), both());
         let year = Headers::received([("Retry-After", "31536000")]);
         let http = ScriptedHttp::default()
@@ -376,7 +376,7 @@ mod webhooks {
 
     #[tokio::test]
     async fn no_webhook_leads_into_the_network() {
-        let sqlite = Sqlite::in_memory().unwrap();
+        let sqlite = SqliteSql::in_memory().unwrap();
         let clock = StoppedClock::default();
         let inside = [
             ("name", "https://inside.out-there/"),
@@ -409,7 +409,7 @@ mod webhooks {
 
     #[tokio::test]
     async fn a_redirect_is_not_followed() {
-        let sqlite = Sqlite::in_memory().unwrap();
+        let sqlite = SqliteSql::in_memory().unwrap();
         let (clock, subscribers) = (StoppedClock::default(), both());
         let moved = Headers::received([("Location", "https://10.0.0.5/")]);
         let http =
@@ -444,7 +444,7 @@ mod webhooks {
 
     #[tokio::test]
     async fn one_that_says_it_is_gone_is_switched_off_until_it_is_on_again() {
-        let sqlite = Sqlite::in_memory().unwrap();
+        let sqlite = SqliteSql::in_memory().unwrap();
         let (clock, subscribers) = (StoppedClock::default(), both());
         let http = ScriptedHttp::default()
             .answering(Method::Post, ONE, answer(410))
@@ -494,7 +494,7 @@ mod webhooks {
 
     #[tokio::test]
     async fn one_that_keeps_failing_is_switched_off_by_the_rule_and_told_of_once() {
-        let sqlite = Sqlite::in_memory().unwrap();
+        let sqlite = SqliteSql::in_memory().unwrap();
         let (clock, subscribers) = (StoppedClock::default(), both());
         let mut http = ScriptedHttp::default().answering(Method::Post, ONE, answer(400));
         http = http.answering(Method::Post, ONE, answer(200));
@@ -526,7 +526,7 @@ mod webhooks {
     #[tokio::test]
     async fn a_failure_another_run_was_waiting_for_tells_of_no_second_switch() {
         /// Has the subscriber switched off by another run before it answers.
-        struct Meanwhile<'a>(&'a Sqlite);
+        struct Meanwhile<'a>(&'a SqliteSql);
 
         impl Http for Meanwhile<'_> {
             async fn send(&self, _: Request) -> Result<Response, HttpError> {
@@ -537,7 +537,7 @@ mod webhooks {
             }
         }
 
-        let sqlite = Sqlite::in_memory().unwrap();
+        let sqlite = SqliteSql::in_memory().unwrap();
         let (clock, subscribers) = (StoppedClock::default(), both());
         let webhooks = over(&sqlite, &clock, &subscribers, Meanwhile(&sqlite), out()).await;
         write(&sqlite, &webhooks, &["one"], "e-1").await;
@@ -550,7 +550,7 @@ mod webhooks {
 
     #[tokio::test]
     async fn what_waits_for_one_the_application_has_no_more_is_let_go_of() {
-        let sqlite = Sqlite::in_memory().unwrap();
+        let sqlite = SqliteSql::in_memory().unwrap();
         let (clock, subscribers) = (StoppedClock::default(), both());
         let http = ScriptedHttp::default();
         let webhooks = over(&sqlite, &clock, &subscribers, &http, out()).await;
@@ -583,7 +583,7 @@ mod webhooks {
 
     #[tokio::test]
     async fn a_record_of_one_that_is_tried_again_stays() {
-        let sqlite = Sqlite::in_memory().unwrap();
+        let sqlite = SqliteSql::in_memory().unwrap();
         let (clock, subscribers) = (StoppedClock::default(), both());
         let http = ScriptedHttp::default().answering(Method::Post, ONE, answer(404));
         let webhooks = over(&sqlite, &clock, &subscribers, &http, out()).await;
@@ -596,7 +596,7 @@ mod webhooks {
 
     #[tokio::test]
     async fn a_delivery_given_up_on_is_let_go_of_by_hand() {
-        let sqlite = Sqlite::in_memory().unwrap();
+        let sqlite = SqliteSql::in_memory().unwrap();
         let clock = StoppedClock::default();
         let unkeyed = Subscriber::new(ONE, Secret::new("no key!"));
         let subscribers = FakeSubscribers::default().with(to("one"), unkeyed);
@@ -614,7 +614,7 @@ mod webhooks {
 
     #[tokio::test]
     async fn a_last_try_that_stopped_half_way_is_given_up_unsent() {
-        let sqlite = Sqlite::in_memory().unwrap();
+        let sqlite = SqliteSql::in_memory().unwrap();
         let (clock, subscribers) = (StoppedClock::default(), both());
         let http = ScriptedHttp::default();
         let webhooks = over(&sqlite, &clock, &subscribers, &http, out()).await;
@@ -638,7 +638,7 @@ mod webhooks {
 
     #[tokio::test]
     async fn an_application_that_could_not_be_told_is_told_again() {
-        let sqlite = Sqlite::in_memory().unwrap();
+        let sqlite = SqliteSql::in_memory().unwrap();
         let (clock, subscribers) = (StoppedClock::default(), both());
         let http = ScriptedHttp::default()
             .answering(Method::Post, TWO, answer(200))
@@ -686,7 +686,7 @@ mod webhooks {
             }
         }
 
-        let sqlite = Sqlite::in_memory().unwrap();
+        let sqlite = SqliteSql::in_memory().unwrap();
         let (clock, subscribers) = (StoppedClock::default(), both());
         let webhooks = over(&sqlite, &clock, &subscribers, Slow(clock.clone()), out()).await;
         let webhooks = webhooks.at_once(1);
@@ -713,7 +713,7 @@ mod webhooks {
 
     #[tokio::test]
     async fn one_subscriber_has_a_hundred_of_a_run() {
-        let sqlite = Sqlite::in_memory().unwrap();
+        let sqlite = SqliteSql::in_memory().unwrap();
         let (clock, subscribers) = (StoppedClock::default(), both());
         let mut http = ScriptedHttp::default();
         for _ in 0..100 {

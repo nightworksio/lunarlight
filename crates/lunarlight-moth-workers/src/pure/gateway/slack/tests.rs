@@ -8,7 +8,7 @@ use lunarlight_http::UnansweredKind;
 use lunarlight_secret::Secret;
 use lunarlight_socket::Received;
 use lunarlight_store::Dialect;
-use lunarlight_store_sqlite::Sqlite;
+use lunarlight_store_sqlite::SqliteSql;
 use lunarlight_testkit::gateway::slack::{ADDRESS, FakeSlackApp, OPEN, opening};
 use lunarlight_testkit::{
     FakeRandom, ScriptedHttp, ScriptedSql, ScriptedWebSocket, ScriptedWebSockets, StoppedClock,
@@ -197,7 +197,7 @@ fn an_event_is_known_by_its_own_id_and_all_else_by_its_envelope_s() {
 
 #[tokio::test]
 async fn an_envelope_is_marked_once_and_forgotten_past_the_day_slack_sends_it_again_for() {
-    let sql = Sqlite::in_memory().unwrap();
+    let sql = SqliteSql::in_memory().unwrap();
     let at = |millisecond| Timestamp::from_millisecond(millisecond).unwrap();
     let mark = async |name: &str, millisecond| marked(&sql, name, at(millisecond)).await.unwrap();
     assert!(mark("event/a", 1_000).await);

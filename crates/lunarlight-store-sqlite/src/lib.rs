@@ -1,6 +1,6 @@
 //! Layer 3, edges, runtime adapter: the SQL port over SQLite, for native hosts.
 //!
-//! [`Sqlite`] is a [`Sql`] over one file, or over memory. SQLite itself is built
+//! [`SqliteSql`] is a [`Sql`] over one file, or over memory. SQLite itself is built
 //! in, so nothing has to be installed and every machine has the same one. It
 //! waits by blocking a thread, so each transaction runs on one of tokio's
 //! blocking threads: this is where a runtime is allowed.
@@ -14,13 +14,13 @@
 //! # Filling the port
 //!
 //! A function that keeps something takes the port, and the application hands
-//! it a `Sqlite`:
+//! it a `SqliteSql`:
 //!
 //! ```
 //! use std::time::Duration;
 //!
 //! use lunarlight_store::{Sql, Statement, StoreError, Value};
-//! use lunarlight_store_sqlite::Sqlite;
+//! use lunarlight_store_sqlite::SqliteSql;
 //!
 //! /// Counts one more visit to `page`, and answers how many it has had.
 //! async fn visit(sql: &impl Sql, page: &str) -> Result<Option<i64>, StoreError> {
@@ -48,7 +48,7 @@
 //!
 //! // A file of the application's own, which waits up to five seconds for
 //! // another process that holds it.
-//! let sql = Sqlite::open(&folder.join("visits.db"), Duration::from_secs(5))?;
+//! let sql = SqliteSql::open(&folder.join("visits.db"), Duration::from_secs(5))?;
 //! let table = "CREATE TABLE IF NOT EXISTS visits (page TEXT PRIMARY KEY, seen INTEGER NOT NULL)";
 //! sql.transaction(vec![Statement::change(table, vec![])]).await?;
 //! visit(&sql, "/").await?;
@@ -89,11 +89,11 @@ use crate::error::{unopened, unread, unrun};
 /// all the same.
 ///
 /// A database in memory is gone when it is dropped.
-pub struct Sqlite {
+pub struct SqliteSql {
     connection: Arc<Mutex<Connection>>,
 }
 
-impl Sqlite {
+impl SqliteSql {
     /// The database in the file at `path`, which is made where there is none and
     /// is then its owner's alone. A transaction waits up to `busy` for another
     /// process to let go of the file.
@@ -146,9 +146,9 @@ impl Sqlite {
 }
 
 /// The path is left out, as a connection's address is everywhere.
-impl fmt::Debug for Sqlite {
+impl fmt::Debug for SqliteSql {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Sqlite").finish_non_exhaustive()
+        f.debug_struct("SqliteSql").finish_non_exhaustive()
     }
 }
 
@@ -206,9 +206,9 @@ fn owners(path: &Path) -> io::Result<()> {
 
 /// Each transaction takes the file's write lock as it begins, so it sees all
 /// that was committed before, by any process.
-impl Current for Sqlite {}
+impl Current for SqliteSql {}
 
-impl Sql for Sqlite {
+impl Sql for SqliteSql {
     fn dialect(&self) -> Dialect {
         Dialect::Sqlite
     }

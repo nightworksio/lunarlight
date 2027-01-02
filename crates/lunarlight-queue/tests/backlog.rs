@@ -9,7 +9,7 @@ mod backlog {
     use lunarlight_queue::{KvQueue, SqlQueue};
     use lunarlight_store::SqlKv;
     use lunarlight_store_spin::SpinKv;
-    use lunarlight_store_sqlite::Sqlite;
+    use lunarlight_store_sqlite::SqliteSql;
     use lunarlight_testkit::conformance::{Timed, TimedBacklog, queue_conformance};
     use lunarlight_testkit::{FakeBucket, FakeKv, FakeRandom, StoppedClock};
 
@@ -22,7 +22,7 @@ mod backlog {
     #[tokio::test]
     async fn a_queue_in_a_table_keeps_every_promise() {
         let clock = StoppedClock::default();
-        let sql = Sqlite::in_memory().unwrap();
+        let sql = SqliteSql::in_memory().unwrap();
         let queue = SqlQueue::new(sql, clock.clone(), HELD_FOR).unwrap();
         queue.lay_out().await.unwrap();
         let timed = Timed::new(queue.batch(BATCH), &clock);
@@ -40,7 +40,7 @@ mod backlog {
     #[tokio::test]
     async fn a_queue_in_a_store_kept_in_a_table_keeps_every_promise() {
         let clock = StoppedClock::default();
-        let kv = SqlKv::new(Arc::new(Sqlite::in_memory().unwrap()), "queues");
+        let kv = SqlKv::new(Arc::new(SqliteSql::in_memory().unwrap()), "queues");
         kv.lay_out().await.unwrap();
         let queue = KvQueue::new(kv, clock.clone(), HELD_FOR).unwrap();
         let timed = Timed::new(queue.batch(BATCH), &clock);

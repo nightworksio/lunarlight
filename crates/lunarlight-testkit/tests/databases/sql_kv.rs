@@ -2,14 +2,14 @@
 //! that passes the suite of every SQL database.
 
 use lunarlight_store::{Kv, SqlKv};
-use lunarlight_store_sqlite::Sqlite;
+use lunarlight_store_sqlite::SqliteSql;
 use lunarlight_testkit::conformance::sql_kv_conformance;
 
 /// A database that outlives the run is run again as it is, and its table is
 /// laid out the first time alone.
 #[tokio::test]
 async fn a_database_passes_again_and_again() {
-    let sql = Sqlite::in_memory().unwrap();
+    let sql = SqliteSql::in_memory().unwrap();
     sql_kv_conformance().run(&sql).await.unwrap();
     sql_kv_conformance().run(&sql).await.unwrap();
     let kv = SqlKv::new(&sql, "lunarlight-conformance");

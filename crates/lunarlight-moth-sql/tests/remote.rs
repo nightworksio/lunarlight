@@ -19,7 +19,7 @@ mod remote {
     use lunarlight_secret::Secret;
     use lunarlight_store::remote::{Catalog, Client, KvSeen, Server, Shared, Terms};
     use lunarlight_store::{Answer, Dialect, MemoryKv, Sql, Statement, Value};
-    use lunarlight_store_sqlite::Sqlite;
+    use lunarlight_store_sqlite::SqliteSql;
     use lunarlight_testkit::{FakeRandom, StoppedClock};
 
     const ADD: &str = "INSERT INTO notes (id, body) VALUES (?1, ?2)";
@@ -68,7 +68,7 @@ mod remote {
 
     /// The application that answers its database at `/sql`, over `sqlite`,
     /// at the time `clock` tells.
-    async fn host(sqlite: &Arc<Sqlite>, clock: &StoppedClock) -> TestHost<()> {
+    async fn host(sqlite: &Arc<SqliteSql>, clock: &StoppedClock) -> TestHost<()> {
         let prefix = vec!["sql".to_owned()];
         let seen = KvSeen::new(MemoryKv::new(), clock.clone(), prefix).unwrap();
         let (sql, verifier) = (Arc::clone(sqlite), RustCrypto::verifying());
@@ -88,7 +88,7 @@ mod remote {
 
     #[tokio::test]
     async fn a_transaction_is_run_by_the_route_of_the_host_that_holds_the_database() {
-        let (sqlite, clock) = (Arc::new(Sqlite::in_memory().unwrap()), clock());
+        let (sqlite, clock) = (Arc::new(SqliteSql::in_memory().unwrap()), clock());
         let table = "CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT)";
         let laid = sqlite.transaction(vec![Statement::change(table, vec![])]);
         laid.await.unwrap();
@@ -109,7 +109,7 @@ mod remote {
 
     #[tokio::test]
     async fn the_route_takes_a_signed_post_alone() {
-        let (sqlite, clock) = (Arc::new(Sqlite::in_memory().unwrap()), clock());
+        let (sqlite, clock) = (Arc::new(SqliteSql::in_memory().unwrap()), clock());
         let host = host(&sqlite, &clock).await;
         host.get("/sql").answer().unwrap().status(405).unwrap();
         let body = r#"{"statements":[{"name":"notes.all","values":[]}]}"#;
@@ -119,7 +119,7 @@ mod remote {
 
     #[tokio::test]
     async fn an_answer_of_the_route_is_never_packed_where_the_application_packs_the_rest() {
-        let (sqlite, clock) = (Arc::new(Sqlite::in_memory().unwrap()), clock());
+        let (sqlite, clock) = (Arc::new(SqliteSql::in_memory().unwrap()), clock());
         let table = "CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT)";
         let laid = sqlite.transaction(vec![Statement::change(table, vec![])]);
         laid.await.unwrap();

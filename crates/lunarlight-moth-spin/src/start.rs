@@ -89,14 +89,14 @@ mod tests {
     use lunarlight_secret::EnvSecrets;
     use lunarlight_settings::Error;
     use lunarlight_store::{Answer, Statement};
-    use lunarlight_store_sqlite::Sqlite;
+    use lunarlight_store_sqlite::SqliteSql;
 
     use super::*;
     use crate::config::Backend;
     use crate::testing::{Nudge, nudges};
 
     /// Whether `sqlite` holds a table of the queues.
-    async fn laid(sqlite: &Sqlite) -> bool {
+    async fn laid(sqlite: &SqliteSql) -> bool {
         let read = Statement::query(
             "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'lunarlight_queue%'",
             vec![],
@@ -118,7 +118,7 @@ mod tests {
 
     /// The same, where the application was handed the queues of `handed`.
     async fn placed(consumes: bool, handed: &Handed, visibility: Duration) -> bool {
-        let sqlite = Arc::new(Sqlite::in_memory().unwrap());
+        let sqlite = Arc::new(SqliteSql::in_memory().unwrap());
         let app = App::new(());
         let app = if consumes {
             let handler = |_: Received<Nudge>| async { Ok::<(), WorkError>(()) };
