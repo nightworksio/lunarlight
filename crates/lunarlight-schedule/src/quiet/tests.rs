@@ -60,7 +60,7 @@ fn anything_that_does_not_read_as_a_window_is_no_window() {
     let long = format!("22:00-07:00{}", " ".repeat(MOST_BYTES));
     assert_eq!(
         Quiet::parse(&long, TimeZone::UTC),
-        Err(Error::TooLong { limit: MOST_BYTES })
+        Err(Error::TooLong { most: MOST_BYTES })
     );
 }
 

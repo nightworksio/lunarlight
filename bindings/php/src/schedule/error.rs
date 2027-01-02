@@ -112,7 +112,7 @@ impl Default for ScheduleError {
             reason: Reason::default(),
             field: None,
             refusal: Error::TooLong {
-                limit: lunarlight_schedule::MOST_BYTES,
+                most: lunarlight_schedule::MOST_BYTES,
             },
         }
     }

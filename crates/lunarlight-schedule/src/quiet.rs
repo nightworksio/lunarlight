@@ -102,7 +102,7 @@ impl Quiet {
     /// in the wrong hours.
     pub fn parse(text: &str, zone: TimeZone) -> Result<Self, Error> {
         if text.len() > MOST_BYTES {
-            return Err(Error::TooLong { limit: MOST_BYTES });
+            return Err(Error::TooLong { most: MOST_BYTES });
         }
         let (from, to) = hours(text)?;
         Ok(Self { from, to, zone })

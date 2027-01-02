@@ -182,7 +182,7 @@ impl Part {
     /// [`MOST_BYTES`].
     pub fn parse(text: &str) -> Result<Self, Error> {
         if text.len() > MOST_BYTES {
-            return Err(Error::TooLong { limit: MOST_BYTES });
+            return Err(Error::TooLong { most: MOST_BYTES });
         }
         let text = text.trim_matches([' ', '\t']);
         match text.split_once([' ', '\t']) {
@@ -327,7 +327,7 @@ impl Weekly {
     /// [`MOST_BYTES`].
     pub fn parse(text: &str, zone: TimeZone) -> Result<Self, Error> {
         if text.len() > MOST_BYTES {
-            return Err(Error::TooLong { limit: MOST_BYTES });
+            return Err(Error::TooLong { most: MOST_BYTES });
         }
         let parts = text.split(';').map(Part::parse);
         Self::new(parts.collect::<Result<Vec<_>, _>>()?, zone)

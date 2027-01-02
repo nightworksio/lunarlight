@@ -67,7 +67,7 @@ mod tests {
             (Error::Time, UNQUIETED, "Write the window"),
             (Error::NoWidth, UNQUIETED, "Write the window"),
             (
-                Error::TooLong { limit: 1 },
+                Error::TooLong { most: 1 },
                 UNSCHEDULED,
                 "Write five fields, or",
             ),
@@ -110,7 +110,7 @@ mod tests {
             "The quiet hours never end."
         );
         assert_eq!(
-            Error::TooLong { limit: 1 }.explain(NO_SCHEDULE).what(),
+            Error::TooLong { most: 1 }.explain(NO_SCHEDULE).what(),
             "The schedule is longer than any schedule needs."
         );
         assert_eq!(
