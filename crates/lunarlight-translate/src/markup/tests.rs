@@ -15,11 +15,11 @@ fn kept() -> Text {
 #[test]
 fn every_reason_has_its_name_and_a_sentence_of_its_own() {
     let mut sentences = BTreeSet::new();
-    for lost in Lost::ALL {
+    for lost in MarkupError::ALL {
         assert!(sentences.insert(lost.to_string()));
         assert_eq!(lost.said().id(), format!("translate.lost.{}", lost.kind()));
     }
-    let names: Vec<_> = Lost::ALL.iter().map(|lost| lost.kind()).collect();
+    let names: Vec<_> = MarkupError::ALL.iter().map(|lost| lost.kind()).collect();
     assert_eq!(names, ["dropped", "repeated", "markup"]);
 }
 
@@ -64,7 +64,7 @@ fn a_kept_part_is_read_back_as_the_caller_wrote_it() {
     let spaced = "<x\tid=\"0\" a='b'>x</x><x  id = \"1\" >y</x>";
     assert_eq!(
         read(spaced, &kept(), Service::DeepL, true),
-        Err(Lost::Markup)
+        Err(MarkupError::Markup)
     );
     let attributed = "<x lang=\"de\" id = '0'>x</x><x id=\"1\" />";
     assert_eq!(
@@ -77,7 +77,7 @@ fn a_kept_part_is_read_back_as_the_caller_wrote_it() {
 fn a_part_dropped_or_written_twice_is_lost() {
     assert_eq!(
         read("<x id=\"0\"></x>", &kept(), Service::DeepL, true),
-        Err(Lost::Dropped)
+        Err(MarkupError::Dropped)
     );
     assert_eq!(
         read(
@@ -86,7 +86,7 @@ fn a_part_dropped_or_written_twice_is_lost() {
             Service::DeepL,
             true
         ),
-        Err(Lost::Repeated)
+        Err(MarkupError::Repeated)
     );
 }
 
@@ -116,7 +116,7 @@ fn markup_that_was_not_sent_is_lost() {
     ] {
         assert_eq!(
             read(answer, &kept(), Service::DeepL, true),
-            Err(Lost::Markup),
+            Err(MarkupError::Markup),
             "{answer}"
         );
     }
@@ -180,7 +180,7 @@ fn a_tag_is_read_within_its_most_bytes() {
             Service::DeepL,
             true
         ),
-        Err(Lost::Markup)
+        Err(MarkupError::Markup)
     );
 }
 
@@ -222,7 +222,7 @@ fn elements_are_read_to_their_own_ends_in_order() {
             Service::DeepL,
             true
         ),
-        Err(Lost::Markup)
+        Err(MarkupError::Markup)
     );
 }
 
@@ -242,12 +242,12 @@ fn a_libretranslate_answer_of_tags_that_do_not_end_is_text() {
     let unended = format!("{}a < b", open.repeat(2));
     assert_eq!(
         read(&unended, &one, Service::LibreTranslate, true),
-        Err(Lost::Dropped)
+        Err(MarkupError::Dropped)
     );
     let unclosed = "<span ".repeat(5);
     assert_eq!(
         read(&unclosed, &one, Service::LibreTranslate, true),
-        Err(Lost::Dropped)
+        Err(MarkupError::Dropped)
     );
     // An end tag before the element is text, and is passed for its own.
     assert_eq!(
@@ -261,7 +261,7 @@ fn a_libretranslate_answer_of_tags_that_do_not_end_is_text() {
     );
     assert_eq!(
         read("a</x> <x id=\"0\">b</x>c", &one, Service::DeepL, true),
-        Err(Lost::Markup)
+        Err(MarkupError::Markup)
     );
 }
 
@@ -279,6 +279,6 @@ fn a_libretranslate_answer_is_read_unescaped() {
             Service::LibreTranslate,
             true
         ),
-        Err(Lost::Dropped)
+        Err(MarkupError::Dropped)
     );
 }

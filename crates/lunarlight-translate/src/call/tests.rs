@@ -91,7 +91,7 @@ fn a_text_whose_kept_part_is_lost_is_lost_alone() {
         .iter()
         .map(Translation::text)
         .collect();
-    assert_eq!(texts, [Err(Lost::Dropped), Ok("Tschüss")]);
+    assert_eq!(texts, [Err(MarkupError::Dropped), Ok("Tschüss")]);
     assert_eq!(translated.billed(), None);
 }
 

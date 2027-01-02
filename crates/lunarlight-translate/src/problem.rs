@@ -4,7 +4,7 @@
 use lunarlight_http::{Credential, ServiceAnswer};
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind, Lost, messages};
+use crate::{Error, Kind, MarkupError, messages};
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
@@ -80,7 +80,7 @@ impl Explain for Error {
 /// A translation that could not be read back with the parts it keeps:
 /// that text's alone, since the others of its request are read all the
 /// same.
-impl Explain for Lost {
+impl Explain for MarkupError {
     fn explain(&self, code: Code) -> Problem {
         Problem::saying(
             code,
@@ -166,7 +166,7 @@ mod tests {
 
     #[test]
     fn a_lost_translation_says_which_way_it_was_lost() {
-        for lost in Lost::ALL {
+        for lost in MarkupError::ALL {
             let problem = lost.explain(TRANSLATION);
             assert_eq!(problem.code(), TRANSLATION);
             assert!(problem.what().starts_with("The service's translation"));

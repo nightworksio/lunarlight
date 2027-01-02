@@ -45,7 +45,7 @@ What is here:
   each service names it, a deprecated one by its successor.
 - `Translated`, a `Translation` of each text, with the language the
   service detected and the characters it billed; a translation whose
-  kept parts could not be read back is `Lost`, on its own.
+  kept parts could not be read back is `MarkupError`, on its own.
 - `Api::batches`, texts too many for one request split into as few as
   hold them, in order.
 - DeepL's glossaries: a `Glossary` of `Dictionary`s created, the
@@ -72,7 +72,7 @@ whatever a service wrote: a tag is one of this crate's within
 `MOST_TAG` bytes, and each end tag is looked for once.
 
 With the `problem` feature, which is off by default, an `Error` and a
-`Lost` translation each explain themselves as a
+`MarkupError` translation each explain themselves as a
 `lunarlight_problem::Problem`.
 
 The answers are shared with any other implementation in
