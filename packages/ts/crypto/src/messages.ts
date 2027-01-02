@@ -142,9 +142,9 @@ export function failureUnsealed(key: said.Message): said.Message {
 }
 
 /** To seal a value is to encrypt it so that a change is seen. */
-export function failureTooLong(limit: number | bigint): said.Message {
-    return new said.Message('crypto.failure.too_long', `the value is longer than the ${limit} bytes it may have to be sealed`, [
-        said.publicly('limit', said.whole(limit)),
+export function failureTooLong(most: number | bigint): said.Message {
+    return new said.Message('crypto.failure.too_long', `the value is longer than the ${most} bytes it may have to be sealed`, [
+        said.publicly('most', said.whole(most)),
     ]);
 }
 
