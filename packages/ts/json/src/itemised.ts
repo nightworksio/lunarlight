@@ -16,9 +16,9 @@ import { Limits, parseObject, parseUnique } from './parse.ts';
 const QUOTE = 0x22;
 const BACKSLASH = 0x5c;
 /** `[` and `{`. A byte past a text's end is neither. */
-const OPENS: readonly (number | undefined)[] = [0x5b, 0x7b];
+const OPENS: ReadonlySet<number | undefined> = new Set([0x5b, 0x7b]);
 /** `]` and `}`, likewise. */
-const CLOSES: readonly (number | undefined)[] = [0x5d, 0x7d];
+const CLOSES: ReadonlySet<number | undefined> = new Set([0x5d, 0x7d]);
 
 /** Where a value is: its first byte, and past its last. */
 type Span = readonly [number, number];
@@ -145,7 +145,11 @@ export function itemised(
     const outer = new Pieces(bytes);
     const items: Item[] = [];
     // Writes the value at `span`, one array or object, to the outer part.
-    const take = (span: Span, steps: readonly Toward[], kept: readonly string[]): void => {
+    const take = (
+        span: Span,
+        steps: readonly Toward[],
+        kept: readonly (string | undefined)[],
+    ): void => {
         const held = heldIn(bytes, span);
         const names = namesOf(bytes, span, held, depth);
         let [from] = span;
@@ -156,7 +160,7 @@ export function itemised(
                 items.push(new Item(bytes.subarray(...one), within));
             } else if (steps[0] === undefined || steps[0] === names[place]) {
                 take(one, steps.slice(1), []);
-            } else if (kept.some((name) => name === names[place])) {
+            } else if (kept.includes(names[place])) {
                 outer.copy(...one);
             } else {
                 // A number, which is no list and no object.
@@ -233,21 +237,23 @@ function heldIn(source: Uint8Array, [start, end]: Span): Span[] {
     const held: Span[] = [];
     let open = 0;
     let from = 0;
-    for (let at = start; at < end; at += 1) {
+    let at = start;
+    while (at < end) {
         const byte = source[at];
         if (byte === QUOTE) {
             at = closing(source, at, end);
-        } else if (OPENS.includes(byte)) {
+        } else if (OPENS.has(byte)) {
             if (open === 1) {
                 from = at;
             }
             open += 1;
-        } else if (CLOSES.includes(byte)) {
+        } else if (CLOSES.has(byte)) {
             if (open === 2) {
                 held.push([from, at + 1]);
             }
             open = Math.max(open - 1, 0);
         }
+        at += 1;
     }
     return held;
 }
