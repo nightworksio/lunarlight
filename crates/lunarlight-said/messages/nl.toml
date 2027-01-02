@@ -25,20 +25,20 @@ source = "fbb1c031edaf6217"
 
 [refused.file_too_long]
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{het bestand is langer dan {$limit :integer useGrouping=never} byte}}
-* {{het bestand is langer dan {$limit :integer useGrouping=never} bytes}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{het bestand is langer dan {$most :integer useGrouping=never} byte}}
+* {{het bestand is langer dan {$most :integer useGrouping=never} bytes}}
 """
 state = "reviewed"
 source = "694bfa7165256620"
 
 [refused.text_too_long]
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{de tekst is langer dan {$limit :integer useGrouping=never} byte}}
-* {{de tekst is langer dan {$limit :integer useGrouping=never} bytes}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{de tekst is langer dan {$most :integer useGrouping=never} byte}}
+* {{de tekst is langer dan {$most :integer useGrouping=never} bytes}}
 """
 state = "reviewed"
 source = "6a94150915c2220a"
@@ -49,7 +49,7 @@ state = "reviewed"
 source = "9884e597e206f2cf"
 
 [refused.too_deep]
-message = "de tekst is dieper genest dan {$limit :integer useGrouping=never}"
+message = "de tekst is dieper genest dan {$most :integer useGrouping=never}"
 state = "reviewed"
 source = "01d405580c80a477"
 

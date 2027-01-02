@@ -50,27 +50,27 @@ pub(crate) fn joined_at_line(line: impl Into<Whole>, column: impl Into<Whole>, w
 }
 
 /// The file is one a program was handed to read, such as one of settings.
-pub(crate) fn refused_file_too_long(limit: impl Into<Whole>) -> Sentence<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        format!("the file is longer than {limit} byte")
+pub(crate) fn refused_file_too_long(most: impl Into<Whole>) -> Sentence<'static> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("the file is longer than {most} byte")
     } else {
-        format!("the file is longer than {limit} bytes")
+        format!("the file is longer than {most} bytes")
     };
     Sentence::new("said.refused.file_too_long", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// The text is one a program was handed to read, such as a feed or a document.
-pub(crate) fn refused_text_too_long(limit: impl Into<Whole>) -> Sentence<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        format!("the text is longer than {limit} byte")
+pub(crate) fn refused_text_too_long(most: impl Into<Whole>) -> Sentence<'static> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("the text is longer than {most} byte")
     } else {
-        format!("the text is longer than {limit} bytes")
+        format!("the text is longer than {most} bytes")
     };
     Sentence::new("said.refused.text_too_long", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// The file is one a program was handed to read, such as a table or a calendar, and the program holds it to a size.
@@ -79,11 +79,11 @@ pub(crate) const fn refused_file_too_large() -> Sentence<'static> {
 }
 
 /// The text is one a program was handed to read, whose parts stand within each other, such as the lists and objects of JSON.
-pub(crate) fn refused_too_deep(limit: impl Into<Whole>) -> Sentence<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("the text nests deeper than {limit}");
+pub(crate) fn refused_too_deep(most: impl Into<Whole>) -> Sentence<'static> {
+    let most: Whole = most.into();
+    let english = format!("the text nests deeper than {most}");
     Sentence::new("said.refused.too_deep", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// The text is one a program was handed to read. UTF-8 is the name of an encoding of text and stays as it is.
