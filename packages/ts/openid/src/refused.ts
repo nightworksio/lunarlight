@@ -50,7 +50,7 @@ export const KINDS: readonly Kind[] = Object.keys(SAID) as Kind[];
 export const TIMING_NAMES: readonly Timing[] = Object.keys(TIMINGS) as Timing[];
 
 /** The kinds that name what they are about: the token's form, or a claim. */
-const NAMING: readonly Kind[] = ['malformed', 'wrong_claim'];
+const NAMING: ReadonlySet<Kind> = new Set<Kind>(['malformed', 'wrong_claim']);
 
 /**
  * Why a token is refused.
@@ -81,7 +81,7 @@ export class Refused extends Error implements Says {
         super(message.english);
         this.said = message.said;
         this.kind = kind;
-        this.what = NAMING.includes(kind) ? what : undefined;
+        this.what = NAMING.has(kind) ? what : undefined;
         this.timing = kind === 'outside_tolerance' ? timing : undefined;
     }
 }
