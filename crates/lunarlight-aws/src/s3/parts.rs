@@ -230,6 +230,7 @@ pub fn let_gone(response: &Response) -> Result<(), S3Error> {
 /// A key may name whose a file is: this is the listing itself, and shows it
 /// as any value shows what it holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Unfinished {
     /// The key it is to.
     pub key: String,

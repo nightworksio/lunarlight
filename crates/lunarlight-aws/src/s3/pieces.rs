@@ -38,6 +38,7 @@ impl Bucket {
 
 /// What S3 says of an object without sending it.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Stored {
     /// How many bytes it is.
     pub length: u64,
