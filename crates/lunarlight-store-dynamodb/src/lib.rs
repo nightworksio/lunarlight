@@ -22,7 +22,7 @@
 //! and that of a scan over the whole table, as [`DynamoDbKv`] says.
 //!
 //! Each write's versionstamp is drawn through `lunarlight-rand`'s port, or,
-//! for a store [with a nonce](DynamoDbKv::with_nonce), made from the process's nonce
+//! for a store [with a nonce](DynamoDbKv::nonce), made from the process's nonce
 //! and a count of the writes made from it, so that nothing is drawn and no
 //! generator is needed. A nonce is at most [`MOST_NONCE`] bytes.
 //!

@@ -68,7 +68,7 @@ fn nonced<'m>(model: &'m Model, nonce: &str) -> DynamoDbKv<&'m Model, StoppedClo
     };
     let (credentials, clock) = (credentials("the secret"), StoppedClock::default());
     DynamoDbKv::one_region_or_mrsc(table, credentials, model, clock, Undrawn)
-        .and_then(|kv| kv.with_nonce(nonce))
+        .and_then(|kv| kv.nonce(nonce))
         .unwrap()
 }
 
