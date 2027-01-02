@@ -54,8 +54,8 @@ mod refused;
 #[cfg(feature = "vectors")]
 mod runner;
 
-#[cfg(all(feature = "http", feature = "vectors"))]
 pub use crate::failures::Failures;
+#[cfg(all(feature = "http", feature = "vectors"))]
 pub use answered::Answered;
 #[cfg(all(feature = "http", feature = "vectors"))]
 pub use poll::{PollCursor, conditional_headers};
