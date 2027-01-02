@@ -17,7 +17,7 @@ const AT: i64 = 1_000_000_000_000;
 /// The note `id` whose event is `length` bytes.
 fn of_length(one: &str, length: usize) -> Outgoing {
     let empty = mail_queue().outgoing(id(one), &note("")).unwrap();
-    let text = "x".repeat(length - empty.envelope().len());
+    let text = "x".repeat(length.checked_sub(empty.envelope().len()).unwrap());
     mail_queue().outgoing(id(one), &note(&text)).unwrap()
 }
 
@@ -38,7 +38,7 @@ fn full(due: i64, attempts: u32) -> Row {
         sent_at: AT,
         body: String::new(),
     };
-    let body = "x".repeat(MOST - row.written().len());
+    let body = "x".repeat(MOST.checked_sub(row.written().len()).unwrap());
     Row { body, ..row }
 }
 

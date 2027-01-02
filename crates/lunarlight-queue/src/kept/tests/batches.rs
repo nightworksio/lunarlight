@@ -13,17 +13,21 @@ impl Kv for OnlyTogether<'_> {
         self.0.get(key).await
     }
 
-    async fn set_if(
+    fn set_if(
         &self,
         _: &[String],
         _: Vec<u8>,
         _: Option<Versionstamp>,
-    ) -> Result<Option<Versionstamp>, StoreError> {
-        Err(StoreError::unavailable("no write by itself"))
+    ) -> impl Future<Output = Result<Option<Versionstamp>, StoreError>> + Send {
+        std::future::ready(Err(StoreError::unavailable("no write by itself")))
     }
 
-    async fn delete_if(&self, _: &[String], _: Versionstamp) -> Result<bool, StoreError> {
-        Err(StoreError::unavailable("no write by itself"))
+    fn delete_if(
+        &self,
+        _: &[String],
+        _: Versionstamp,
+    ) -> impl Future<Output = Result<bool, StoreError>> + Send {
+        std::future::ready(Err(StoreError::unavailable("no write by itself")))
     }
 
     async fn list(&self, prefix: &[String]) -> Result<Vec<lunarlight_store::Pair>, StoreError> {
