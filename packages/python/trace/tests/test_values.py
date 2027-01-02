@@ -19,6 +19,18 @@ def test_a_value_is_not_changed(held: object) -> None:
     assert unchanging(held)
 
 
+def test_a_state_is_equal_to_one_of_the_same_members_in_the_same_order() -> None:
+    first = TraceState([("a", "1"), ("b", "2")])
+    alike = TraceState([("a", "1"), ("b", "2")])
+    assert alike is not first
+    assert alike == first
+    assert hash(alike) == hash(first)
+    for members in ([("b", "2"), ("a", "1")], [("a", "1"), ("b", "3")], [("a", "1")], []):
+        other = TraceState(members)
+        assert first != other
+        assert other != first
+
+
 def test_what_is_not_made_yet_is_shown_as_that() -> None:
     assert unmade(trace) == {
         "Counter": "Counter(not made)",
