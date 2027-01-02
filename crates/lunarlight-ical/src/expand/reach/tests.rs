@@ -39,7 +39,7 @@ fn a_zone_is_read_as_far_as_the_longest_time_lasts() {
     // A length of days may take as much more as two offsets differ by.
     assert_eq!(
         reach(&[&[start, "DURATION:P2D"]]),
-        2 * DAY + super::super::OFFSETS_APART
+        2 * DAY + super::super::MOST_OFFSETS_APART
     );
 }
 
@@ -89,6 +89,9 @@ fn a_zone_is_read_as_far_as_later_times_are_moved_earlier() {
 #[test]
 fn a_zone_is_read_no_further_than_a_hundred_years() {
     let start = "DTSTART;TZID=X:20260320T090000";
-    assert_eq!(reach(&[&[start, "DTEND;TZID=X:99991231T000000"]]), MOST);
-    assert_eq!(MOST, 3_155_760_000);
+    assert_eq!(
+        reach(&[&[start, "DTEND;TZID=X:99991231T000000"]]),
+        MOST_REACH
+    );
+    assert_eq!(MOST_REACH, 3_155_760_000);
 }

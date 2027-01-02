@@ -18,7 +18,7 @@ use crate::value::{Duration, When};
 /// and a walk of a zone's rules that far is cut short, which would say that
 /// the whole answer is. The end of such an event is read with the last offset
 /// found.
-const MOST: i64 = DAY.saturating_mul(36_525);
+const MOST_REACH: i64 = DAY.saturating_mul(36_525);
 
 /// The seconds past a window that the times of `events` within it may reach:
 /// the longest any of them lasts, or the furthest an override moves a time
@@ -27,7 +27,7 @@ pub(super) fn past_window<'a>(events: impl Iterator<Item = &'a Arc<Event>>) -> i
     events
         .map(|event| lasts(event).max(moved_earlier(event)))
         .fold(0, i64::max)
-        .min(MOST)
+        .min(MOST_REACH)
 }
 
 /// The longest a time of `event` lasts: as long as the event, or as the
