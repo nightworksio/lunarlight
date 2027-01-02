@@ -327,6 +327,17 @@ describe('Weekly', () => {
         ]);
     });
 
+    test('runs that touch are one from the first, which has no end past the year 9999', () => {
+        // The last day there is is a Friday, so the run from Sunday to Friday ends past it: none of
+        // its days is a stretch of its own, whether they touch within the week or round its end.
+        const from = utc('9999-12-25T12:00:00Z');
+        for (const text of ['Mon-Fri', 'Sun-Fri; Sat 10:00-11:00']) {
+            expect(Weekly.parse(text, 'UTC').stretch(from), text).toBeUndefined();
+        }
+        const days = Weekly.parse('Sun-Wed; Sat 10:00-11:00', 'UTC').stretch(from);
+        expect(days?.start.toISOString()).toBe('9999-12-26T00:00:00.000Z');
+    });
+
     test('there is no stretch past the year 9999', () => {
         const window = Weekly.parse('Mon-Sun 22:00-07:00', 'UTC');
         expect(window.stretch(utc('9999-12-30T08:00:00Z'))).toBeUndefined();
