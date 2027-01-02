@@ -53,17 +53,17 @@ const P384: i64 = 2;
 const ED25519: i64 = 6;
 
 /// How deep a key is read: a map, and an array in it, its `key_ops`.
-const DEPTH: usize = 2;
+const MOST_DEPTH: usize = 2;
 
 /// The most items a key is read with: every label of an RSA private key
 /// with each of its values, and room for what is passed over.
-const ITEMS: usize = 64;
+const MOST_ITEMS: usize = 64;
 
 /// The bounds a `COSE_Key` is read within, [`PublicKey::from_cose`]'s: a
 /// reader that finds where a key ends, or reads one member of it before
 /// the key itself, such as an authenticator's data, holds it to the same
 /// ones, so that no key is read whole by one and refused by the other.
-pub const COSE_KEY_LIMITS: Limits = Limits::new().depth(DEPTH).items(ITEMS);
+pub const COSE_KEY_LIMITS: Limits = Limits::new().depth(MOST_DEPTH).items(MOST_ITEMS);
 
 /// A public key read from a `COSE_Key`, with the algorithm it is for and
 /// the bytes it was read from.

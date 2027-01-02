@@ -87,7 +87,7 @@ impl fmt::Debug for Claims {
 
 /// The most seconds a claim may say either way of 1970: 2^53 - 1, the most
 /// that every language reads exactly.
-const EXACT: u64 = (1 << 53) - 1;
+const MOST_SECONDS: u64 = (1 << 53) - 1;
 
 /// The whole number of seconds from 1970 the claim `value` says, as RFC
 /// 7519's `NumericDate` counts one and [`claimed_whole`] reads it: none
@@ -110,7 +110,7 @@ pub fn claimed_whole(value: &Value) -> Option<i64> {
         .to_string()
         .parse::<i64>()
         .ok()
-        .filter(|seconds| seconds.unsigned_abs() <= EXACT)
+        .filter(|seconds| seconds.unsigned_abs() <= MOST_SECONDS)
 }
 
 /// The header of a JWT signed under `algorithm`: `alg`, the algorithm's
