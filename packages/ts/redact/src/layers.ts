@@ -40,18 +40,18 @@ export class Layers implements Finds {
                 const plain = binary(text);
                 const read = new Read(text.length);
                 // A few signs stand across the lines of a text by chance, and no one who records the
-                // text can take them out. So a short secret is looked for with each break read alike.
+                // text can take them out. So within a word of a short secret each break is read alike.
                 return (
                     this.#holds(pass.lines(plain).joined, (secret) => secret.short) ||
-                    this.#within(plain, shortest, MOST_LAYERS, pass, read, (one) => !one.short)
+                    this.#within(plain, shortest, MOST_LAYERS, pass, read, brokenAtBlanks)
                 );
             })
         );
     }
 
     /**
-     * Whether `text`, or a reading of it `depth` deep, holds a secret that is `looked` for in it, each
-     * read as `pass` does. Each reading is made when the ones before it found nothing, so no more than
+     * Whether `text`, or a reading of it `depth` deep, holds a secret that `may` stand in it, each read
+     * as `pass` does. Each reading is made when the ones before it found nothing, so no more than
      * one a layer is held beside what was `read`.
      */
     #within(
@@ -60,11 +60,11 @@ export class Layers implements Finds {
         depth: number,
         pass: Pass,
         read: Read,
-        looked: (secret: Sought) => boolean = () => true,
+        may?: May,
     ): boolean {
         // Before its escapes are joined: a break is free in what stands between two signs, and what is
         // decoded may look like an escape that is broken.
-        if (this.#holds(text, looked)) {
+        if (this.#holds(text, may)) {
             return true;
         }
         if (depth === 0) {
@@ -82,9 +82,9 @@ export class Layers implements Finds {
         return false;
     }
 
-    #holds(text: string, looked: (secret: Sought) => boolean): boolean {
+    #holds(text: string, may?: May): boolean {
         const folded = new Folded(text);
-        return this.#secrets.some((secret) => looked(secret) && folded.holds(secret));
+        return this.#secrets.some((secret) => folded.holds(secret, may));
     }
 
     /** How many secrets it holds, and none of them: its JSON, and what Node's inspector prints. */
@@ -100,7 +100,7 @@ function binary(bytes: Uint8Array): string {
     return Array.from(bytes, (byte) => String.fromCodePoint(byte)).join('');
 }
 
-/** Of how many signs a secret is that is looked for across any fold of a text that is not decoded. */
+/** Of how many signs a secret is that may be folded anywhere in a text that is not decoded. */
 const LONG = 6;
 
 /** How many characters of `value` are signs. No encoding writes one in less than a sign. */
@@ -134,6 +134,18 @@ export interface Between {
     readonly blanks: readonly number[];
 }
 
+/** Whether a secret whose signs a text has from `at` on may be meant there. */
+type May = (secret: Sought, between: Between, at: number) => boolean;
+
+/** Whether `secret` is long, or the text has a break in it only where it has a blank of its own. */
+function brokenAtBlanks(secret: Sought, { gaps }: Between, at: number): boolean {
+    const within = secret.gaps.slice(1, -1);
+    return (
+        !secret.short ||
+        within.every((own, place) => own !== '' || !isBroken(String(gaps[at + place + 1])))
+    );
+}
+
 /**
  * A text by its signs alone, without its blanks and breaks: what a document folds is the same in them,
  * wherever a line of it is broken and however far the next is indented.
@@ -152,8 +164,8 @@ export class Folded {
         return this.#whole.split(/[^ \t\r\n]/);
     }
 
-    /** Whether the text holds `secret`, as it is or folded. */
-    holds(secret: Sought): boolean {
+    /** Whether the text holds `secret`, as it is or folded, where it `may` stand. */
+    holds(secret: Sought, may: May = () => true): boolean {
         const first = this.signs.indexOf(secret.signs);
         if (first < 0) {
             return false;
@@ -171,10 +183,10 @@ export class Folded {
             const again = wrong > at && wrong < at + secret.signs.length;
             if (!again || fits(secret, between, at, wrong - at)) {
                 const found = wrongIn(secret, between, at);
-                if (found === undefined) {
+                if (found === undefined && may(secret, between, at)) {
                     return true;
                 }
-                wrong = found;
+                wrong = found ?? at;
             }
         }
         return false;
