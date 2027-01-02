@@ -188,7 +188,10 @@ export class Withholder {
         const line = withoutJwts(given, this.marker);
         const at = line.search(/[:=]/);
         if (at < 0) {
-            return line;
+            // Only the query of a path can hold a key here, and a line that loses none keeps its
+            // white space.
+            const isAsked = this.words(line).some((word) => this.withoutAsked(word) !== word);
+            return isAsked ? this.withheldWithin(line) : line;
         }
         const [name, separator, value] = [line.slice(0, at), line.charAt(at), line.slice(at + 1)];
         // A name with nothing after it opens a block, and a value an earlier pass withheld has
@@ -551,16 +554,33 @@ export class Withholder {
 
     /**
      * One token with the query of an address in it as a fragment is shown, where no parameter says
-     * that it is one.
+     * that it is one, and with the query of a path alone withheld where it asks a key. What stands in
+     * front of a `?` is such a path where a `/` is in it, and no backslash after that.
      */
     private withoutAsked(token: string): string {
         const parted = cut(token, '?');
-        if (parted?.[0].includes('://') !== true) {
+        if (parted === undefined) {
             return token;
         }
-        const [address, rest] = parted;
-        const query = String(rest.split('#', 1));
-        return `${address}?${this.shownBehind(query)}${rest.slice(query.length)}`;
+        const [front, rest] = parted;
+        if (front.includes('://')) {
+            const query = String(rest.split('#', 1));
+            return `${front}?${this.shownBehind(query)}${rest.slice(query.length)}`;
+        }
+        // A path may stand in JSON, or in JSON within JSON, where a quote or a backslash ends it.
+        const query = String(rest.split(/[#"\\]/, 1));
+        const isPath = front.lastIndexOf('/') > front.lastIndexOf('\\');
+        return isPath && this.asksAKey(read(query))
+            ? `${front}?${this.marker}${rest.slice(query.length)}`
+            : token;
+    }
+
+    /**
+     * Whether `query`, a path's, holds a parameter whose name is secret, or reads as a key where it
+     * is no route of a page. A word behind a `?` in prose is neither.
+     */
+    private asksAKey(query: string): boolean {
+        return this.paired(query) !== query || (!/^!?\//.test(query) && readsAsKey(query));
     }
 }
 

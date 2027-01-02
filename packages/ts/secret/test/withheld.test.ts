@@ -284,6 +284,41 @@ test('a run of ten million letters and digits is one to a strict reading', () =>
     expect(Withholder.of().strict().withheld(`at ${run} done`)).toBe('at [REDACTED] done');
 });
 
+const HEX = '0123456789abcdef'.repeat(2);
+
+test.each([
+    ['GET /list?token%3Dx failed', 'GET /list?[REDACTED] failed'],
+    ['GET /list?page%3D2%26token%3Dx#top failed', 'GET /list?[REDACTED]#top failed'],
+    [`GET /x?${HEX} failed`, 'GET /x?[REDACTED] failed'],
+    [`GET /x?a/${HEX} failed`, 'GET /x?[REDACTED] failed'],
+    [
+        'see https://app.example/x?/reset-token/two',
+        'see https://app.example/x?/reset-token/[REDACTED]',
+    ],
+    ['{"path":"/list?token%3Dx"}', '{"path":"/list?[REDACTED]"}'],
+    [String.raw`{\"path\":\"/list?token%3Dx\"}`, String.raw`{\"path\":\"/list?[REDACTED]\"}`],
+])(
+    'the query of a path alone is withheld where it asks a key, as an address is shown: %s',
+    (given, shown) => {
+        expect(withheld(given)).toBe(shown);
+    },
+);
+
+test.each([
+    'was it /a?',
+    'GET /list?page%3D2  failed',
+    'GET /list?token%3D[REDACTED]  failed',
+    '/list?/reset-token/two',
+    `/list?!/a/${HEX}`,
+    `/list?/a/${HEX}`,
+    `{"path":"/x?page","id":"${HEX}"}`,
+    'why?token%3Dx',
+    `why?${HEX}`,
+    String.raw`opener=/\u200C?\uDB40\uDC28(x`,
+])('the query of a path alone is kept where it asks none: %s', (given) => {
+    expect(withheld(given)).toBe(given);
+});
+
 test('a name is compared in lower case without what parts its words', () => {
     expect(plainName('To_KEN-of a\tB')).toBe('tokenofa\tb');
     expect(plainName('_- ')).toBe('');
