@@ -12,7 +12,7 @@ use crate::incoming::Incoming;
 use crate::log::kept;
 use crate::refusal::Refusal;
 use crate::testing::{Counting, answered, kind, listening, reading};
-use crate::{Answer, Cors, Group, Limits, before_fn};
+use crate::{Answer, Body, Cors, Group, Limits, before_fn};
 use lunarlight_log::Line;
 
 /// A request of `method` to `uri` with `body`.
@@ -26,10 +26,10 @@ fn request(method: Method, uri: &str, body: &[u8]) -> Request<Vec<u8>> {
 }
 
 /// What of `request` a handler that takes it whole is handed.
-async fn told(request: Request<Vec<u8>>) -> String {
+async fn told(request: Request<Body>) -> String {
     let (parts, body) = request.into_parts();
     let host = parts.headers["host"].to_str().unwrap().to_owned();
-    let body = String::from_utf8(body).unwrap();
+    let body = String::from_utf8(body.into_vec()).unwrap();
     format!("{} {} {host} {body}", parts.method, parts.uri)
 }
 
