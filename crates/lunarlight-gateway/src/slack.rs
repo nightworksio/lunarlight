@@ -699,14 +699,20 @@ impl<R: Random> Session<R> {
     /// to take over from it does, where it was the one the session holds,
     /// and the session asks for another after a wait where none is left to
     /// take over and it is not after one already, which it says.
+    ///
+    /// The wait comes first, as it draws: a source of random bytes that
+    /// never answers, as one a host ends the work of does not, leaves the
+    /// session as it was, and the same end told again is taken.
     fn ended(&mut self, now: Timestamp, link: Link, cause: Lost) -> Option<Effect> {
         if self.live.is_some_and(|live| live.link == link) {
+            let lost = (self.fresh.is_none() && self.state == State::Settled)
+                .then(|| self.wait(now, None, Some(link), cause));
             self.live = self.fresh.take();
-            (self.live.is_none() && self.state == State::Settled)
-                .then(|| self.wait(now, None, Some(link), cause))
+            lost
         } else if self.fresh.is_some_and(|fresh| fresh.link == link) {
+            let lost = self.wait(now, None, Some(link), cause);
             self.fresh = None;
-            Some(self.wait(now, None, Some(link), cause))
+            Some(lost)
         } else {
             None
         }
