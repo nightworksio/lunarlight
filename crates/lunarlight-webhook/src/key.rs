@@ -29,7 +29,7 @@ impl Key {
     /// which the [`Verified`](crate::Verified) of a delivery it held for
     /// names, so a reader tells one account's deliveries from another's.
     #[must_use]
-    pub fn with_id(mut self, id: impl Into<String>) -> Self {
+    pub fn id(mut self, id: impl Into<String>) -> Self {
         self.id = Some(id.into());
         self
     }
@@ -60,7 +60,7 @@ mod tests {
 
     #[test]
     fn no_key_is_printed() {
-        let key = Key::new(Secret::new("hunter2")).with_id("primary");
+        let key = Key::new(Secret::new("hunter2")).id("primary");
         let keys: Keys = [key, Key::new(Secret::new("hunter3"))]
             .into_iter()
             .collect();

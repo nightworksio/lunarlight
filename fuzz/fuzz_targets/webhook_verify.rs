@@ -66,7 +66,7 @@ fuzz_target!(|delivery: Delivery| {
     );
     let key = Key::new(Secret::new(delivery.key.as_str()));
     let key = match &delivery.key_id {
-        Some(id) => key.with_id(id.as_str()),
+        Some(id) => key.id(id.as_str()),
         None => key,
     };
     let keys: Keys = [key].into_iter().collect();

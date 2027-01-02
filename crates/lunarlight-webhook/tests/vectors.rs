@@ -232,7 +232,7 @@ mod runner {
             .map(|key| {
                 let secret = Key::new(Secret::new(key["secret"].as_str().unwrap()));
                 match key["id"].as_str() {
-                    Some(id) => secret.with_id(id),
+                    Some(id) => secret.id(id),
                     None => secret,
                 }
             })
@@ -400,7 +400,7 @@ mod runner {
                 .map(|key| {
                     let secret = Key::new(Secret::new(key["secret"].as_str().unwrap()));
                     match key["id"].as_str() {
-                        Some(id) => secret.with_id(id),
+                        Some(id) => secret.id(id),
                         None => secret,
                     }
                 })
@@ -421,7 +421,7 @@ mod runner {
             let held = &given["key"];
             let key = Key::new(Secret::new(held["secret"].as_str().unwrap()));
             let key = match held["id"].as_str() {
-                Some(id) => key.with_id(id),
+                Some(id) => key.id(id),
                 None => key,
             };
             sign(&scheme(given), SendingKey::Shared(&key), &outgoing)

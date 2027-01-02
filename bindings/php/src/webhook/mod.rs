@@ -189,7 +189,7 @@ impl Key {
     fn engine(&self) -> lunarlight_webhook::Key {
         let key = lunarlight_webhook::Key::new(self.secret.clone());
         match &self.id {
-            Some(id) => key.with_id(id.as_str()),
+            Some(id) => key.id(id.as_str()),
             None => key,
         }
     }

@@ -555,7 +555,7 @@ impl Inbox {
     }
 
     /// The same, reading only a delivery verified with the key whose id is
-    /// `id`, as `lunarlight-webhook`'s `Key::with_id` names it and
+    /// `id`, as `lunarlight-webhook`'s `Key::id` names it and
     /// [`Verified::key`] tells: for an application that takes one service's
     /// deliveries for several of its accounts, two Slack apps or two
     /// homeservers, each with a key of its own. The scheme is the same for

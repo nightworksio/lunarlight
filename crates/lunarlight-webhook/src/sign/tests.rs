@@ -302,7 +302,7 @@ fn an_id_a_header_cannot_hold_is_refused_and_one_it_can_is_written_as_it_is() {
 
 #[test]
 fn a_key_s_id_or_a_scheme_a_header_cannot_hold_is_refused() {
-    let key = Key::new(Secret::new(SECRET)).with_id("k1\r\nx-injected: 1");
+    let key = Key::new(Secret::new(SECRET)).id("k1\r\nx-injected: 1");
     let sent = Sent::new("POST", "https://hooks.example/sms");
     let outgoing = Outgoing::new(b"a=1", at()).sent(sent);
     assert_eq!(
@@ -311,7 +311,7 @@ fn a_key_s_id_or_a_scheme_a_header_cannot_hold_is_refused() {
     );
     // An id that the header of settings would read as settings of its own.
     for id in ["k1,algorithm=HMAC_SHA1", "k1=k2", ",", "="] {
-        let key = Key::new(Secret::new(SECRET)).with_id(id);
+        let key = Key::new(Secret::new(SECRET)).id(id);
         assert_eq!(
             sign_with(&vendors::TWILIO, SendingKey::Shared(&key), &outgoing),
             Err(SignError::Unwritable),
@@ -359,7 +359,7 @@ fn a_scheme_that_signs_the_address_needs_it() {
 
 #[test]
 fn a_twilio_key_with_an_id_is_named_and_signs_with_sha_256() {
-    let key = Key::new(Secret::new(SECRET)).with_id("webhooks_sharedkey_1");
+    let key = Key::new(Secret::new(SECRET)).id("webhooks_sharedkey_1");
     let sent = Sent::new("POST", "https://hooks.example/sms");
     let outgoing = Outgoing::new(b"a=1", at()).sent(sent);
     let written = sign_with(&vendors::TWILIO, SendingKey::Shared(&key), &outgoing).unwrap();
@@ -391,7 +391,7 @@ fn a_shared_key_s_id_is_signed_where_the_scheme_covers_it() {
         ..vendors::GITHUB
     };
     let key = Key::new(Secret::new(SECRET));
-    let named = key.clone().with_id("k1");
+    let named = key.clone().id("k1");
     let outgoing = Outgoing::new(b"a=1", at());
     let written = sign_with(&covering, SendingKey::Shared(&named), &outgoing).unwrap();
     let alike = signed(&vendors::GITHUB, &Outgoing::new(b"k1.a=1", at())).unwrap();
