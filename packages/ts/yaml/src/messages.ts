@@ -51,32 +51,32 @@ export function kindOverflow(): said.Message {
 }
 
 /** An anchor names a value, and an alias stands for the value so named. */
-export function kindTooDeep(limit: number | bigint): said.Message {
-    return new said.Message('yaml.kind.too_deep', `the text nests deeper than ${limit} once its aliases are expanded`, [
-        said.publicly('limit', said.whole(limit)),
+export function kindTooDeep(most: number | bigint): said.Message {
+    return new said.Message('yaml.kind.too_deep', `the text nests deeper than ${most} once its aliases are expanded`, [
+        said.publicly('most', said.whole(most)),
     ]);
 }
 
 /** An anchor names a value, and an alias stands for the value so named. */
-export function kindTooMany(limit: number | bigint): said.Message {
+export function kindTooMany(most: number | bigint): said.Message {
     const given = [
-        said.publicly('limit', said.whole(limit)),
+        said.publicly('most', said.whole(most)),
     ];
-    if (String(limit) === '1') {
-        return new said.Message('yaml.kind.too_many', `the text holds more than ${limit} value once its aliases are expanded`, given);
+    if (String(most) === '1') {
+        return new said.Message('yaml.kind.too_many', `the text holds more than ${most} value once its aliases are expanded`, given);
     }
-    return new said.Message('yaml.kind.too_many', `the text holds more than ${limit} values once its aliases are expanded`, given);
+    return new said.Message('yaml.kind.too_many', `the text holds more than ${most} values once its aliases are expanded`, given);
 }
 
 /** An anchor names a value, and an alias stands for the value so named. */
-export function kindTooLong(limit: number | bigint): said.Message {
+export function kindTooLong(most: number | bigint): said.Message {
     const given = [
-        said.publicly('limit', said.whole(limit)),
+        said.publicly('most', said.whole(most)),
     ];
-    if (String(limit) === '1') {
-        return new said.Message('yaml.kind.too_long', `the values say more than ${limit} byte once the aliases are expanded`, given);
+    if (String(most) === '1') {
+        return new said.Message('yaml.kind.too_long', `the values say more than ${most} byte once the aliases are expanded`, given);
     }
-    return new said.Message('yaml.kind.too_long', `the values say more than ${limit} bytes once the aliases are expanded`, given);
+    return new said.Message('yaml.kind.too_long', `the values say more than ${most} bytes once the aliases are expanded`, given);
 }
 
 /** The path names a setting in the file by the keys that lead to it. */
