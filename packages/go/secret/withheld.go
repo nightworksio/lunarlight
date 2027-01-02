@@ -527,7 +527,7 @@ func (w *Withholder) PathWithoutCredentials(path string) string {
 }
 
 // withoutFragment is a value with a fragment of parameters withheld
-// wholesale, as a query is: only in an address, and only where the
+// wholesale, as a query is: only in an address, and whole only where the
 // fragment holds a parameter, since `#top` is a place on a page.
 func (w *Withholder) withoutFragment(value string) string {
 	address, _, _ := strings.Cut(value, "#")
@@ -538,14 +538,23 @@ func (w *Withholder) withoutFragment(value string) string {
 }
 
 // withoutParameters is the value with what follows its # withheld where it
-// holds a parameter or a key.
+// holds a parameter or a key, and read as a path where it opens as one: a
+// page that is a whole application writes its routes there, as
+// `#/reset-token/<token>` or `#!/reset-token/<token>`.
 func (w *Withholder) withoutParameters(value string) string {
 	address, fragment, _ := strings.Cut(value, "#")
 	standing := standsFor(fragment)
 	if strings.Contains(standing, "=") || readsAsKey(standing, false) || w.holdsARun(standing) {
 		return address + "#" + w.mark()
 	}
-	return value
+	if !strings.HasPrefix(strings.TrimPrefix(standing, "!"), "/") {
+		return value
+	}
+	// The ! is no segment of the path.
+	if path, found := strings.CutPrefix(fragment, "!"); found {
+		return address + "#!" + w.withoutKeys(path)
+	}
+	return address + "#" + w.withoutKeys(fragment)
 }
 
 // addressed is a value with its logins and the keys of its paths withheld.
