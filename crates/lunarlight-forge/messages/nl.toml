@@ -1,328 +1,324 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [reason.bad_url]
 message = "de API is niet de URL van een host via HTTPS, of via HTTP naar deze machine, op zichzelf"
-state = "draft"
+state = "reviewed"
 source = "80139a78ffc3ca2b"
 
 [reason.bad_repository]
-message = "het pad van de repository is niet de namen die zijn forge aanneemt, verbonden door `/`"
-state = "draft"
+message = "het pad van de repository bestaat niet uit de namen die zijn forge aanneemt, verbonden door `/`"
+state = "reviewed"
 source = "900c5e0649bc09ab"
 
 [reason.bad_name]
 message = "de tag, branch, commit, markering of het nummer noemt niets waarom een forge wordt gevraagd"
-state = "draft"
+state = "reviewed"
 source = "7500ed4da0f12bd8"
 
 [reason.bad_path]
-message = "het pad is geen namen verbonden door `/`, geen ervan leeg"
-state = "draft"
+message = "het pad bestaat niet uit namen verbonden door `/`, waarvan er geen leeg is"
+state = "reviewed"
 source = "9dbe49e82345ed50"
 
 [reason.empty]
 message = "de titel, het commentaar, het bericht, de branch, de wijziging, de uitgever van de app of de batch is leeg"
-state = "draft"
+state = "reviewed"
 source = "bb2a57bde6e4ff4a"
 
 [reason.too_many]
 message = "de wijziging noemt meer bestanden dan één commit aanneemt, of één twee keer, of de batch vraagt meer dan één query aanneemt"
-state = "draft"
+state = "reviewed"
 source = "4ea0346cd721ff3d"
 
 [reason.unsupported]
 message = "de API van de forge kan niet doen wat gevraagd werd"
-state = "draft"
+state = "reviewed"
 source = "2dbb20ce0a64f783"
 
 [reason.malformed]
 message = "het antwoord van de forge is niet de JSON die het zou moeten zijn"
-state = "draft"
+state = "reviewed"
 source = "929ddca2cc6b3ca7"
 
 [reason.too_long]
 message = "het antwoord van de forge is langer dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "dff6fc7e91ec4589"
 
 [reason.bad_link]
 message = "de links van de lijst zijn niet geschreven zoals RFC 8288 zegt"
-state = "draft"
+state = "reviewed"
 source = "44ac0dd567577d1a"
 
 [reason.elsewhere]
 message = "de volgende pagina van de lijst ligt buiten de API waaraan het gevraagd werd"
-state = "draft"
+state = "reviewed"
 source = "58fdbae806c3c94b"
 
 [reason.unauthorized]
 message = "de forge vraagt om een token dat niet gegeven of geweigerd werd"
-state = "draft"
+state = "reviewed"
 source = "6de3fa51bfda4459"
 
 [reason.forbidden]
 message = "het token mag niet doen wat gevraagd werd"
-state = "draft"
+state = "reviewed"
 source = "a5ad7d4f9e06da83"
 
 [reason.rate_limited]
 message = "de limiet van de forge werd bereikt"
-state = "draft"
+state = "reviewed"
 source = "f62b21fbbb7f6912"
 
 [reason.not_a_file]
 message = "wat op het pad staat is geen bestand"
-state = "draft"
+state = "reviewed"
 source = "994e3fe50b4a6929"
 
 [reason.conflict]
 message = "de branch bevat iets anders dan het schrijven verwachtte"
-state = "draft"
+state = "reviewed"
 source = "6f84719ae2b5cbff"
 
 [reason.missing]
 message = "wat het schrijven of de lijst noemt is er niet"
-state = "draft"
+state = "reviewed"
 source = "64d95c2427152d32"
 
 [reason.not_an_event]
 message = "de headers van de levering noemen geen gebeurtenis van een forge"
-state = "draft"
+state = "reviewed"
 source = "290489cd8843c890"
 
 [reason.no_token]
 message = "de forge antwoordde zonder token dat kan worden gebruikt"
-state = "draft"
+state = "reviewed"
 source = "1405501dfe3e20d3"
 
 [reason.unsigned]
 message = "de JWT van de app kon niet worden ondertekend"
-state = "draft"
+state = "reviewed"
 source = "20e995fffe3cc57b"
 
 [reason.declined]
 message = "de forge weigerde te doen wat gevraagd werd"
-state = "draft"
+state = "reviewed"
 source = "182b1910047b916a"
 
 [reason.answered]
 message = "de forge antwoordde met een status die geen antwoord is op wat gevraagd werd"
-state = "draft"
+state = "reviewed"
 source = "66e4ee0e84a2b9ee"
 
 [reason.unanswered]
 message = "er kwam geen antwoord"
-state = "draft"
+state = "reviewed"
 source = "6c689b71c6a35296"
 
 [part.detail]
 message = "{$what}: `{$member}` werd niet gelezen"
-state = "draft"
+state = "reviewed"
 source = "54317f680382cd3a"
 
 [part.origin]
 message = "{$what} bij {$origin}"
-state = "draft"
+state = "reviewed"
 source = "d63e40daf047a0a1"
 
 [part.reset]
 message = "{$what}; hij wordt over {$seconds :integer useGrouping=never}s hersteld"
-state = "draft"
+state = "reviewed"
 source = "6007a2c80837ebfc"
 
 [unanswered.unsendable]
 message = "{$what}: wat de forge gevraagd wordt kan niet worden verstuurd zoals het is geschreven"
-state = "draft"
+state = "reviewed"
 source = "444802a6046afa10"
 
 [unanswered.refused]
 message = "{$what}: de forge mag niet worden bereikt"
-state = "draft"
+state = "reviewed"
 source = "449761a6693404ab"
 
 [unanswered.unconnected]
 message = "{$what}: de forge kon niet worden bereikt"
-state = "draft"
+state = "reviewed"
 source = "7f14cd5cbd3dc1bc"
 
 [unanswered.broken]
 message = "{$what}: de forge brak af voordat er een antwoord kwam"
-state = "draft"
+state = "reviewed"
 source = "405c96c83518812f"
 
 [unanswered.timed_out]
 message = "{$what}: de forge antwoordde niet op tijd"
-state = "draft"
+state = "reviewed"
 source = "ae53bd67ddc7d18f"
 
 [write.untold]
 message = "wat `{$path}` zou moeten bevatten werd niet gezegd"
-state = "draft"
+state = "reviewed"
 source = "8470dd01c21bbc8f"
 
 [write.refused]
 message = "{$error}, nadat {$commits :integer useGrouping=never} commits waren gemaakt"
-state = "draft"
+state = "reviewed"
 source = "15931c3ae3f9a3a9"
 
 [annotated.refused]
 message = "{$error}, nadat {$sent :integer useGrouping=never} annotaties waren gestuurd"
-state = "draft"
+state = "reviewed"
 source = "0859202eb8b5c111"
 
 [explained.unwritten]
 message = "Er is niets geschreven."
-state = "draft"
+state = "reviewed"
 source = "44f2b52755a44eff"
 
 [explained.written.what]
 message = "De forge, de repository of wat ervan gevraagd werd is niet geschreven zoals de forge het leest."
-state = "draft"
+state = "reviewed"
 source = "80a54e10a94b034f"
 
 [explained.written.todo]
 message = "Noem de API bij zijn HTTPS-URL, de repository als `owner/name` of het volledige pad van een GitLab-project, geef elke titel, branch, tag, elk bericht en de uitgever van de app, en elk bestand bij zijn pad, één keer."
-state = "draft"
+state = "reviewed"
 source = "a625ae5052d00c7c"
 
 [explained.conflict.what]
 message = "De branch bevat iets anders dan het schrijven verwachtte."
-state = "draft"
+state = "reviewed"
 source = "fc34559b9626f1a0"
 
 [explained.conflict.todo]
 message = "Lees wat de branch nu bevat, en schrijf er dan opnieuw tegen."
-state = "draft"
+state = "reviewed"
 source = "4af898df49b1b303"
 
 [explained.file.what]
 message = "Wat op het pad staat is geen bestand: een map, een link of een submodule."
-state = "draft"
+state = "reviewed"
 source = "6b2382df39c30878"
 
 [explained.file.todo]
 message = "Noem het pad van een bestand."
-state = "draft"
+state = "reviewed"
 source = "64ba9862c2164c28"
 
 [explained.missing.what]
 message = "Wat het schrijven of de lijst noemt is er niet: de repository, de branch, de commit, de run, de job, de variabele of de pull request, of het project dat een latere pagina van een lijst leest."
-state = "draft"
+state = "reviewed"
 source = "193ec2c7bd6923f5"
 
 [explained.missing.means]
 message = "Er is niets geschreven, en een afgebroken lijst wordt niet beantwoord alsof hij geheel was."
-state = "draft"
+state = "reviewed"
 source = "b2d8a7291f2326ba"
 
 [explained.missing.todo]
 message = "Maak de branch, of noem wat er is, en lees een lijst opnieuw vanaf de eerste pagina."
-state = "draft"
+state = "reviewed"
 source = "4b3d61ebf5950c83"
 
 [explained.declined.what]
 message = "De forge weigerde te doen wat gevraagd werd."
-state = "draft"
+state = "reviewed"
 source = "d4b468981722e00d"
 
 [explained.declined.means]
 message = "Er is niets gedaan."
-state = "draft"
+state = "reviewed"
 source = "12d24ec72681dda1"
 
 [explained.declined.todo]
 message = "Lees wat de forge erover zei, herstel dat, en vraag het dan opnieuw."
-state = "draft"
+state = "reviewed"
 source = "09bf69645f4db856"
 
 [explained.unsupported.what]
 message = "De API van de forge kan niet doen wat gevraagd werd."
-state = "draft"
+state = "reviewed"
 source = "5a4f45a7e68455d3"
 
 [explained.unsupported.todo]
 message = "Vraag het op een andere manier die de forge aanneemt, zoals zonder labels bij naam op Forgejo of zonder concept op GitLab."
-state = "draft"
+state = "reviewed"
 source = "f24928fafa959e44"
 
 [explained.token.what]
 message = "De forge weigert het token, of wat het mag doen."
-state = "draft"
+state = "reviewed"
 source = "493a2ac9c6810a18"
 
 [explained.token.todo]
 message = "Geef een token dat de repository mag lezen of schrijven, met de scopes waarom de forge vraagt."
-state = "draft"
+state = "reviewed"
 source = "6273a00714700975"
 
 [explained.limited.what]
 message = "De limiet van de forge werd bereikt."
-state = "draft"
+state = "reviewed"
 source = "a8066fcd2c9a5121"
 
 [explained.limited.todo]
 message = "Wacht tot hij hersteld is, en vraag het dan opnieuw; met een token is de limiet hoger."
-state = "draft"
+state = "reviewed"
 source = "e50872e65767b785"
 
 [explained.elsewhere.what]
 message = "De forge leidde naar een pagina buiten de API waaraan het gevraagd werd."
-state = "draft"
+state = "reviewed"
 source = "d67263b9d65b7180"
 
 [explained.elsewhere.todo]
 message = "Noem de API op het adres waarmee de forge zijn eigen links schrijft."
-state = "draft"
+state = "reviewed"
 source = "0348941419effc17"
 
 [explained.event.what]
 message = "De headers van de levering noemen geen gebeurtenis van een forge die dit leest."
-state = "draft"
+state = "reviewed"
 source = "c4e1c1c4716506f2"
 
 [explained.event.means]
 message = "Er is niets van de levering gelezen."
-state = "draft"
+state = "reviewed"
 source = "b2f5a07251a772a9"
 
 [explained.event.todo]
 message = "Stuur de webhook van de forge hierheen met zijn eigen headers, en lees hem als de forge die hem stuurt."
-state = "draft"
+state = "reviewed"
 source = "59dcbffa088ce6c1"
 
 [explained.no_token.what]
 message = "De forge antwoordde zonder token dat kan worden gebruikt."
-state = "draft"
+state = "reviewed"
 source = "f7b7e1f03ca45e76"
 
 [explained.no_token.todo]
 message = "Vraag het token later opnieuw, en meld de forge als hij hetzelfde antwoordt."
-state = "draft"
+state = "reviewed"
 source = "dd0380b1eff7ffb4"
 
 [explained.unsigned.what]
 message = "De JWT van de app kon niet worden ondertekend."
-state = "draft"
+state = "reviewed"
 source = "2437a79478c4eadd"
 
 [explained.unsigned.todo]
 message = "Geef de privésleutel van de app, zoals GitHub hem schreef, aan een ondertekenaar die er RS256 mee ondertekent, en onderteken op de tijd die het nu is."
-state = "draft"
+state = "reviewed"
 source = "c0a937fe7e3811d6"
 
 [explained.wanted.what]
 message = "Wat een bestand zou moeten bevatten kon niet worden bepaald."
-state = "draft"
+state = "reviewed"
 source = "94abb9317fc47f60"
 
 [explained.wanted.todo]
 message = "Lees waarom de functie die zegt wat elk bestand bevat faalde, herstel dat, en schrijf dan opnieuw."
-state = "draft"
+state = "reviewed"
 source = "5bba3ec820dd69c0"
 
 [wanted.file]
 message = "het bestand op `{$path}`"
-state = "draft"
+state = "reviewed"
 source = "8ed1a38276bfb874"
