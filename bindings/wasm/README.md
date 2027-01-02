@@ -137,6 +137,14 @@ about a header or a claim names it as `what`. Its `said` is what the
 engine's error said in no language, `{ "id", "arguments" }` with each
 private argument `null`, or `null` where it is said in words alone.
 
+An instant is milliseconds since the Unix epoch, as `Date.getTime()` gives
+them: in JSON an object, `{ "milliseconds": 1800000000000 }`, and a number
+where it crosses on its own. A bare number in JSON, a text and a count with a
+fraction are a `request` that is refused. What something is kept until is cut
+up to the millisecond, and to the last instant there is, about the year 9999,
+where it is past it; a clock that tells a time past it tells none. A length of
+time is whole seconds.
+
 - `versions()` answers, as JSON, the engines the build carries, each with
   its version: `{ "redact": "0.1.0" }`. A package hands its work only to a
   module that carries its engine at its own version. `webhook-id-token` is
@@ -161,8 +169,8 @@ private argument `null`, or `null` where it is said in words alone.
   `margin(seconds)`, `retained(seconds)`, `crowdedPast(many)` and
   `spelled()` set the rest; each answers with the same values, so calls
   chain. `keep(value, name?, expires?)` and `keepUntil(value, name, expires)`
-  take a secret's text and its name, and an expiry in milliseconds since the
-  epoch, `sent(text, values, names, expires?)` a JSON list of `{ "plain" }`
+  take a secret's text and its name, and an expiry, and refuse one that is no
+  number, `sent(text, values, names, expires?)` a JSON list of `{ "plain" }`
   and `{ "secret": place }` with the secrets beside it, each expiring at the
   milliseconds at its place in `expires` where it is given them; a secret
   that expires is held `margin` past it, kept or sent. `many()` says how
@@ -192,15 +200,16 @@ private argument `null`, or `null` where it is said in words alone.
   `verifyToken(request, secrets)` a pushed token against the keys it is
   given, and a `Verified` answers what was proven
   with `proven()`: the scheme it was checked under, the proof, the id, and
-  until when its signed time is accepted. In a build with `webhook-id-token`,
-  `checkBotFramework(request, secrets)` holds the token Microsoft's Bot Framework
-  sends with an activity to the rules of its cloud for a bot, with the keys
+  until when its signed time is accepted, an instant. In a build with
+  `webhook-id-token`, `checkBotFramework(request, secrets)` holds the token
+  Microsoft's Bot Framework sends with an activity to the rules of its cloud for a bot, with the keys
   of the set endorsed for a channel, and answers openid's `IdToken`, whose
   `verified()` is the delivery `once` takes;
   `botFrameworkEndorsement(jwks, channel)` answers, as JSON, the ids of the
   keys of a set endorsed for a channel and of those published for other
   channels alone, `{ "endorsed", "passed_over" }`.
-  `once(verified, until)` accepts a verified delivery once, and leaves
+  `once(verified, until)` accepts a verified delivery once, remembered until
+  the milliseconds `until`, and leaves
   `verified` to its caller; `release(verified)` forgets one whose handling
   failed, so its sender's next attempt is accepted. Each answers a `Question`,
   or nothing where it is done: `asks()` is what the host's store is asked, as
@@ -218,8 +227,9 @@ private argument `null`, or `null` where it is said in words alone.
   place in `secrets`, to the rules the request states. Its `IdToken`
   answers `said()` (the issuer and the subject), a `claim(name)` a pattern
   reads, `id()`, which token it is, and `until()`, the last instant it is
-  accepted, which a host that takes a token once keeps it by; in a build
-  with `webhook-id-token`, `verified()` is it as the delivery `once` takes.
+  accepted, in milliseconds, which a host that takes a token once keeps it
+  by; in a build with `webhook-id-token`, `verified()` is it as the delivery
+  `once` takes.
   Nothing it says is shown otherwise. `openidScreen(request, secrets)`
   holds the same request with no keys to the rules a token can be held to
   before its issuer's keys are fetched, and answers, as JSON, its issuer
@@ -249,14 +259,14 @@ private argument `null`, or `null` where it is said in words alone.
   place in `secrets`. A token or a code minted is answered as
   `{ json, secrets }`: the JSON names it by its place, `{ "secret": 0 }`,
   among the texts of `secrets`, so no credential is written into JSON.
-- In a build with `session`, `sessionDraw(random)` draws a session's id
-  from the bytes handed and answers it with its key, as `{ json,
-  secrets }`, the id beside the JSON as a token is,
-  `sessionKey(request, secrets)` works out or reads a key,
-  `sessionStanding(request)` says where a session stands against its idle
-  and absolute limits, and `sessionCheck(request, secrets)` says where a
-  request was sent from, refusing one sent by another site; a cookie's id
-  and the form tokens are texts at their places in `secrets`.
+- In a build with `session`, `sessionDraw(random)` draws a session's id from
+  the bytes handed and answers it with its key, as `{ json, secrets }`, the id
+  beside the JSON as a token is, `sessionKey(request, secrets)` works out or
+  reads a key, `sessionStanding(request)` says where a session stands against
+  its idle and absolute limits, its times instants, and `sessionCheck(request,
+  secrets)` says where a request was sent from, refusing one sent by another
+  site; a cookie's id and the form tokens are texts at their places in
+  `secrets`.
 
 ## Building
 

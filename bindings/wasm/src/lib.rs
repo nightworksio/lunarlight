@@ -36,7 +36,9 @@
 //! the module's, and no credential is written into JSON. A value of the host
 //! is never read here, so what a JavaScript value means, such as a `toJSON`
 //! or a `Date`, is settled by the TypeScript package that calls in, in one
-//! place, the same way with and without this module. A failure is a
+//! place, the same way with and without this module. An instant crosses as the
+//! milliseconds of a `Date`, in JSON as `{ "milliseconds": n }`, and the
+//! `time` module reads the numbers that cross on their own. A failure is a
 //! JavaScript `Error` whose `kind` is the name the kind has in every
 //! language, and whose `detail` names what else it says, as `timing`. Where
 //! the bridge asks the host a question, as `once` asks the store, the glue
@@ -52,7 +54,7 @@
 //!
 //! The engines answer the shared vectors through this module, by
 //! `vectors.sh`. Off `wasm32-unknown-unknown` the module has no glue, and
-//! what is left is `versions()`, which the suite tests on the host.
+//! what is left is `versions()` and `time`, which the suite tests on the host.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each
@@ -61,6 +63,9 @@
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod js;
+
+#[cfg(any(feature = "openid", feature = "redact", feature = "webhook"))]
+pub mod time;
 
 /// The engines this build carries, by name, each with its version, as JSON:
 /// `{ "redact": "0.1.0", … }`.

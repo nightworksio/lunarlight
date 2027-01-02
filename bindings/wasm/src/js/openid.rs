@@ -70,10 +70,10 @@ impl IdToken {
     }
 
     /// The instant it stops being accepted, its expiry with the leeway, in
-    /// RFC 3339.
+    /// milliseconds since the Unix epoch.
     #[must_use]
-    pub fn until(&self) -> String {
-        self.0.until()
+    pub fn until(&self) -> f64 {
+        crate::time::milliseconds(self.0.until())
     }
 
     /// The token as a delivery presented under `openid`, which `once`

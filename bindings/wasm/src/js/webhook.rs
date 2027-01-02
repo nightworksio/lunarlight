@@ -107,8 +107,8 @@ impl Verified {
 
 /// What the host's store is asked before the delivery `verified` is
 /// accepted: nothing once it is, which a delivery is only where the store
-/// says that it is new. It is remembered until `until`, an instant in RFC
-/// 3339.
+/// says that it is new. It is remembered until `until`, in milliseconds
+/// since the Unix epoch, and one past the last instant there is until that.
 ///
 /// `verified` is lent and not given: it is still the caller's after, as
 /// a delivery may be accepted once and asked about again.
@@ -116,9 +116,10 @@ impl Verified {
 /// # Errors
 ///
 /// An `Error` of kind `unidentified`, or of kind `request` where `until` is
-/// no instant.
+/// no number.
 #[wasm_bindgen]
-pub fn once(verified: &Verified, until: &str) -> Result<Option<Question>, JsValue> {
+pub fn once(verified: &Verified, until: f64) -> Result<Option<Question>, JsValue> {
+    let until = crate::time::until(until).map_err(thrown)?;
     asked(verified.0.once(until), Waiting::Once)
 }
 
@@ -152,7 +153,8 @@ pub struct Question(Waiting);
 #[wasm_bindgen]
 impl Question {
     /// `{ "port", "call", "id", "until" }`, as JSON: `call` is `insert`, of
-    /// the id until the instant `until` in RFC 3339, or `release` of the id.
+    /// the id until the instant `until`, `{ "milliseconds" }`, or `release` of
+    /// the id.
     #[must_use]
     pub fn asks(&self) -> String {
         match &self.0 {

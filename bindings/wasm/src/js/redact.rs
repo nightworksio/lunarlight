@@ -2,11 +2,12 @@
 //! from text, JSON and streams, each a thin turn of what the bridge answers.
 
 use js_sys::{Array, Date, Function, JsString, Reflect};
-use lunarlight_bridge::redact;
+use lunarlight_bridge::{Failure, Instant, redact};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 
 use super::{Secret, exposed, held, lent, named, texts, thrown};
+use crate::time;
 
 /// A redactor, made once from its rules and used for every text.
 #[wasm_bindgen]
@@ -179,35 +180,38 @@ impl Learned {
     }
 
     /// The same, letting go of a value by the host's `clock`, an object
-    /// whose `now()` gives a `Date`.
+    /// whose `now()` gives a `Date`. Nothing is let go of by one that cannot
+    /// be read, or that tells a time past every instant.
     ///
     /// # Errors
     ///
     /// An `Error` of kind `request` once a value is learned.
     pub fn timed(&self, clock: JsValue) -> Result<Self, JsValue> {
         let clock = SendWrapper::new(clock);
-        let timed = self.0.timed(move || read(&clock));
+        let timed = self.0.timed(move || read(&clock).and_then(time::told));
         timed.map(Self).map_err(thrown)
     }
 
-    /// The same, holding a value `seconds` past its expiry.
+    /// The same, holding a value `seconds` past its expiry, in whole ones.
     ///
     /// # Errors
     ///
     /// An `Error` of kind `request` where `seconds` is no duration, one
     /// below none among them.
     pub fn margin(&self, seconds: f64) -> Result<Self, JsValue> {
-        self.0.margin(seconds).map(Self).map_err(thrown)
+        let margin = time::seconds(seconds).map_err(thrown)?;
+        self.0.margin(margin).map(Self).map_err(thrown)
     }
 
-    /// The same, holding a value that was only sent for `seconds`.
+    /// The same, holding a value that was only sent for `seconds`, in whole ones.
     ///
     /// # Errors
     ///
     /// An `Error` of kind `request` where `seconds` is no duration, one
     /// below none among them.
     pub fn retained(&self, seconds: f64) -> Result<Self, JsValue> {
-        self.0.retained(seconds).map(Self).map_err(thrown)
+        let retained = time::seconds(seconds).map_err(thrown)?;
+        self.0.retained(retained).map(Self).map_err(thrown)
     }
 
     /// The same, taking `many` values for many.
@@ -236,26 +240,26 @@ impl Learned {
     ///
     /// # Errors
     ///
-    /// None that a JavaScript text meets: the bridge refuses a value
-    /// that is not UTF-8, and a text is.
+    /// An `Error` of kind `request` where `expires` is no number.
     pub fn keep(
         &self,
         value: String,
         name: Option<String>,
         expires: Option<f64>,
     ) -> Result<(), JsValue> {
+        let expires = expires.map(time::until).transpose().map_err(thrown)?;
         let secret = named(value, name).with_expires_if(expires);
         self.0.keep(&secret).map_err(thrown)
     }
 
     /// The secret `value`, reported under `name` where it is given one,
     /// which expires `expires` milliseconds after the Unix epoch, held
-    /// until it can no longer be valid. An invalid date is held for as
-    /// long as the process runs.
+    /// until it can no longer be valid.
     ///
     /// # Errors
     ///
-    /// None that a JavaScript text meets, as of `keep`.
+    /// An `Error` of kind `request` where `expires` is no number, as the time
+    /// of an invalid date is.
     #[wasm_bindgen(js_name = keepUntil)]
     pub fn keep_until(
         &self,
@@ -263,6 +267,7 @@ impl Learned {
         name: Option<String>,
         expires: f64,
     ) -> Result<(), JsValue> {
+        let expires = time::until(expires).map_err(thrown)?;
         let secret = named(value, name);
         self.0.keep_until(&secret, expires).map_err(thrown)
     }
@@ -276,7 +281,7 @@ impl Learned {
     /// # Errors
     ///
     /// An `Error` of kind `request` where `text` is not of that shape,
-    /// or names a place it was not handed.
+    /// or names a place it was not handed, or an expiry is no number.
     pub fn sent(
         &self,
         text: &str,
@@ -285,13 +290,14 @@ impl Learned {
         expires: Option<Vec<JsValue>>,
     ) -> Result<(), JsValue> {
         let expires = expires.unwrap_or_default();
-        let secrets: Vec<Secret> = held(values, names)
-            .into_iter()
-            .enumerate()
+        let secrets = held(values, names).into_iter().enumerate();
+        let secrets = secrets
             .map(|(place, secret)| {
-                secret.with_expires_if(expires.get(place).and_then(JsValue::as_f64))
+                let expires = expires.get(place).map_or(Ok(None), expiry)?;
+                Ok(secret.with_expires_if(expires))
             })
-            .collect();
+            .collect::<Result<Vec<Secret>, Failure>>()
+            .map_err(thrown)?;
         self.0.sent(text, &lent(&secrets)).map_err(thrown)
     }
 
@@ -327,17 +333,23 @@ impl Learned {
     }
 }
 
+/// The expiry `at` names beside a secret, or none where it is left out.
+fn expiry(at: &JsValue) -> Result<Option<Instant>, Failure> {
+    if at.is_undefined() || at.is_null() {
+        return Ok(None);
+    }
+    time::until(at.as_f64().unwrap_or(f64::NAN)).map(Some)
+}
+
 /// The milliseconds since the Unix epoch that the host's clock tells: an
-/// object whose `now()` gives a `Date`. A clock that cannot be read
-/// tells `NaN`, which the bridge takes for the first instant there is, as it
-/// takes a time past the year 9999: no value is let go at it.
-fn read(clock: &JsValue) -> f64 {
+/// object whose `now()` gives a `Date`, or none where it cannot be read.
+fn read(clock: &JsValue) -> Option<f64> {
     Reflect::get(clock, &"now".into())
         .ok()
         .and_then(|now| now.dyn_into::<Function>().ok())
         .and_then(|now| now.call0(clock).ok())
         .and_then(|date| date.dyn_into::<Date>().ok())
-        .map_or(f64::NAN, |date| date.get_time())
+        .map(|date| date.get_time())
 }
 
 /// `value`, a secret under `name` where it is given one, in the spelling
