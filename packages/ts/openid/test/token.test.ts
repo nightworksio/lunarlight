@@ -7,13 +7,13 @@ import { Refused } from '../src/index.ts';
 import {
     asked,
     field,
+    handedAt,
     held,
     instant,
     nearest,
     secondAt,
     setOf,
     time,
-    writtenAt,
 } from '../src/token.ts';
 
 test('each refusal of crypto is one of the package, and one it does not name is of the form', () => {
@@ -90,7 +90,7 @@ test('a time a token says is a whole number of seconds from 1970', () => {
     expect(at(Object.create({ exp: 1 }) as object)).toMatchObject({ timing: 'no_expiry' });
 });
 
-test('a time is read within the years the Rust crate names, and written as the module reads it', () => {
+test('a time is read within the years the Rust crate names, and handed as the module reads it', () => {
     const earliest = Date.parse('-009999-01-02T01:59:59Z');
     const latest = Date.parse('9999-12-30T22:00:00.999Z');
     expect(instant(new Date(0))).toBe(0);
@@ -103,7 +103,7 @@ test('a time is read within the years the Rust crate names, and written as the m
     expect(nearest(latest + 1)).toBe(latest);
     expect(nearest(earliest - 1)).toBe(earliest);
     expect(nearest(5)).toBe(5);
-    expect(writtenAt(new Date(0))).toBe('1970-01-01T00:00:00.000Z');
-    expect(writtenAt(new Date(Number.NaN))).toBe('-009999-01-02T01:59:59.000Z');
-    expect(writtenAt(new Date(latest + 1))).toBe('-009999-01-02T01:59:59.000Z');
+    expect(handedAt(new Date(latest))).toEqual({ milliseconds: latest });
+    expect(handedAt(new Date(Number.NaN))).toEqual({ milliseconds: earliest });
+    expect(handedAt(new Date(latest + 1))).toEqual({ milliseconds: earliest });
 });

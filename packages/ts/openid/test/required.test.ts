@@ -28,7 +28,7 @@ const module = {
         said: () => JSON.stringify({ issuer: 'i', subject: 's' }),
         claim: () => undefined,
         id: () => 'openid:ab',
-        until: () => '2026-01-01T00:06:00Z',
+        until: () => 1_767_225_960_000,
     }),
     openidScreen: () => JSON.stringify({ issuer: 'i', key_id: null }),
 };

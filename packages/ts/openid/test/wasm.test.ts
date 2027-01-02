@@ -41,7 +41,7 @@ function fake(failure?: unknown, subject: string | null = 's', keyId: string | n
                 said: () => JSON.stringify({ issuer: 'i', subject }),
                 claim: (name: string) => (name === 'repository' ? 'org/plugin' : undefined),
                 id: () => 'openid:ab',
-                until: () => '2026-01-01T00:06:00Z',
+                until: () => 1_767_225_960_000,
             };
         },
         openidScreen: (request: string, secrets: string[]) => {
@@ -123,7 +123,7 @@ test('an ID token is handed over with its keys and its rules, and read back', as
             lifetime: 3600,
             fewest_rsa_bits: 3072,
             claims: { repository: 'org/*', zz: 'z' },
-            now: '2026-01-01T00:00:00.000Z',
+            now: { milliseconds: 1_767_225_600_000 },
         },
         {
             token: 0,
@@ -136,7 +136,7 @@ test('an ID token is handed over with its keys and its rules, and read back', as
             leeway: 60,
             fewest_rsa_bits: 2041,
             claims: {},
-            now: '-009999-01-02T01:59:59.000Z',
+            now: { milliseconds: -377_705_023_201_000 },
         },
     ]);
     // The token and each value issued with it are handed beside the request, by their places.
@@ -155,8 +155,8 @@ test('a token the module checked is the package’s own, and one that names no o
             said: () => JSON.stringify({ issuer: 'i', subject }),
             claim: (name) => (name === 'a' ? 'b' : undefined),
             id: () => 'openid:cd',
-            // The last instant there is, as the module writes it, to the nanosecond.
-            until: () => '9999-12-30T22:00:00.999999999Z',
+            // The last instant there is.
+            until: () => 253_402_207_200_999,
         });
     const token = answered(null);
     expect(token).toBeInstanceOf(IdToken);
@@ -238,7 +238,7 @@ test('an ID token is screened by the module with its rules and no keys', async (
                 leeway: 60,
                 fewest_rsa_bits: 2 ** 32,
                 claims: { r: 'o/*' },
-                now: '2026-01-01T00:00:00.000Z',
+                now: { milliseconds: 1_767_225_600_000 },
             },
             secrets: ['t'],
         },

@@ -12,7 +12,7 @@ import {
     through,
 } from '@nightworksio/lunarlight-handoff';
 
-import { writtenAt } from './clock.ts';
+import { handedAt } from './clock.ts';
 import { KINDS, Refused, TIMING_NAMES } from './refused.ts';
 import {
     IdToken,
@@ -44,13 +44,13 @@ interface Module extends Exports {
 /**
  * A token a module checked, which says what it carries when asked: what it says as JSON,
  * `{ "issuer", "subject" }`, each claim by its name, which token it is, and the last instant it is
- * accepted, in RFC 3339.
+ * accepted, in milliseconds since 1970.
  */
 export interface Checked {
     said(): string;
     claim(name: string): string | undefined;
     id(): string;
-    until(): string;
+    until(): number;
 }
 
 const taken = handoff<Module>('openid', VERSION, ['openidCheck', 'openidScreen']);
@@ -163,7 +163,7 @@ function stated(given: IdTokenScreen, secrets: string[]): object {
         lifetime: rules.lifetime,
         fewest_rsa_bits: rules.fewestRsaBits,
         claims: Object.fromEntries(rules.claims),
-        now: writtenAt(given.clock.now()),
+        now: handedAt(given.clock.now()),
     };
 }
 

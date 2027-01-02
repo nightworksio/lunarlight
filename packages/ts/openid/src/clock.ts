@@ -5,6 +5,7 @@
 // handed to the wasm module, so the package's own code reads one the way the module is handed it,
 // and the two answer the same.
 
+import { type Instant, instantOf } from '@nightworksio/lunarlight-handoff';
 import {
     EARLIEST_TIMESTAMP_MILLIS,
     LATEST_TIMESTAMP_MILLIS,
@@ -39,9 +40,9 @@ export function nearest(at: number): number {
 }
 
 /**
- * `at` as the wasm module reads a time, in RFC 3339, read as {@link instant} reads it: the module is
- * handed the time a clock tells, and the package's own code reads the same time.
+ * `at` as the wasm module is handed a time, read as {@link instant} reads it: the module is handed
+ * the time a clock tells, and the package's own code reads the same time.
  */
-export function writtenAt(at: Date): string {
-    return new Date(instant(at)).toISOString();
+export function handedAt(at: Date): Instant {
+    return instantOf(new Date(instant(at)));
 }
