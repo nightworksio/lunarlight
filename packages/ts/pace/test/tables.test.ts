@@ -4,7 +4,7 @@
 import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
-import { TRIES } from '../src/breaking.ts';
+import { MOST_TRIES } from '../src/breaking.ts';
 import { Currency, MOST_SENDINGS, Retry } from '../src/index.ts';
 
 /** A retry's settings as the crate's tables write them, each wait in milliseconds. */
@@ -27,7 +27,7 @@ test('the retries, the tries of a breaker and the units are the Rust crate’s',
     expect({
         MOST_SENDINGS,
         RETRY: { NEVER: written(Retry.NEVER), STANDARD: written(Retry.STANDARD) },
-        TRIES,
+        MOST_TRIES,
         CURRENCIES: {
             BYTES: named(Currency.BYTES),
             CHARACTERS: named(Currency.CHARACTERS),

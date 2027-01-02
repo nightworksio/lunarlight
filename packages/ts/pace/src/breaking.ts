@@ -34,7 +34,7 @@ import { answerOf, handedBack } from './sent.ts';
  * that keeps losing is to a breaker that many change at once, and the store is taken as unable to
  * keep it.
  */
-export const TRIES = 8;
+export const MOST_TRIES = 8;
 
 /** The nanoseconds in a millisecond, as the http package counts a wait. */
 const NANOS = 1_000_000n;
@@ -215,7 +215,7 @@ export class Breaking {
      */
     async #change<T>(change: (breaker: Breaker) => readonly [T, Breaker]): Promise<T> {
         const { kept } = this.#parts;
-        for (let tries = 0; tries < TRIES; tries++) {
+        for (let tries = 0; tries < MOST_TRIES; tries++) {
             const read = await kept.read().catch(failed);
             const [answer, breaker] = change(read);
             if (same(breaker, read) || (await kept.swap(read, breaker).catch(failed))) {
@@ -223,7 +223,7 @@ export class Breaking {
             }
         }
         throw new KeptError(
-            `the breaker was changed by another each of the ${TRIES} times it was read`,
+            `the breaker was changed by another each of the ${MOST_TRIES} times it was read`,
         );
     }
 
