@@ -99,7 +99,7 @@ pub type Error = Refusal<Kind>;
 /// reader stops at is this crate's limit.
 pub(crate) fn from_xml(error: lunarlight_xml::Error, text: &str) -> Error {
     let kind = match error.reason() {
-        lunarlight_xml::Kind::TooDeep { limit } => Kind::TooDeep { most: limit },
+        lunarlight_xml::Kind::TooDeep { most: limit } => Kind::TooDeep { most: limit },
         other => Kind::Xml(other),
     };
     Error::new(kind, text, error.at())

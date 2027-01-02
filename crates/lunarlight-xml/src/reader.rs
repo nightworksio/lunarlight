@@ -223,7 +223,7 @@ impl<'t> Reader<'t> {
         if let Some(at) = event.node_at() {
             if self.nodes >= self.most {
                 let limit = self.most;
-                return Err(Error::new(Kind::TooMany { limit }, self.text, at));
+                return Err(Error::new(Kind::TooMany { most: limit }, self.text, at));
             }
             self.nodes = self.nodes.saturating_add(1);
         }

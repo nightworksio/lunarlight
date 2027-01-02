@@ -177,7 +177,7 @@ fn walk(html: &str, options: lunarlight_xml::Options, mut writer: Writer) -> Res
             Ok(Event::Eof) => break,
             Ok(_) => {}
             Err(error) => match error.reason() {
-                lunarlight_xml::Kind::TooDeep { limit } => {
+                lunarlight_xml::Kind::TooDeep { most: limit } => {
                     return Err(Error::new(Kind::TooDeep { most: limit }, html, error.at()));
                 }
                 // A tag the text ends in, which a browser drops: nothing

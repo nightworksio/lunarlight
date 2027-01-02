@@ -69,11 +69,11 @@ pub fn refused(text: &str, error: &Error, chosen: &Chosen) {
         format!("line {}: {}", error.line(), error.reason())
     );
     match error.reason() {
-        Kind::TooDeep { limit } => {
-            assert_eq!(limit, chosen.depth);
+        Kind::TooDeep { most } => {
+            assert_eq!(most, chosen.depth);
             assert!(!(chosen.html && chosen.flat), "flat HTML refuses no depth");
         }
-        Kind::TooLong { limit } => assert_eq!(limit, chosen.text),
+        Kind::TooLong { most } => assert_eq!(most, chosen.text),
         reason => assert!(
             !chosen.html || matches!(reason, Kind::Syntax | Kind::NoRoot | Kind::SecondRoot),
             "HTML refuses no {reason:?}"

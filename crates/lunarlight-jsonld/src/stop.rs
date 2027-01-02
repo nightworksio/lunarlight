@@ -90,7 +90,7 @@ pub type Stop = Refusal<StopKind>;
 /// page ends inside are all that stop it.
 pub(crate) fn from_html(error: lunarlight_xml::Error, html: &str) -> Stop {
     let kind = match error.reason() {
-        lunarlight_xml::Kind::TooDeep { limit } => StopKind::TooDeep { most: limit },
+        lunarlight_xml::Kind::TooDeep { most: limit } => StopKind::TooDeep { most: limit },
         _ => StopKind::Syntax,
     };
     Stop::new(kind, html, error.at())

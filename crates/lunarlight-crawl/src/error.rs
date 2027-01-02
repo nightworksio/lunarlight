@@ -95,7 +95,7 @@ pub type Error = Refusal<Kind>;
 /// crate's.
 pub(crate) fn from_xml(error: lunarlight_xml::Error, text: &str) -> Error {
     let kind = match error.reason() {
-        lunarlight_xml::Kind::TooDeep { limit } => Kind::TooDeep { most: limit },
+        lunarlight_xml::Kind::TooDeep { most: limit } => Kind::TooDeep { most: limit },
         lunarlight_xml::Kind::NoRoot => Kind::NotASitemap,
         other => Kind::Xml(other),
     };

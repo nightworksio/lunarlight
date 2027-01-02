@@ -379,30 +379,30 @@ fn the_depth_and_the_text_are_held_to_the_options() {
     let shallow = Options::new(2).html();
     assert_eq!(
         refused("<div><div><div>", shallow),
-        (Kind::TooDeep { limit: 2 }, 10, 1)
+        (Kind::TooDeep { most: 2 }, 10, 1)
     );
     assert_eq!(
         refused("<div><div><br>", shallow),
-        (Kind::TooDeep { limit: 2 }, 10, 1)
+        (Kind::TooDeep { most: 2 }, 10, 1)
     );
     // An end HTML implies frees the depth it took.
     assert!(events_within("<p>a<p>b<p>c<p>d", Options::new(1).html()).is_ok());
     let short = Options::new(8).html().text(3);
     assert_eq!(
         refused("<p>abcd</p>", short),
-        (Kind::TooLong { limit: 3 }, 3, 1)
+        (Kind::TooLong { most: 3 }, 3, 1)
     );
     assert_eq!(
         refused("<p>ab<b>c</b>de</p>", short),
-        (Kind::TooLong { limit: 3 }, 13, 1)
+        (Kind::TooLong { most: 3 }, 13, 1)
     );
     assert_eq!(
         refused("<script>abcd</script>", short),
-        (Kind::TooLong { limit: 3 }, 8, 1)
+        (Kind::TooLong { most: 3 }, 8, 1)
     );
     assert_eq!(
         refused("<svg><![CDATA[abcd]]></svg>", short),
-        (Kind::TooLong { limit: 3 }, 5, 1)
+        (Kind::TooLong { most: 3 }, 5, 1)
     );
     for text in [
         "<p>ab<p>cd",
@@ -484,7 +484,7 @@ fn past_the_depth_an_element_is_read_beside_the_deepest_when_it_is_flat() {
     // Its text is held to the cap of the element it is beside.
     assert_eq!(
         refused("<p><b>ab<style>cd</style>", flat.text(3)),
-        (Kind::TooLong { limit: 3 }, 15, 1)
+        (Kind::TooLong { most: 3 }, 15, 1)
     );
     // Nested past any count, it is read in a loop, not refused.
     let deep = "<div>".repeat(20_000) + "x";
@@ -495,13 +495,13 @@ fn past_the_depth_an_element_is_read_beside_the_deepest_when_it_is_flat() {
     // Without `flat`, the depth refuses, and XML is refused whatever it says.
     assert_eq!(
         refused("<div><div><div>", Options::new(2).html()),
-        (Kind::TooDeep { limit: 2 }, 10, 1)
+        (Kind::TooDeep { most: 2 }, 10, 1)
     );
     let mut xml = Reader::new("<a><b><c/></b></a>", Options::new(2).flat());
     let refusal = (0..8)
         .find_map(|_| xml.read().err())
         .expect("XML is refused past the depth");
-    assert_eq!(refusal.reason(), Kind::TooDeep { limit: 2 });
+    assert_eq!(refusal.reason(), Kind::TooDeep { most: 2 });
 }
 
 #[test]

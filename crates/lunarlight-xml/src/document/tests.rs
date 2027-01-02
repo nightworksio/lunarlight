@@ -345,10 +345,7 @@ fn a_document_past_its_nodes_is_refused_after_its_root_too() {
     let options = Options::new(8).nodes(1);
     assert!(parse("<a/>", options).is_ok());
     let error = parse("<a/><!--x-->", options).unwrap_err();
-    assert_eq!(
-        (error.reason(), error.at()),
-        (Kind::TooMany { limit: 1 }, 4)
-    );
+    assert_eq!((error.reason(), error.at()), (Kind::TooMany { most: 1 }, 4));
 }
 
 /// The docs of `Options::nodes` and `parse` say a node is at most 128
