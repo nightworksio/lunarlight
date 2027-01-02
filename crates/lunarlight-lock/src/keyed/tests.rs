@@ -1,7 +1,7 @@
 use lunarlight_testkit::{Counted, poll_with};
 
 use super::*;
-use crate::limits::MOST_KEYS;
+use crate::limits::KEYS;
 
 #[test]
 fn a_key_is_held_by_one_and_two_keys_never_wait_for_each_other() {
@@ -270,15 +270,15 @@ fn a_bound_of_no_keys_refuses_every_key() {
 fn its_own_bound_is_the_constant() {
     let locks = Keyed::<usize>::default();
     assert_eq!(locks.limits(), Limits::new());
-    assert_eq!(Keyed::<usize>::new().limits().most_keys(), MOST_KEYS);
+    assert_eq!(Keyed::<usize>::new().limits().most_keys(), KEYS);
 
-    let held: Vec<_> = (0..MOST_KEYS).map(|key| locks.try_lock(key)).collect();
+    let held: Vec<_> = (0..KEYS).map(|key| locks.try_lock(key)).collect();
     assert!(held.iter().all(|turn| matches!(turn, Ok(Some(_)))));
-    assert_eq!(locks.keys(), MOST_KEYS);
-    let Err(refused) = locks.try_lock(MOST_KEYS) else {
+    assert_eq!(locks.keys(), KEYS);
+    let Err(refused) = locks.try_lock(KEYS) else {
         panic!("one key more than the bound");
     };
-    assert_eq!(refused.most(), MOST_KEYS);
+    assert_eq!(refused.most(), KEYS);
     drop(held);
     assert_eq!(locks.keys(), 0);
 }
