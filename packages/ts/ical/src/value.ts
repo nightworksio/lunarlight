@@ -351,10 +351,10 @@ export function writtenUtc(moment: Date): string | undefined {
 }
 
 /** The most days, and the most seconds, a length counts: what a Rust `u32` holds. */
-const MOST = 4_294_967_295;
+const MOST_REACH = 4_294_967_295;
 
 /** The number `digits` writes, ASCII digits alone, at least one; nothing past `most`. */
-export function number(digits: string, most: number = MOST): number | undefined {
+export function number(digits: string, most: number = MOST_REACH): number | undefined {
     const value = Number(digits);
     return /^\d+$/u.test(digits) && value <= most ? value : undefined;
 }
@@ -370,7 +370,7 @@ const CLOCK: readonly (readonly [string, number])[] = [
 function counted(digits: string | undefined, size: number): number | undefined {
     // Digits past a double's are past the most either way.
     const value = Number(digits ?? '') * size;
-    return value > MOST ? undefined : value;
+    return value > MOST_REACH ? undefined : value;
 }
 
 /**
@@ -392,7 +392,7 @@ export class Duration {
 
     /** @throws {RangeError} where a count is not a whole number from 0 to what a `u32` holds */
     constructor(negative: boolean, days: number, seconds: number) {
-        if (!wholeWithin(days, 0, MOST) || !wholeWithin(seconds, 0, MOST)) {
+        if (!wholeWithin(days, 0, MOST_REACH) || !wholeWithin(seconds, 0, MOST_REACH)) {
             throw new RangeError('a length counts from 0 to 4294967295 days and seconds');
         }
         this.negative = negative && (days !== 0 || seconds !== 0);
@@ -431,7 +431,7 @@ export class Duration {
             const found = units.findIndex(([letter]) => letter === part.letter);
             const unit = units[found];
             const value = unit === undefined ? undefined : counted(part.whole, unit[1]);
-            if (value === undefined || total + value > MOST) {
+            if (value === undefined || total + value > MOST_REACH) {
                 return undefined;
             }
             units = units.slice(found + 1);
