@@ -225,7 +225,7 @@ fn an_answer_written_is_sent_under_the_keys_its_caller_keeps() {
     let step = IdempotencyKey::new("..").unwrap();
     assert_eq!(under(&[(parts[0], &step)]), (Kind::BadId, None));
     let many: Vec<IdempotencyKey> = (0..=ANSWER_PARTS)
-        .map(|index| IdempotencyKey::new(format!("app.{index}")).unwrap())
+        .map(|index| IdempotencyKey::new(&format!("app.{index}")).unwrap())
         .collect();
     let many: Vec<_> = many.iter().map(|key| (parts[0], key)).collect();
     assert_eq!(
