@@ -228,13 +228,13 @@ impl Named {
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = thrown_by_factories)]
-pub struct Unnamed(lunarlight_codegen::Unnamed);
+pub struct Unnamed(lunarlight_codegen::ScopeError);
 
 /// A source of nothing that gives no name, which PHP never makes of a final
 /// class of an extension with no constructor.
 impl Default for Unnamed {
     fn default() -> Self {
-        Self(lunarlight_codegen::Unnamed::Empty {
+        Self(lunarlight_codegen::ScopeError::Empty {
             source: String::new(),
         })
     }
@@ -282,7 +282,7 @@ impl Unnamed {
 
 impl Unnamed {
     /// The crate's refusal, to be thrown.
-    fn thrown(refusal: lunarlight_codegen::Unnamed) -> PhpException {
+    fn thrown(refusal: lunarlight_codegen::ScopeError) -> PhpException {
         super::thrown(refusal, Self)
     }
 }

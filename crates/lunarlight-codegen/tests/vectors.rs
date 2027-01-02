@@ -104,8 +104,8 @@
 #[cfg(test)]
 mod runner {
     use lunarlight_codegen::{
-        Casing, Collided, File, Generator, Indent, Language, Objects, Opened, Place, Quote, Scope,
-        Style, Unkept, Unnamed, Writer, inert, names, property, span,
+        Casing, Collided, File, GenerateError, Generator, Indent, Language, Objects, Opened, Place,
+        Quote, Scope, ScopeError, Style, Writer, inert, names, property, span,
     };
     use lunarlight_schema::{Limits, Model, Rest, Schema, Shape, Struct, Type};
     use lunarlight_testkit::vectors::Vector;
@@ -441,7 +441,7 @@ mod runner {
         json!({ "answers": answers })
     }
 
-    fn refused(unnamed: &Unnamed) -> Json {
+    fn refused(unnamed: &ScopeError) -> Json {
         json!({ "unnamed": {
             "kind": unnamed.kind(),
             "name": unnamed.name(),
@@ -602,10 +602,10 @@ mod runner {
         }
         let kept = match generator.kept(&model, grammar(generator.language())) {
             Ok(kept) => kept,
-            Err(Unkept::Collided(collided)) if input.collisions == Some(true) => {
+            Err(GenerateError::Collided(collided)) if input.collisions == Some(true) => {
                 return told(&collided);
             }
-            Err(Unkept::Unread(unread)) => panic!("{unread}"),
+            Err(GenerateError::Unread(unread)) => panic!("{unread}"),
             Err(refused) => return json!({ "error": refused.kind() }),
         };
         if generator.language() == Language::Rust {

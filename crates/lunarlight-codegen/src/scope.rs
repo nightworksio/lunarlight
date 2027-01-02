@@ -62,7 +62,7 @@ mod tests;
 ///   are handed to [`keeping`](Self::keeping).
 ///
 /// ```
-/// use lunarlight_codegen::{Casing, Language, Place, Scope, Unnamed};
+/// use lunarlight_codegen::{Casing, Language, Place, Scope, ScopeError};
 ///
 /// let mut scope = Scope::new(Language::Rust, Place::Member);
 /// let first = scope.numbered("user_id", Casing::Snake, "user-id")?;
@@ -75,7 +75,7 @@ mod tests;
 /// let kept = scope.reported("Type", Casing::Snake, "Type");
 /// assert_eq!(kept.unwrap_err().kind(), "reserved");
 /// assert_eq!(scope.reported("a.b", Casing::Snake, "a.b")?.name(), "a_b");
-/// # Ok::<(), Unnamed>(())
+/// # Ok::<(), ScopeError>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Scope {
@@ -194,26 +194,31 @@ impl Scope {
     ///
     /// # Errors
     ///
-    /// [`Unnamed::Empty`] for a name of nothing, [`Unnamed::Malformed`] for
+    /// [`ScopeError::Empty`] for a name of nothing, [`ScopeError::Malformed`] for
     /// one that holds anything but ASCII letters, digits and `_`, and for
     /// any in [`Casing::Kebab`], whose `-` no language takes in a name,
-    /// [`Unnamed::Full`] where the scope holds as many as it may, and
-    /// [`Unnamed::Long`] where the name written is longer than a name may
+    /// [`ScopeError::Full`] where the scope holds as many as it may, and
+    /// [`ScopeError::Long`] where the name written is longer than a name may
     /// be. Nothing is taken then.
-    pub fn numbered(&mut self, name: &str, casing: Casing, source: &str) -> Result<Named, Unnamed> {
+    pub fn numbered(
+        &mut self,
+        name: &str,
+        casing: Casing,
+        source: &str,
+    ) -> Result<Named, ScopeError> {
         written(name, source)?;
         if casing == Casing::Kebab {
-            return Err(Unnamed::malformed(name, source));
+            return Err(ScopeError::malformed(name, source));
         }
         if self.taken.len() >= self.names {
-            return Err(Unnamed::Full {
+            return Err(ScopeError::Full {
                 source: source.to_owned(),
                 most: self.names,
             });
         }
         let named = self.free(name, casing);
         if named.name.len() > self.length {
-            return Err(Unnamed::Long {
+            return Err(ScopeError::Long {
                 name: named.name,
                 source: source.to_owned(),
                 most: self.length,
@@ -238,21 +243,26 @@ impl Scope {
     ///
     /// The first of these that holds:
     ///
-    /// - [`Unnamed::Malformed`], with the character [`held`](Unnamed::held):
+    /// - [`ScopeError::Malformed`], with the character [`held`](ScopeError::held):
     ///   the text holds a letter, a number or a combining mark beyond
     ///   ASCII, which a name would leave out.
-    /// - [`Unnamed::Empty`]: the text has no word, so it gives no name.
-    /// - [`Unnamed::Malformed`]: the name starts with a digit, or is in
+    /// - [`ScopeError::Empty`]: the text has no word, so it gives no name.
+    /// - [`ScopeError::Malformed`]: the name starts with a digit, or is in
     ///   [`Casing::Kebab`], whose `-` no language takes in a name.
-    /// - [`Unnamed::Long`]: it is longer than a name may be.
-    /// - [`Unnamed::Reserved`]: the language keeps the word from the place,
+    /// - [`ScopeError::Long`]: it is longer than a name may be.
+    /// - [`ScopeError::Reserved`]: the language keeps the word from the place,
     ///   or the caller keeps it.
-    /// - [`Unnamed::Taken`]: another source has the name, and it is the
+    /// - [`ScopeError::Taken`]: another source has the name, and it is the
     ///   first that took it whatever was refused since.
-    /// - [`Unnamed::Full`]: the scope holds as many as it may.
-    pub fn reported(&mut self, text: &str, casing: Casing, source: &str) -> Result<Named, Unnamed> {
+    /// - [`ScopeError::Full`]: the scope holds as many as it may.
+    pub fn reported(
+        &mut self,
+        text: &str,
+        casing: Casing,
+        source: &str,
+    ) -> Result<Named, ScopeError> {
         if let Some(held) = held::held(text) {
-            return Err(Unnamed::Malformed {
+            return Err(ScopeError::Malformed {
                 name: text.to_owned(),
                 source: source.to_owned(),
                 held: Some(held),
@@ -260,15 +270,15 @@ impl Scope {
         }
         let name = casing.of(text);
         if name.is_empty() {
-            return Err(Unnamed::Empty {
+            return Err(ScopeError::Empty {
                 source: source.to_owned(),
             });
         }
         if casing == Casing::Kebab || name.starts_with(|first: char| first.is_ascii_digit()) {
-            return Err(Unnamed::malformed(&name, source));
+            return Err(ScopeError::malformed(&name, source));
         }
         if name.len() > self.length {
-            return Err(Unnamed::Long {
+            return Err(ScopeError::Long {
                 name,
                 source: source.to_owned(),
                 most: self.length,
@@ -276,20 +286,20 @@ impl Scope {
         }
         let key = self.key(&name);
         if self.language.is_reserved(&name, self.place) || self.kept.contains(&key) {
-            return Err(Unnamed::Reserved {
+            return Err(ScopeError::Reserved {
                 name,
                 source: source.to_owned(),
             });
         }
         if let Some(first) = self.taken.get(&key) {
-            return Err(Unnamed::Taken {
+            return Err(ScopeError::Taken {
                 name,
                 first: first.clone(),
                 source: source.to_owned(),
             });
         }
         if self.taken.len() >= self.names {
-            return Err(Unnamed::Full {
+            return Err(ScopeError::Full {
                 source: source.to_owned(),
                 most: self.names,
             });
@@ -358,9 +368,9 @@ impl Scope {
 
 /// Refuses a `name` that is nothing, or that holds anything but ASCII
 /// letters, digits and `_`.
-fn written(name: &str, source: &str) -> Result<(), Unnamed> {
+fn written(name: &str, source: &str) -> Result<(), ScopeError> {
     if name.is_empty() {
-        return Err(Unnamed::Empty {
+        return Err(ScopeError::Empty {
             source: source.to_owned(),
         });
     }
@@ -370,7 +380,7 @@ fn written(name: &str, source: &str) -> Result<(), Unnamed> {
     {
         Ok(())
     } else {
-        Err(Unnamed::malformed(name, source))
+        Err(ScopeError::malformed(name, source))
     }
 }
 
@@ -415,7 +425,7 @@ impl Named {
 /// Why a [`Scope`] takes no name for a source.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Unnamed {
+pub enum ScopeError {
     /// The source gives a name of nothing: it holds no word to name it by.
     Empty {
         /// The text that gives no name.
@@ -470,7 +480,7 @@ pub enum Unnamed {
     },
 }
 
-impl Unnamed {
+impl ScopeError {
     /// That `name`, which `source` gives, is no name.
     fn malformed(name: &str, source: &str) -> Self {
         Self::Malformed {
@@ -552,7 +562,7 @@ impl Unnamed {
     }
 }
 
-impl fmt::Display for Unnamed {
+impl fmt::Display for ScopeError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Empty { source } => write!(formatter, "`{source}` gives no name"),
@@ -596,4 +606,4 @@ impl fmt::Display for Unnamed {
     }
 }
 
-impl std::error::Error for Unnamed {}
+impl std::error::Error for ScopeError {}

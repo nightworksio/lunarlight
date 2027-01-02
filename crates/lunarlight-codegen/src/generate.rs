@@ -169,7 +169,7 @@ pub struct Generator {
 impl Generator {
     /// Each language it writes types in, in the order of their names. Of
     /// any other it writes no file: [`files`](Self::files) is
-    /// [`Unkept::Unwritten`].
+    /// [`GenerateError::Unwritten`].
     pub const LANGUAGES: [Language; 4] = [
         Language::Php,
         Language::Python,
@@ -441,13 +441,13 @@ impl Generator {
     ///
     /// # Errors
     ///
-    /// [`Unkept::Unwritten`] where the language is none of
-    /// [`LANGUAGES`](Self::LANGUAGES). [`Unkept::Collided`] where it writes
+    /// [`GenerateError::Unwritten`] where the language is none of
+    /// [`LANGUAGES`](Self::LANGUAGES). [`GenerateError::Collided`] where it writes
     /// two names of the model alike, with every such two, unless this
-    /// generator is [`numbered`](Self::numbered), and [`Unkept::Shown`] where
+    /// generator is [`numbered`](Self::numbered), and [`GenerateError::Shown`] where
     /// it writes [`shapes`](Self::shapes) and the model holds a secret, which
     /// Python's may by [`shapes_with_secrets`](Self::shapes_with_secrets).
-    pub fn files(&self, model: &Model) -> Result<Vec<File>, Unkept> {
+    pub fn files(&self, model: &Model) -> Result<Vec<File>, GenerateError> {
         let write: fn(&Self, Plan, bool) -> Vec<File> = match self.language {
             Language::Rust => |asked, plan, _| rust::files(&plan, asked.styled),
             Language::TypeScript => |_, plan, _| typescript::files(&plan),
@@ -461,7 +461,7 @@ impl Generator {
             },
             Language::Python => |_, plan, shaped| python::files(plan, shaped),
             unwritten @ (Language::Go | Language::Java | Language::Swift) => {
-                return Err(Unkept::Unwritten(unwritten));
+                return Err(GenerateError::Unwritten(unwritten));
             }
         };
         let shaped = matches!(self.language, Language::Php | Language::Python);
@@ -493,14 +493,14 @@ impl Generator {
     ///
     /// # Errors
     ///
-    /// [`Unkept`] as [`files`](Self::files) refuses a model, and
-    /// [`Unkept::Unread`] for the first file `grammar` does not read, with
+    /// [`GenerateError`] as [`files`](Self::files) refuses a model, and
+    /// [`GenerateError::Unread`] for the first file `grammar` does not read, with
     /// what it says of it.
     pub fn kept(
         &self,
         model: &Model,
         mut grammar: impl FnMut(&File) -> Result<(), String>,
-    ) -> Result<Vec<File>, Unkept> {
+    ) -> Result<Vec<File>, GenerateError> {
         let files = self.files(model)?;
         for file in &files {
             grammar(file).map_err(|reason| Unread::new(&file.path, &reason))?;
@@ -539,7 +539,7 @@ impl File {
 /// Why a [`Generator`] gives no file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Unkept {
+pub enum GenerateError {
     /// The language is one no types are written in, so none are:
     /// [`Generator::LANGUAGES`] has those that are.
     Unwritten(Language),
@@ -552,7 +552,7 @@ pub enum Unkept {
     Unread(Unread),
 }
 
-impl Unkept {
+impl GenerateError {
     /// Its kind, `unwritten`, `collided`, `shown` or `unread`.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
@@ -565,7 +565,7 @@ impl Unkept {
     }
 }
 
-impl fmt::Display for Unkept {
+impl fmt::Display for GenerateError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Unwritten(language) => {
@@ -578,21 +578,21 @@ impl fmt::Display for Unkept {
     }
 }
 
-impl std::error::Error for Unkept {}
+impl std::error::Error for GenerateError {}
 
-impl From<Collided> for Unkept {
+impl From<Collided> for GenerateError {
     fn from(collided: Collided) -> Self {
         Self::Collided(collided)
     }
 }
 
-impl From<Shown> for Unkept {
+impl From<Shown> for GenerateError {
     fn from(shown: Shown) -> Self {
         Self::Shown(shown)
     }
 }
 
-impl From<Unread> for Unkept {
+impl From<Unread> for GenerateError {
     fn from(unread: Unread) -> Self {
         Self::Unread(unread)
     }
