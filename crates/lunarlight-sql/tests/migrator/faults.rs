@@ -699,3 +699,50 @@ async fn a_row_begun_whose_record_cannot_be_read_after_is_unreached_by_its_write
         assert_eq!(tables(&sqlite).await, Vec::<String>::new(), "kept: {keeps}");
     }
 }
+
+/// A database that answers nothing more once a migration was recorded as done.
+struct Finishing<'a> {
+    sqlite: &'a SqliteSql,
+    finished: AtomicBool,
+}
+
+impl Sql for Finishing<'_> {
+    fn dialect(&self) -> Dialect {
+        Dialect::Sqlite
+    }
+
+    fn transaction(
+        &self,
+        statements: Vec<Statement>,
+    ) -> impl Future<Output = Result<Vec<Answer>, StoreError>> + Send {
+        let finishes = statements
+            .last()
+            .is_some_and(|last| last.sql.starts_with("UPDATE lunarlight_sql_migrations"));
+        async move {
+            if self.finished.load(Ordering::SeqCst) {
+                return Err(StoreError::unavailable("the connection is gone"));
+            }
+            let answers = self.sqlite.transaction(statements).await;
+            self.finished.store(finishes, Ordering::SeqCst);
+            answers
+        }
+    }
+}
+
+/// The write that records a migration as done says so itself: a record that
+/// cannot be read after it makes no failure of one that ran.
+#[tokio::test]
+async fn a_migration_recorded_as_done_is_done_though_its_record_cannot_be_read_after() {
+    let (sqlite, timer) = (database().await, Passing::default());
+    let finishing = Finishing {
+        sqlite: &sqlite,
+        finished: AtomicBool::new(false),
+    };
+    let runner = migrator(&finishing, &sqlite, &timer, "web-1").ddl(Ddl::Kept);
+    assert_eq!(
+        runner.run(&list(&[NOTES])).await,
+        Ok(Migrated::new(applied(&[(1, "notes")]), 0))
+    );
+    assert_eq!(recorded(&sqlite).await, [(1, "done".to_owned())]);
+    assert_eq!(tables(&sqlite).await, ["notes"]);
+}
