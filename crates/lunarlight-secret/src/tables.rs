@@ -20,8 +20,8 @@ use serde_json::json;
 use crate::secret::{NAMED, REDACTED, REDACTED_PREFIX, STAND_IN};
 use crate::testing::JWT_PIECES;
 use lunarlight_withheld::tables::{
-    COMMIT, COMMIT_WORDS, JOINTS, KEY_LENGTH, KEY_NAMES, MOST_NUMBER, SECRET_HEADERS,
-    SEGMENT_WORDS, SHORT,
+    COMMIT, COMMIT_WORDS, JOINTS, KEY_LENGTH, KEY_NAMES, MOST_NUMBER, MOST_SHORT_CHARS,
+    SECRET_HEADERS, SEGMENT_WORDS,
 };
 use lunarlight_withheld::{
     ACCOUNT_WORDS, CREDENTIAL_WORDS, JWT, KEY_KINDED, KEY_PREFIXES, WHOLE_WORDS, key_pattern,
@@ -60,7 +60,7 @@ fn the_tables_are_the_constants() {
                 "COMMIT": COMMIT,
                 "JOINTS": String::from_iter(JOINTS),
                 "MOST_NUMBER": MOST_NUMBER,
-                "SHORT": SHORT,
+                "SHORT": MOST_SHORT_CHARS,
             },
             "KEY_KINDED": KEY_KINDED,
             "KEY_PATTERNS": KEY_PREFIXES
