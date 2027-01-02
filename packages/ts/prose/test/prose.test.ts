@@ -41,6 +41,7 @@ import {
     signals,
 } from '../src/regex.ts';
 import { written } from './answer.ts';
+import { quick } from '../../tools/quick.ts';
 
 /** What `text` is, as a vector writes it, by the thresholds a reader starts with or `thresholds`. */
 function of(text: string, thresholds?: Partial<Thresholds>): string {
@@ -891,4 +892,9 @@ test('an identifier is two words joined in one style', () => {
         '\u{e9}_a',
     ];
     expect(none.filter((text) => style(text) !== undefined)).toEqual([]);
+});
+
+test('a run of a million letters is read once', () => {
+    const run = 'y'.repeat(quick(1_000_000, 1000));
+    expect(runsOf(`${run}-`)).toEqual([run, '-']);
 });

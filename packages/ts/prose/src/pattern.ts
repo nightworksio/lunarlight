@@ -177,16 +177,18 @@ interface Fields {
  * character alone.
  */
 export function runsOf(text: string): string[] {
-    const runs: string[] = [];
+    const starts: number[] = [];
+    let at = 0;
+    let before = '';
     for (const character of text) {
-        const before = runs.at(-1) ?? '';
-        if (LETTERS.includes(character) && before.includes(character)) {
-            runs.splice(-1, 1, before + character);
-        } else {
-            runs.push(character);
+        // A run is cut from the text once, where it ends, however long it is.
+        if (character !== before || !LETTERS.includes(character)) {
+            starts.push(at);
         }
+        before = character;
+        at += character.length;
     }
-    return runs;
+    return starts.map((start, next) => text.slice(start, starts[next + 1]));
 }
 
 /**
