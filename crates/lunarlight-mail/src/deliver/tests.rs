@@ -179,6 +179,7 @@ fn the_greeting_waits_from_the_dial_so_a_dial_that_never_ends_ends_too() {
     assert_eq!(error.unanswered(), Some(UnansweredKind::TimedOut));
     assert_eq!(error.stage(), Some(Stage::Greeting));
     assert_eq!(took, SECOND * 30);
+    assert_eq!(dialer.finish(), Ok(()));
 }
 
 #[test]
@@ -213,7 +214,7 @@ fn a_reply_waits_from_when_the_client_spoke_across_every_read_of_it() {
         .answers("250 smtp.example.org\r\n")
         .expects("MAIL FROM:<releases@example.org>\r\n")
         .answers_at("250 2.1.0", MINUTE * 3, &timer)
-        .answers_at(" ok\r\n", MINUTE * 6, &timer);
+        .silent();
     let dialer = ScriptedDialer::default().opening(&tls(), stream);
     let work = deliver(
         &dialer,
@@ -231,6 +232,7 @@ fn a_reply_waits_from_when_the_client_spoke_across_every_read_of_it() {
         clock.now().duration_since(Timestamp::UNIX_EPOCH),
         jiff::SignedDuration::from_mins(5)
     );
+    assert_eq!(dialer.finish(), Ok(()));
 }
 
 #[test]
@@ -395,6 +397,7 @@ fn a_connection_closed_before_its_reply_is_broken() {
         "the server closed the connection before its reply"
     );
     assert_eq!(dialer.transcript().last().unwrap(), "CLOSE");
+    assert_eq!(dialer.finish(), Ok(()));
 }
 
 #[test]
@@ -446,6 +449,11 @@ fn bytes_received_ahead_of_tls_in_a_read_of_their_own_are_refused_by_the_connect
     assert_eq!(error.unanswered(), Some(UnansweredKind::Broken));
     assert_eq!(error.stage(), Some(Stage::StartTls));
     assert_eq!(dialer.transcript().last().unwrap(), "CLOSE");
+    // What came ahead is refused unread, and is all that is left.
+    assert_eq!(
+        dialer.finish().unwrap_err().to_string(),
+        "what was asked is not what was scripted\n- scripted, and not asked: S: 250 injected"
+    );
 }
 
 #[test]
@@ -497,6 +505,7 @@ fn quit_and_the_close_are_given_up_on_together_after_the_wait_for_quit() {
     let (outcome, took) = delivered(&dialer, 465, sending(Opening::Tls), waits);
     assert!(outcome.unwrap_err().transient());
     assert_eq!(took, SECOND * 7);
+    assert_eq!(dialer.finish(), Ok(()));
 }
 
 #[test]
@@ -527,6 +536,7 @@ fn a_place_that_cannot_be_reached_or_is_no_place_is_unanswered_before_any_stage(
         assert!(!error.to_string().contains("not a host"));
     }
     assert_eq!(dialer.dialed(), []);
+    assert_eq!(dialer.finish(), Ok(()));
 }
 
 #[test]
@@ -642,6 +652,7 @@ fn a_message_is_written_a_block_at_a_time_each_within_its_wait() {
     assert_eq!(error.unanswered(), Some(UnansweredKind::TimedOut));
     assert!(!error.perhaps_delivered());
     assert_eq!(took, SECOND * 9);
+    assert_eq!(dialer.dialer.finish(), Ok(()));
 }
 
 #[test]
@@ -727,6 +738,7 @@ fn a_delivery_can_be_handed_to_another_thread() {
         &clock,
         &timer,
     )));
+    assert_eq!(dialer.finish(), Ok(()));
 }
 
 /// A dialogue that signs in with a password bound to `hosts`.
@@ -757,6 +769,7 @@ fn a_bound_credential_signs_in_to_no_other_host() {
         let (outcome, took) = delivered(&dialer, 465, dialogue, Waits::default());
         assert_eq!(took, Duration::ZERO);
         assert!(dialer.transcript().is_empty(), "{dialer:?}");
+        assert_eq!(dialer.finish(), Ok(()));
         let error = outcome.clone().unwrap_err();
         assert_eq!(error.unanswered(), Some(UnansweredKind::Refused));
         assert_eq!(
@@ -771,8 +784,8 @@ fn a_bound_credential_signs_in_to_no_other_host() {
 }
 
 /// A connection that stays plain is no place for a credential bound to
-/// TLS, though the dialogue allows cleartext; one whose binding takes a
-/// plain connection is dialed.
+/// TLS, though the dialogue allows cleartext, and nothing is dialed; one
+/// whose binding takes a plain connection is dialed.
 #[test]
 fn a_bound_credential_is_not_written_to_a_plain_connection() {
     let dialer = ScriptedDialer::default();
@@ -780,28 +793,32 @@ fn a_bound_credential_is_not_written_to_a_plain_connection() {
     let (outcome, _) = delivered(&dialer, 25, dialogue, Waits::default());
     let refused = misdirected(outcome).unwrap();
     assert_eq!(refused.0, "plain");
+    assert_eq!(dialer.finish(), Ok(()));
 
     let password: Secret<String> = Secret::named("PASSWORD", "secret".to_owned());
     let taking = lunarlight_secret::Bound::new([HOST]).unwrap().over_plain();
     let auth = Auth::plain("sender", password.bound_to(taking)).unwrap();
     let dialogue = sending(Opening::Plain).signing_in(auth).cleartext_allowed();
+    let dialer = ScriptedDialer::default().unreached(&plain(25));
     let (outcome, _) = delivered(&dialer, 25, dialogue, Waits::default());
     assert_eq!(misdirected(outcome), None);
+    assert_eq!(dialer.finish(), Ok(()));
 }
 
 /// To its own host the dial is made, by TLS or turned to it: the dialer
-/// here opens nothing, so what ends the delivery is the dialer's word.
+/// here reaches nothing, so what ends the delivery is the dialer's word.
 #[test]
 fn a_bound_credential_signs_in_to_its_host() {
-    for opening in [Opening::Tls, Opening::StartTls] {
-        let dialer = ScriptedDialer::default();
+    for (opening, dial) in [(Opening::Tls, tls()), (Opening::StartTls, plain(465))] {
+        let dialer = ScriptedDialer::default().unreached(&dial);
         let dialogue = bound_to(&[HOST, "mail.example.org"], opening);
         let (outcome, _) = delivered(&dialer, 465, dialogue, Waits::default());
-        assert_eq!(dialer.transcript().len(), 1, "{dialer:?}");
+        assert_eq!(dialer.finish(), Ok(()));
         assert_eq!(misdirected(outcome), None);
     }
     // And a credential bound to nothing goes where it is sent.
-    let dialer = ScriptedDialer::default();
+    let dialer = ScriptedDialer::default().unreached(&tls());
     let (outcome, _) = delivered(&dialer, 465, signing_in(Opening::Tls), Waits::default());
     assert_eq!(misdirected(outcome), None);
+    assert_eq!(dialer.finish(), Ok(()));
 }
