@@ -23,11 +23,12 @@ target="${PWD}/target"
 
 # From inside the workspace, by its own cargo configuration.
 checked() {
-  if [[ "$1" == bindings/php ]]; then
+  local workspace="$1"
+  if [[ "$workspace" == bindings/php ]]; then
     needs_php_config
     finds_libclang
   fi
-  cd "$1"
+  cd "$workspace"
   cargo check --workspace --all-targets --all-features --locked --keep-going --target-dir "$target"
 }
 

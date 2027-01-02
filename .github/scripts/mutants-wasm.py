@@ -157,6 +157,20 @@ def mutated() -> str:
     return run.stdout
 
 
+def untested(held: list[tuple[str, int, int]], lines: set[int]) -> list[tuple[str, int]]:
+    """The functions of a file, `held` as `functions` names them, with no
+    mutant on its `lines`, and the line each starts on."""
+    found = []
+    for name, first, last in held:
+        # A mutant within a function that is in another is the inner one's
+        # alone.
+        inner = [(a, b) for _, a, b in held if first < a and b < last]
+        own = any(first <= line <= last and not any(a <= line <= b for a, b in inner) for line in lines)
+        if not own and not (name == "new" and lines):
+            found.append((name, first))
+    return found
+
+
 def unmutated(listed: list[dict], mutants: str, root: pathlib.Path = ROOT) -> list[str]:
     """What is wrong with the functions of the files of `listed` that have
     none of `mutants`, a mutant to a line as cargo-mutants lists them."""
@@ -170,15 +184,7 @@ def unmutated(listed: list[dict], mutants: str, root: pathlib.Path = ROOT) -> li
         reasons = {name for given in crate.get("unmutated", []) for name in given["functions"]}
         used = set()
         for file in crate["files"]:
-            held = functions((root / file).read_text())
-            for name, first, last in held:
-                # A mutant within a function that is in another is the
-                # inner one's alone.
-                inner = [(a, b) for _, a, b in held if first < a and b < last]
-                own = any(first <= line <= last and not any(a <= line <= b for a, b in inner)
-                          for line in lines.get(file, ()))
-                if own or (name == "new" and lines.get(file)):
-                    continue
+            for name, first in untested(functions((root / file).read_text()), lines.get(file, set())):
                 if f"{file}:{name}" in reasons:
                     used.add(f"{file}:{name}")
                 else:

@@ -54,6 +54,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 LOCK = "Cargo.lock"
 MANIFEST = "Cargo.toml"
 STANDALONE = "standalone/"
+VECTORS = "vectors/"
 
 # The crates .cargo/mutants-wasm.toml lists, by the host their tests run in.
 _listed = importlib.util.spec_from_file_location("mutants_wasm", pathlib.Path(__file__).with_name("mutants-wasm.py"))
@@ -328,7 +329,7 @@ def suites(reach: Reach, root: pathlib.Path, hosts: set[str], core: set[str]) ->
         "vectors": reach.vectors or reach.all("vectors"),
         "ts": reach.ts or reach.all("ts") or under(reach, "packages/ts/"),
         "auth": reach.all("ts") or "auth" in reach.ts,
-        "wasmtime": wasmtime & reach.crates or under(reach, "vectors/"),
+        "wasmtime": wasmtime & reach.crates or under(reach, VECTORS),
         "moth-hosts": hosts & reach.crates or under(reach, STANDALONE),
         # What main runs of a binding on every push, a pull request runs of
         # each change to what it is built from, so none lands unread.
@@ -343,7 +344,7 @@ def suites(reach: Reach, root: pathlib.Path, hosts: set[str], core: set[str]) ->
         "c": under(reach, "packages/swift/", *answered(root, "packages/swift")),
         "jvm": under(reach, "packages/jvm/", *answered(root, "packages/jvm")),
         # The extension answers every component's vectors.
-        "php": carried(reach, root, php) or under(reach, "vectors/"),
+        "php": carried(reach, root, php) or under(reach, VECTORS),
         "python": carried(reach, root, python) or under(reach, *answered(root, "packages/python")),
     }
     found = {suite for suite, held in holds.items() if held}
@@ -409,7 +410,7 @@ def alters(statuses: str, root: pathlib.Path) -> list[str]:
     adapters and the bindings, which depend on the crate, test by it as well."""
     changes = (line.split("\t", 1) for line in statuses.splitlines())
     paths = [path for status, path in changes if not (status == "A" and ADDS.fullmatch(path))]
-    crates = {directory(f"lunarlight-{path.split('/')[1]}") for path in paths if path.startswith("vectors/")}
+    crates = {directory(f"lunarlight-{path.split('/')[1]}") for path in paths if path.startswith(VECTORS)}
     return [*paths, *(f"{crate}/{MANIFEST}" for crate in sorted(crates) if (root / crate).is_dir())]
 
 

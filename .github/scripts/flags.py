@@ -127,6 +127,19 @@ def sets_refused(mutants: str, env: dict, selected: pathlib.Path) -> list[str]:
     return problems
 
 
+def features_refused() -> list[str]:
+    """What cargo-hack refuses of each features step. It names the commands
+    it would run, and runs none."""
+    problems = []
+    for script in FEATURES:
+        argv = hack_features(ROOT, script)
+        said = ask_mutants(["cargo", "hack", *argv, "--print-command-list"], ROOT, dict(os.environ))
+        print(f"flags: cargo hack {' '.join(argv)} ({script}): {said or 'taken'}")
+        if said:
+            problems.append(f"cargo-hack refuses {script}'s {' '.join(argv)}: {said}")
+    return problems
+
+
 def main() -> int:
     problems = []
     with tempfile.TemporaryDirectory() as temp:
@@ -174,13 +187,7 @@ def main() -> int:
             print(f"flags: cargo mutants {' '.join(argv)} (standalone.sh {name}): {said or 'taken'}")
             if said:
                 problems.append(f"cargo-mutants refuses standalone.sh's {' '.join(argv)} in {name}: {said}")
-    # cargo hack names the commands it would run, and runs none.
-    for script in FEATURES:
-        argv = hack_features(ROOT, script)
-        said = ask_mutants(["cargo", "hack", *argv, "--print-command-list"], ROOT, dict(os.environ))
-        print(f"flags: cargo hack {' '.join(argv)} ({script}): {said or 'taken'}")
-        if said:
-            problems.append(f"cargo-hack refuses {script}'s {' '.join(argv)}: {said}")
+    problems += features_refused()
     for problem in problems:
         print(f"::error::{problem}")
     return 1 if problems else 0

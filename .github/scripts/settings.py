@@ -48,8 +48,8 @@ def environments(workflow: str) -> set[str]:
     """The environments the jobs of a workflow's text name, one for each name
     of the matrix where a job's is of its matrix."""
     found: set[str] = set()
-    for job in re.split(r"(?m)^  (?=[\w-]+:\n)", workflow):
-        for name in re.findall(r"(?m)^    environment: (.+)$", job):
+    for job in re.split(r"(?m)^ {2}(?=[\w-]+:\n)", workflow):
+        for name in re.findall(r"(?m)^ {4}environment: (.+)$", job):
             matrix = re.search(r"\$\{\{ matrix\.([\w-]+) \}\}", name)
             if matrix is None:
                 found.add(name.strip())
@@ -89,9 +89,9 @@ def loose(rulesets: list[dict]) -> list[str]:
         named = ruleset.get("conditions", {}).get("ref_name", {})
         if ruleset.get("target") != "tag" or ruleset.get("enforcement") != "active" or named.get("exclude"):
             continue
-        for tag, rules in kept.items():
+        for tag in TAGS:
             if {f"refs/tags/{tag}", "~ALL"} & set(named.get("include", [])):
-                rules |= {rule["type"] for rule in ruleset.get("rules", [])}
+                kept[tag] |= {rule["type"] for rule in ruleset.get("rules", [])}
     return [f"no ruleset keeps the tags `{tag}` from {', '.join(sorted(KEPT - rules))}"
             for tag, rules in kept.items() if KEPT - rules]
 

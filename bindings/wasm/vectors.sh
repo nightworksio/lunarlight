@@ -59,7 +59,8 @@ budget() {
 letters="$(sed -n 's/^\(Alphabetic .\{40\}\).*/\1/p' crates/lunarlight-unicode/data/alphabetic.txt)"
 [[ -n "$letters" ]]
 withholds() {
-  LC_ALL=C grep -a -q -F -e "$letters" "$1"
+  local module="$1"
+  LC_ALL=C grep -a -q -F -e "$letters" "$module"
 }
 
 workerd=()
@@ -106,6 +107,7 @@ for features in openid redact webhook webhook-id-token webhook-sign statement se
         echo "wasm ${features}: lunarlight-withheld is not found in it, so no module is known to be without: where it quotes nobody, make an engine that carries it the control, redact most likely, and where it does, mend how withholds looks for it" >&2
         failed=1
       fi ;;
+    *) ;;
   esac
   # A part of an engine that answers vectors of its own, as webhook-id-token
   # does, is run through with every vector of its engine, which the build

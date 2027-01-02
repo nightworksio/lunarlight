@@ -43,6 +43,7 @@ NAMED = ("glob", "ident", "ip", "locale", "messageformat", "redact", "schedule",
          "version", "webauthn", "webhook")
 VERSION = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-pre\.([1-9]\d*)", re.ASCII)
 SUMS = "SHA256SUMS"
+TARBALLS = "*.tgz"
 
 
 def manifests() -> dict[str, pathlib.Path]:
@@ -82,7 +83,7 @@ def prepare(version: str) -> int:
         raise npm.Stop(f"{version} is no version X.Y.Z-pre.N")
     for name, manifest in manifests().items():
         old = json.loads(manifest.read_text())["version"]
-        text, times = re.subn(r'(?m)^  "version": "[^"]*"', f'  "version": "{version}"', manifest.read_text())
+        text, times = re.subn(r'(?m)^ {2}"version": "[^"]*"', f'  "version": "{version}"', manifest.read_text())
         if times != 1:
             raise npm.Stop(f"{name} says its version {times} times")
         manifest.write_text(text)
@@ -100,11 +101,11 @@ def pack(directory: str) -> int:
     out.mkdir(parents=True, exist_ok=True)
     lines = []
     for package in taken():
-        before = set(out.glob("*.tgz"))
+        before = set(out.glob(TARBALLS))
         subprocess.run([sys.executable, str(npm.SCRIPTS / "licences.py"), "put", str(package)], check=True)
         if npm.ran(["pnpm", "pack", "--pack-destination", str(out)], cwd=package).returncode != 0:
             raise npm.Stop(f"{package.name} cannot be packed")
-        packed = set(out.glob("*.tgz")) - before
+        packed = set(out.glob(TARBALLS)) - before
         if len(packed) != 1:
             raise npm.Stop(f"{package.name} was packed into {len(packed)} tarballs")
         tarball = packed.pop()
@@ -129,7 +130,7 @@ def summed(directory: pathlib.Path) -> list[pathlib.Path]:
                 or hashlib.sha256(tarball.read_bytes()).hexdigest() != sha256:
             raise npm.Stop(f"{name} is not the tarball {SUMS} names")
         found.append(tarball)
-    if not found or set(found) != set(directory.glob("*.tgz")):
+    if not found or set(found) != set(directory.glob(TARBALLS)):
         raise npm.Stop(f"{directory} holds other tarballs than {SUMS} names")
     return found
 

@@ -31,9 +31,9 @@ try() {
 # passed <name>: whether neither a check of that name nor one of its parts,
 # `<name>, <part>`, failed: what a later one that needs it asks first.
 passed() {
-  local each
+  local name="$1" each
   for each in ${failed[@]+"${failed[@]}"}; do
-    if [[ "$each" == "$1" || "$each" == "$1, "* ]]; then
+    if [[ "$each" == "$name" || "$each" == "$name, "* ]]; then
       return 1
     fi
   done

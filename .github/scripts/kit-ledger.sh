@@ -128,7 +128,8 @@ borrowed() {
 # Whether each workflow of another repository that both a run and this one
 # called was at one commit. A nightly run calls others than a push's does.
 elsewhere() {
-  jq -ne --argjson theirs "$1" --argjson ours "$ours" \
+  local theirs="$1"
+  jq -ne --argjson theirs "$theirs" --argjson ours "$ours" \
     '[$theirs[] as [$path, $sha] | $ours[] | select(.[0] == $path and .[1] != $sha)] == []' > /dev/null
 }
 

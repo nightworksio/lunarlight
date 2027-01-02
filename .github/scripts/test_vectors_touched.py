@@ -146,12 +146,13 @@ class Repository(unittest.TestCase):
         self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", message)
         return self.git("rev-parse", "HEAD")
 
-    def touched(self) -> tuple[subprocess.CompletedProcess, str]:
-        waived = self.root / "waived"
-        run = subprocess.run(["bash", str(self.root / ".github/scripts/vectors-touched.sh"), self.base],
-                             capture_output=True, text=True, check=False,
-                             env={**os.environ, **ISOLATED, "WAIVED": str(waived)})
-        return run, waived.read_text()
+
+def touched(case: Repository) -> tuple[subprocess.CompletedProcess, str]:
+    waived = case.root / "waived"
+    run = subprocess.run(["bash", str(case.root / ".github/scripts/vectors-touched.sh"), case.base],
+                         capture_output=True, text=True, check=False,
+                         env={**os.environ, **ISOLATED, "WAIVED": str(waived)})
+    return run, waived.read_text()
 
 
 WAIVER = "fix(config): x\n\nVectors: unchanged (config), a name inside"
@@ -161,7 +162,7 @@ class Touched(Repository):
     def test_a_typescript_engine_s_change_asks_for_its_vectors(self):
         self.write("packages/ts/config/src/index.ts", "b\n")
         self.commit("fix(ts-config): x")
-        run, waived = self.touched()
+        run, waived = touched(self)
         self.assertEqual(run.returncode, 1)
         self.assertIn("vectors-touched: packages/ts/config/src changed since", run.stderr)
         self.assertEqual(waived, "")
@@ -171,14 +172,14 @@ class Touched(Repository):
         self.write("crates/lunarlight-config/src/lib.rs", "b\n")
         self.write("vectors/config/b.json", "{}\n")
         self.commit("fix(config): x")
-        run, waived = self.touched()
+        run, waived = touched(self)
         self.assertEqual((run.returncode, run.stderr, waived), (0, "", ""))
 
     def test_a_crate_passed_by_its_waiver_alone_is_written_for_its_mutants(self):
         self.write("crates/lunarlight-config/src/lib.rs", "b\n")
         self.write("packages/ts/config/src/index.ts", "b\n")
         self.commit(WAIVER)
-        run, waived = self.touched()
+        run, waived = touched(self)
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertIn("crates/lunarlight-config/src packages/ts/config/src changed without vectors/config/", run.stdout)
         self.assertEqual(waived, "lunarlight-config\n")
@@ -190,7 +191,7 @@ class Touched(Repository):
     def test_a_waived_typescript_change_alone_has_no_crate_to_mutate(self):
         self.write("packages/ts/config/src/index.ts", "b\n")
         self.commit(WAIVER)
-        run, waived = self.touched()
+        run, waived = touched(self)
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertEqual(waived, "")
 

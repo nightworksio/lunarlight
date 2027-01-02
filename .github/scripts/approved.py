@@ -29,6 +29,7 @@ import json
 import os
 import subprocess
 import sys
+from typing import Any
 
 WORKFLOW = ".github/workflows/release.yml"
 # The environments a later job goes on with the approval of, each with its
@@ -41,7 +42,7 @@ class Refused(Exception):
     """GitHub did not answer."""
 
 
-def asked(path: str) -> object:
+def asked(path: str) -> Any:
     done = subprocess.run(["gh", "api", f"repos/{os.environ['GITHUB_REPOSITORY']}/{path}"], capture_output=True,
                           text=True, check=False)
     if done.returncode != 0:

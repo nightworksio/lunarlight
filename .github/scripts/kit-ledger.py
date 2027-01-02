@@ -93,6 +93,8 @@ CAP = shards.PER_SHARD * shards.MOST
 # What `settle` names in the log and the summary, the rest in the backlog
 # artifact.
 SHOWN = 50
+# The file of a selection that names the mutants taken.
+SELECTED = "selected.txt"
 NAME = re.compile(r"^(?P<file>[^:]+):(?P<line>\d+):(?P<column>\d+): (?P<what>.+)$")
 # What cargo-mutants' regular expressions read as other than itself.
 META = set("\\.+*?()|[]{}^$#&-~")
@@ -231,7 +233,7 @@ def plan(ledger: pathlib.Path, own: list[str], every: list[str], out: pathlib.Pa
     left = [name for name in own if name not in checked]
     wanted = unique([*left, *carried])
     out.mkdir(parents=True, exist_ok=True)
-    (out / "selected.txt").write_text("".join(f"{name}\n" for name in wanted[:cap]))
+    (out / SELECTED).write_text("".join(f"{name}\n" for name in wanted[:cap]))
     (out / "carried.txt").write_text("".join(f"{name}\n" for name in wanted[cap:]))
     before = len(names(ledger / "backlog" / "backlog.txt"))
     return (f"kit-ledger: {len(own)} mutants of the change, {len(own) - len(left)} of them proven by "
@@ -283,7 +285,7 @@ def why(name: str, found: dict[str, set[str]], carried: list[str]) -> str:
 
 def settle(selection: pathlib.Path, results: pathlib.Path, out: pathlib.Path, said: list[str],
            cap: int = CAP) -> int:
-    selected, carried = names(selection / "selected.txt"), names(selection / "carried.txt")
+    selected, carried = names(selection / SELECTED), names(selection / "carried.txt")
     found = outcomes(results)
     proven = found["caught"] | found["unviable"]
     left = unique([name for name in selected if name not in proven] + carried)
@@ -319,7 +321,8 @@ def settle(selection: pathlib.Path, results: pathlib.Path, out: pathlib.Path, sa
     rows = "".join(f"| {told} | {BASELINE} |\n" for told in together)
     rows += "".join(f"| `{name}` | {reasons[name]} |\n" for name in alone[:SHOWN])
     more = f"\nAnd {len(alone) - SHOWN} more, in the ledger artifact.\n" if len(alone) > SHOWN else ""
-    bound = f"**{held}{', more than a push proves' if over else ''}.**\n\n" if left else ""
+    past = ", more than a push proves" if over else ""
+    bound = f"**{held}{past}.**\n\n" if left else ""
     summary(f"### Mutants\n\n{bound}{line}.\n\n" + (f"| Mutant | Why |\n| --- | --- |\n{rows}{more}" if left else ""))
     for told in together:
         print(f"::error::{escaped(told)}")
@@ -397,7 +400,7 @@ def main(argv: list[str]) -> int:
                 pathlib.Path(out).parent.mkdir(parents=True, exist_ok=True)
                 proven = found["caught"] | found["unviable"]
                 for each in selection:
-                    proven &= set(names(pathlib.Path(each) / "selected.txt"))
+                    proven &= set(names(pathlib.Path(each) / SELECTED))
                 pathlib.Path(out).write_text("".join(f"{name}\n" for name in sorted(proven)))
                 return 0
             case ["regexes", listed]:

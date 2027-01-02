@@ -303,28 +303,36 @@ class Stepping:
         if outcome == "answered":
             self.breaker = kept_breaker({"failures": 0, "trips": 0})
         elif outcome == "untold":
-            if is_trial:
-                self.breaker["trial_until_ms"] = None
+            self.untold(is_trial)
         elif outcome == "throttled":
-            named = step.get("after_ms")
-            if named is not None and whole(named) == 0:
-                # It names no time to wait, so it says nothing of when.
-                if is_trial:
-                    self.breaker["trial_until_ms"] = None
-                return
-            limit = max(self.pause["first_ms"], self.pause["longest_ms"])
-            if self.breaker["open_until_ms"] is not None and not is_trial:
-                # A late one counts no opening, and extends the pause it
-                # is in where it names a later end.
-                if named is not None:
-                    self.extended(now, min(whole(named), limit))
-                return
-            pause_ms = self.paused(self.breaker["trips"], draw) if named is None else min(whole(named), limit)
-            self.opened(now, pause_ms, is_trial)
+            self.throttled(now, step, draw, is_trial)
         elif outcome == "failed":
             self.failed(now, step, draw, is_trial)
         else:
             raise Unrunnable(f"{outcome!r} is no outcome")
+
+    def untold(self, is_trial: bool) -> None:
+        """What says nothing of the target ends a trial, and no more."""
+        if is_trial:
+            self.breaker["trial_until_ms"] = None
+
+    def throttled(self, now: int, step: dict, draw, is_trial: bool) -> None:
+        """A target that asks for a pause opens the breaker for as long as
+        it names, up to the longest one, or for the breaker's own."""
+        named = step.get("after_ms")
+        if named is not None and whole(named) == 0:
+            # It names no time to wait, so it says nothing of when.
+            self.untold(is_trial)
+            return
+        limit = max(self.pause["first_ms"], self.pause["longest_ms"])
+        if self.breaker["open_until_ms"] is not None and not is_trial:
+            # A late one counts no opening, and extends the pause it
+            # is in where it names a later end.
+            if named is not None:
+                self.extended(now, min(whole(named), limit))
+            return
+        pause_ms = self.paused(self.breaker["trips"], draw) if named is None else min(whole(named), limit)
+        self.opened(now, pause_ms, is_trial)
 
     def failed(self, now: int, step: dict, draw, is_trial: bool) -> None:
         """A failure counts towards opening, but not while the breaker is

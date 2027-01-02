@@ -14,6 +14,15 @@ import zipfile
 from test_kit_ledger import HERE, ISOLATED, Scratch, commit, git
 
 
+def base(case: Scratch) -> str:
+    """What the script of `case` wrote as its step's output."""
+    return (case.root / "output").read_text().strip()
+
+
+def proofs(case: Scratch) -> list[str]:
+    return sorted(path.name for path in (case.root / "ledger").glob("proven-*"))
+
+
 class Api(Scratch):
     """kit-ledger.sh over a fake API, which answers the listing of each name
     and the zip of each artifact."""
@@ -84,12 +93,6 @@ class Api(Scratch):
                                    "WORKFLOW_REF": "o/r/.github/workflows/ci.yml@refs/heads/main",
                                    "PROVEN_BY": ".github/workflows/whole.yml", **more})
 
-    def base(self) -> str:
-        return (self.root / "output").read_text().strip()
-
-    def proofs(self) -> list[str]:
-        return sorted(path.name for path in (self.root / "ledger").glob("proven-*"))
-
 
 class Fetch(Api):
     """kit-ledger.sh over the ledgers of pushes."""
@@ -107,7 +110,7 @@ class Fetch(Api):
             self.artifact(8, self.old, "2026-12-02T12:00:00Z", {"proven.txt": "after\n"})])
         run = self.fetch()
         self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertEqual(self.base(), f"base={self.new}")
+        self.assertEqual(base(self), f"base={self.new}")
         ledger_ = self.root / "ledger"
         self.assertEqual((ledger_ / "backlog/backlog.txt").read_text(), "new\n")
         self.assertEqual((ledger_ / "backlog/commit").read_text().strip(), self.new)
@@ -123,13 +126,13 @@ class Fetch(Api):
             self.artifact(4, self.old, "2026-12-02T12:00:00Z", {"proven.txt": "nightly\n"})])
         self.branches = "staging main"
         self.assertEqual(self.fetch().returncode, 0)
-        self.assertEqual(self.base(), f"base={self.new}")
+        self.assertEqual(base(self), f"base={self.new}")
         self.assertEqual((self.root / "ledger/backlog/backlog.txt").read_text(), "staging\n")
         self.assertEqual([path.name for path in (self.root / "ledger").glob("proven-*")], ["proven-4"])
         # Main alone, as where BRANCHES is unset, reads none of staging's.
         self.branches = "main"
         self.assertEqual(self.fetch().returncode, 0)
-        self.assertEqual(self.base(), f"base={self.old}")
+        self.assertEqual(base(self), f"base={self.old}")
 
     def test_an_answer_the_api_fails_to_give_is_asked_for_again(self):
         self.listing("rust-mutants-ledger", [
@@ -155,8 +158,8 @@ class Fetch(Api):
             self.artifact(9, self.new, "2026-12-26T02:00:00Z", {"proven.txt": "again\n"})])
         run = self.fetch()
         self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertEqual(self.base(), f"base={self.new}")
-        self.assertEqual(self.proofs(), ["proven-2", "proven-3", "proven-9"])
+        self.assertEqual(base(self), f"base={self.new}")
+        self.assertEqual(proofs(self), ["proven-2", "proven-3", "proven-9"])
         self.assertEqual((self.root / "ledger/proven-3/commit").read_text().strip(), landed)
 
     # Who did not make the artifact, though it bears the name: the same commit
@@ -175,7 +178,7 @@ class Fetch(Api):
                     self.artifact(2, self.new, "2026-12-02T00:00:00Z", {"backlog.txt": ""})])
                 self.made(1002, *made)
                 run = self.fetch()
-                self.assertEqual((run.returncode, self.base()), (0, f"base={self.old}"), run.stderr)
+                self.assertEqual((run.returncode, base(self)), (0, f"base={self.old}"), run.stderr)
                 self.assertIn("run 1002 at " + self.new + " is no run of .github/workflows/ci.yml by push", run.stdout)
 
     def test_a_proof_another_event_or_workflow_made_is_passed_over(self):
@@ -183,20 +186,20 @@ class Fetch(Api):
         self.listing("rust-mutants-ledger-proven", [
             self.artifact(2, self.new, "2026-12-02T00:00:00Z", {"proven.txt": "x\n"})])
         self.fetch()
-        self.assertEqual(self.proofs(), ["proven-2"])
+        self.assertEqual(proofs(self), ["proven-2"])
         (self.root / "ledger").rename(self.root / "taken")
         for why, made in self.others("schedule", ".github/workflows/whole.yml"):
             with self.subTest(why):
                 self.made(1002, *made)
                 self.assertEqual(self.fetch().returncode, 0)
-                self.assertEqual(self.proofs(), [])
+                self.assertEqual(proofs(self), [])
 
     def test_with_no_workflow_named_what_a_night_proved_is_not_read(self):
         self.listing("rust-mutants-ledger", [self.artifact(1, self.old, "2026-12-01T00:00:00Z", {"backlog.txt": ""})])
         self.listing("rust-mutants-ledger-proven", [
             self.artifact(2, self.new, "2026-12-02T00:00:00Z", {"proven.txt": "x\n"})])
         self.assertEqual(self.fetch(PROVEN_BY="").returncode, 0)
-        self.assertEqual(self.proofs(), [])
+        self.assertEqual(proofs(self), [])
 
     def test_a_night_that_calls_no_kit_of_another_repository_is_taken(self):
         self.listing("rust-mutants-ledger", [self.artifact(1, self.old, "2026-12-01T00:00:00Z", {"backlog.txt": ""})])
@@ -204,7 +207,7 @@ class Fetch(Api):
             self.artifact(2, self.new, "2026-12-02T00:00:00Z", {"proven.txt": "x\n"})])
         self.made(9, self.new, "push", called=[("k/k/.github/workflows/kit-rust.yml@main", "a")])
         self.assertEqual(self.fetch().returncode, 0)
-        self.assertEqual(self.proofs(), ["proven-2"])
+        self.assertEqual(proofs(self), ["proven-2"])
 
     def test_a_proof_made_under_other_ci_code_is_refused_and_a_backlog_is_not(self):
         self.listing("rust-mutants-ledger", [self.artifact(1, self.old, "2026-12-01T00:00:00Z", {"backlog.txt": ""})])
@@ -212,8 +215,8 @@ class Fetch(Api):
             self.artifact(2, self.new, "2026-12-02T00:00:00Z", {"proven.txt": "x\n"})])
         commit(self.repository, {".github/scripts/kit-ledger.py": "changed"})
         run = self.fetch()
-        self.assertEqual((run.returncode, self.base()), (0, f"base={self.old}"), run.stderr)
-        self.assertEqual(self.proofs(), [])
+        self.assertEqual((run.returncode, base(self)), (0, f"base={self.old}"), run.stderr)
+        self.assertEqual(proofs(self), [])
         self.assertEqual(run.stdout.count("what decides a proof under .github"), 1)
 
     def test_a_proof_under_the_nightly_s_name_is_read_of_the_pushed_branches_alone(self):
@@ -223,7 +226,7 @@ class Fetch(Api):
             self.artifact(2, self.new, "2026-12-02T00:00:00Z", {"proven.txt": "x\n"}, branch="topic"),
             self.artifact(3, self.new, "2026-11-30T00:00:00Z", {"proven.txt": "x\n"})])
         self.assertEqual(self.fetch().returncode, 0)
-        self.assertEqual(self.proofs(), ["proven-3"])
+        self.assertEqual(proofs(self), ["proven-3"])
 
     def test_without_a_backlog_the_proofs_after_the_fallback_count(self):
         self.listing("rust-mutants-ledger", [])
@@ -231,21 +234,21 @@ class Fetch(Api):
             self.artifact(2, self.new, "2026-12-02T00:00:00Z", {"proven.txt": "x\n"}),
             self.artifact(3, self.old, "2026-12-02T00:00:00Z", {"proven.txt": "x\n"})])
         self.assertEqual(self.fetch(FALLBACK=self.old).returncode, 0)
-        self.assertEqual(self.base(), "base=")
-        self.assertEqual(self.proofs(), ["proven-2"])
+        self.assertEqual(base(self), "base=")
+        self.assertEqual(proofs(self), ["proven-2"])
 
     def test_without_a_backlog_or_a_fallback_no_proof_counts(self):
         self.listing("rust-mutants-ledger", [])
         self.listing("rust-mutants-ledger-proven", [
             self.artifact(2, self.new, "2026-12-02T00:00:00Z", {"proven.txt": "x\n"})])
         self.assertEqual(self.fetch(FALLBACK="").returncode, 0)
-        self.assertEqual(self.proofs(), [])
+        self.assertEqual(proofs(self), [])
 
     def test_without_a_backlog_head_holds_there_is_no_base(self):
         self.listing("rust-mutants-ledger", [self.artifact(2, "f" * 40, "2026-12-03T00:00:00Z", {"backlog.txt": ""})])
         run = self.fetch()
         self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertEqual(self.base(), "base=")
+        self.assertEqual(base(self), "base=")
         self.assertIn("no push to main kept a ledger", run.stdout)
         self.assertFalse((self.root / "ledger/backlog").exists())
 
@@ -285,7 +288,7 @@ class Pull(Api):
     def pull(self, **more) -> subprocess.CompletedProcess:
         run = self.fetch(**{"PULL_HEAD": self.second, "PULL_BRANCH": "topic", **more})
         self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertEqual(self.base(), "base=")
+        self.assertEqual(base(self), "base=")
         return run
 
     def test_every_run_of_the_branch_s_history_is_taken_at_the_merge_it_checked(self):
@@ -295,7 +298,7 @@ class Pull(Api):
             self.proof(3, self.first, self.earlier, fork=True), self.proof(4, self.first, self.earlier, branch="other"),
             self.proof(5, self.first, self.earlier, expired=True), self.proof(6, self.second, last, run=9)])
         self.pull()
-        self.assertEqual(self.proofs(), ["proven-1", "proven-2"])
+        self.assertEqual(proofs(self), ["proven-1", "proven-2"])
         directory = self.root / "ledger/proven-1"
         self.assertEqual((directory / "commit").read_text(), self.earlier + "\n")
         # What the artifact itself says of what changed since is not read.
@@ -305,7 +308,7 @@ class Pull(Api):
         self.listing(self.NAME, [self.proof(1, self.first, self.earlier),
                                  self.proof(2, self.second, self.merge(self.new, self.second))])
         self.pull(MOST="1")
-        self.assertEqual(self.proofs(), ["proven-2"])
+        self.assertEqual(proofs(self), ["proven-2"])
 
     def test_a_run_of_a_commit_a_forced_push_dropped_proves_nothing(self):
         git(self.repository, "checkout", "-q", "-b", "dropped", self.first)
@@ -313,7 +316,7 @@ class Pull(Api):
         self.listing(self.NAME, [self.proof(1, dropped, self.merge(self.new, dropped)),
                                  self.proof(2, "f" * 40, self.earlier)])
         self.assertIn("kit-ledger: 0 earlier runs", self.pull().stdout)
-        self.assertEqual(self.proofs(), [])
+        self.assertEqual(proofs(self), [])
 
     def test_a_run_of_another_event_or_workflow_proves_nothing(self):
         for why, made in {"another event": (self.first, "push"),
@@ -323,7 +326,7 @@ class Pull(Api):
                 self.listing(self.NAME, [self.proof(1, self.first, self.earlier)])
                 self.made(1001, *made)
                 self.assertIn("is no run of .github/workflows/ci.yml by pull_request", self.pull().stdout)
-                self.assertEqual(self.proofs(), [])
+                self.assertEqual(proofs(self), [])
 
     def test_ci_code_that_changed_since_or_was_reverted_proves_nothing(self):
         for path in (".github/scripts/kit-ledger.py", ".github/workflows/ci.yml", ".github/actions/a/action.yml"):
@@ -339,7 +342,7 @@ class Pull(Api):
                 for more in ({"PULL_HEAD": reverted, "PULL_BRANCH": "topic"}, {"FALLBACK": self.old}):
                     run = self.fetch(**more)
                     self.assertEqual(run.returncode, 0, run.stderr)
-                    self.assertEqual(self.proofs(), ["proven-2"])
+                    self.assertEqual(proofs(self), ["proven-2"])
                     self.assertIn("so what run 1001 proved is not taken", run.stdout)
                     (self.root / "ledger").rename(pathlib.Path(tempfile.mkdtemp(dir=self.root)) / "ledger")
 
@@ -351,13 +354,13 @@ class Pull(Api):
             with self.subTest(at):
                 self.made(1001, self.first, "pull_request", called=[(kit, at)])
                 self.pull()
-                self.assertEqual(self.proofs(), taken)
+                self.assertEqual(proofs(self), taken)
 
     def test_where_this_run_cannot_be_told_nothing_is_proven(self):
         self.listing(self.NAME, [self.proof(1, self.first, self.earlier)])
         del self.answers["repos/o/r/actions/runs/9"]
         self.pull()
-        self.assertEqual(self.proofs(), [])
+        self.assertEqual(proofs(self), [])
 
     def test_a_commit_that_is_not_the_run_s_own_merge_proves_nothing(self):
         tree = git(self.repository, "rev-parse", f"{self.second}^{{tree}}")
@@ -376,7 +379,7 @@ class Pull(Api):
             with self.subTest(why):
                 self.listing(self.NAME, [self.proof(1, self.first, checked)])
                 self.assertIn("names no merge it is known to have checked", self.pull().stdout)
-                self.assertEqual(self.proofs(), [])
+                self.assertEqual(proofs(self), [])
 
     def test_a_merge_no_branch_holds_is_asked_of_the_remote(self):
         remote = self.root / "remote"
@@ -393,14 +396,14 @@ class Pull(Api):
         self.repository = fresh
         self.listing(self.NAME, [self.proof(1, self.first, self.earlier)])
         self.pull()
-        self.assertEqual(self.proofs(), ["proven-1"])
+        self.assertEqual(proofs(self), ["proven-1"])
 
     def test_with_no_answer_the_change_is_taken_whole(self):
         self.pull()
         self.listing(self.NAME, [self.proof(1, self.first, self.earlier)])
         del self.answers[f"repos/o/r/git/commits/{self.earlier}"]
         self.pull()
-        self.assertEqual(self.proofs(), [])
+        self.assertEqual(proofs(self), [])
 
     def test_the_push_that_lands_the_change_judges_each_run_by_the_same_rules(self):
         git(self.repository, "checkout", "-q", "-b", "dropped", self.first)
@@ -414,15 +417,15 @@ class Pull(Api):
                                  self.proof(4, self.second, self.earlier)])
         run = self.fetch()
         self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertEqual(self.base(), f"base={self.new}")
-        self.assertEqual(self.proofs(), ["proven-2"])
+        self.assertEqual(base(self), f"base={self.new}")
+        self.assertEqual(proofs(self), ["proven-2"])
         self.assertTrue((self.root / "ledger/proven-2/pull").exists())
         # One made before the backlog, of a commit that does not follow it.
         self.listing("rust-mutants-ledger", [
             self.artifact(20, self.new, "2026-12-30T00:00:00Z", {"backlog.txt": ""})])
         (self.root / "ledger").rename(self.root / "before")
         self.fetch()
-        self.assertEqual(self.proofs(), [])
+        self.assertEqual(proofs(self), [])
 
 
 if __name__ == "__main__":

@@ -350,9 +350,9 @@ class Publish(unittest.TestCase):
         self.assertEqual((ran.returncode, output.read_text()), (0, "left=\n"), ran.stdout + ran.stderr)
 
     def test_a_token_crates_io_hands_out_is_renewed_before_it_runs_out_and_each_is_given_back(self):
-        given, back = iter(["one", "two"]), []
+        back = []
         with mock.patch.dict(os.environ, {"CARGO_REGISTRY_TOKEN": ""}), \
-                mock.patch.object(crates, "trusted", lambda: next(given)), \
+                mock.patch.object(crates, "trusted", side_effect=["one", "two"]), \
                 mock.patch.object(crates, "taken_back", back.append), \
                 mock.patch.object(crates.time, "monotonic") as clock:
             token = crates.Token()
