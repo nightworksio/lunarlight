@@ -149,6 +149,7 @@ mod tests {
         for text in [
             "type Secret<T> = T;\n",
             "pub type Credential = String;\n",
+            "type Secret<Credential> = String;\n",
             "use std::string::String as SecretText;\n",
             "use a::{Text as Secret, B};\n",
             "pub struct Secret(String);\n",
