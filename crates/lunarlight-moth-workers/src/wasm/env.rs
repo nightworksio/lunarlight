@@ -10,7 +10,7 @@ use lunarlight_egress_workers::Workers;
 use lunarlight_files_r2::{R2Files, R2Objects};
 use lunarlight_queue::QueueName;
 use lunarlight_secret::Secret;
-use lunarlight_store_d1::D1;
+use lunarlight_store_d1::D1Sql;
 use lunarlight_store_durable_object::Reached;
 use lunarlight_store_js::member;
 use wasm_bindgen::prelude::*;
@@ -69,8 +69,8 @@ impl Env {
     /// # Errors
     ///
     /// [`Unbound`] where the Worker has no binding of the name.
-    pub fn d1(&self, name: &str) -> Result<D1, Unbound> {
-        self.binding(name).map(D1::new)
+    pub fn d1(&self, name: &str) -> Result<D1Sql, Unbound> {
+        self.binding(name).map(D1Sql::new)
     }
 
     /// The files kept in the R2 bucket bound as `name`, behind the kit's

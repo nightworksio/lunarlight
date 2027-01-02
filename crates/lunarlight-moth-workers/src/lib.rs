@@ -21,12 +21,12 @@
 //! use std::error::Error;
 //!
 //! use lunarlight_moth::App;
-//! use lunarlight_moth_workers::d1::D1;
+//! use lunarlight_moth_workers::d1::D1Sql;
 //! use lunarlight_moth_workers::{Console, Env, Worker, serve};
 //!
 //! /// What the application's handlers use, as this host gives it.
 //! struct Context {
-//!     notes: D1,
+//!     notes: D1Sql,
 //! }
 //!
 //! async fn home() -> &'static str {

@@ -2,7 +2,7 @@
 
 Layer 3, edges, runtime adapter: the SQL port over Cloudflare D1.
 
-`D1` is a `Sql` over the binding a Worker has to its
+`D1Sql` is a `Sql` over the binding a Worker has to its
 database. It exists on `wasm32-unknown-unknown`, beside the JavaScript host that
 has the binding: anywhere else this crate is empty.
 

@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use lunarlight_moth_workers::d1::D1;
+use lunarlight_moth_workers::d1::D1Sql;
 use lunarlight_port::{Boxed, Raced, first};
 use lunarlight_store::{Sql as _, Statement, Value};
 use lunarlight_workflow::{
@@ -25,7 +25,7 @@ const HUGE: usize = 3 << 20;
 /// then fails for its charge. The charge of `beside` is asked for beside a sleep
 /// of a day, which its failure gives up. The body of `hushed`, whose charge is as
 /// long as a `huge` one's, ends as though nothing had stopped it.
-pub(crate) fn orders(flow: Flow<String>, db: Arc<D1>) -> Result<Workflows, DoubledWorkflow> {
+pub(crate) fn orders(flow: Flow<String>, db: Arc<D1Sql>) -> Result<Workflows, DoubledWorkflow> {
     let body = move |steps: Steps, word: String| {
         let db = Arc::clone(&db);
         async move {
@@ -78,7 +78,7 @@ async fn charged(steps: &Steps, word: &str) -> Result<String, StopError> {
 /// The work of a step that writes `said` down with its try's number and key, and
 /// is busy at its first try.
 fn busy_once(
-    db: &Arc<D1>,
+    db: &Arc<D1Sql>,
     said: String,
 ) -> impl Fn(Attempt) -> Boxed<'static, Result<String, WorkError>> + Send + Sync + use<> {
     let db = Arc::clone(db);
@@ -94,7 +94,7 @@ fn busy_once(
 
 /// Writes `said` down, and answers nothing of note.
 fn written(
-    db: &Arc<D1>,
+    db: &Arc<D1Sql>,
     said: String,
 ) -> impl Future<Output = Result<String, WorkError>> + Send + use<> {
     let db = Arc::clone(db);

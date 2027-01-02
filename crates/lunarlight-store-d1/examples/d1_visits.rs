@@ -7,14 +7,14 @@
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod worker {
     use lunarlight_store::{Sql as _, Statement, Value};
-    use lunarlight_store_d1::D1;
+    use lunarlight_store_d1::D1Sql;
     use wasm_bindgen::prelude::*;
 
     /// Counts one more visit to `page` in the database `binding` reaches,
     /// and answers how many it has had.
     #[wasm_bindgen]
     pub async fn visit(binding: JsValue, page: String) -> Result<i64, JsError> {
-        let sql = D1::new(binding);
+        let sql = D1Sql::new(binding);
         let count = "INSERT INTO visits (page, seen) VALUES (?1, 1) \
                      ON CONFLICT (page) DO UPDATE SET seen = visits.seen + 1";
         let read = "SELECT seen FROM visits WHERE page = ?1";

@@ -46,7 +46,7 @@ mod worker {
     use lunarlight_moth_auth::{AppAuth, AuthRefusal, Bearer, Session};
     use lunarlight_moth_queue::AppQueues;
     use lunarlight_moth_webhook::{AppWebhooks, Sending};
-    use lunarlight_moth_workers::d1::D1;
+    use lunarlight_moth_workers::d1::D1Sql;
     use lunarlight_moth_workers::durable_object::Reached;
     use lunarlight_moth_workers::files_r2::R2Files;
     use lunarlight_moth_workers::{
@@ -88,7 +88,7 @@ mod worker {
     /// the Worker's `Env` and the `Worker` itself show themselves, which
     /// is known once the Worker is built.
     struct Notes {
-        db: Arc<D1>,
+        db: Arc<D1Sql>,
         files: R2Files,
         queues: WorkersQueues,
         outbox: Arc<Words>,
@@ -164,7 +164,7 @@ mod worker {
     /// Who receives a word that is paid for, each in a queue of its own:
     /// the mailing, which writes down that it had the word, and the
     /// counting, which is busy at its first try.
-    fn paid(db: &Arc<D1>) -> Result<Receivers<Word>, Box<dyn Error>> {
+    fn paid(db: &Arc<D1Sql>) -> Result<Receivers<Word>, Box<dyn Error>> {
         let envelope = Envelope::new("https://words.example", "example.word.paid")?;
         let receiving = |name: &'static str, busy: bool| {
             let db = Arc::clone(db);
@@ -200,7 +200,7 @@ mod worker {
 
     /// The words an application writes in D1 with their data, and what
     /// sends them to Workers Queues from there.
-    type Words = Outbox<Arc<D1>, SystemClock>;
+    type Words = Outbox<Arc<D1Sql>, SystemClock>;
 
     /// The texts of the first column of `answer`'s rows, joined by commas.
     fn joined(answer: Answer) -> String {
@@ -216,7 +216,7 @@ mod worker {
     }
 
     /// Writes `said` down in the table the queue's work is kept in.
-    async fn kept_said(db: &D1, said: String) -> Result<(), StoreError> {
+    async fn kept_said(db: &D1Sql, said: String) -> Result<(), StoreError> {
         let insert = "INSERT INTO queued (said) VALUES (?1)";
         db.transaction(vec![Statement::change(insert, vec![Value::Text(said)])])
             .await
@@ -361,7 +361,7 @@ mod worker {
     }
 
     /// Whether D1 answers: what the Worker cannot serve without.
-    struct D1Answers(Arc<D1>);
+    struct D1Answers(Arc<D1Sql>);
 
     impl Check for D1Answers {
         fn id(&self) -> &'static str {
@@ -662,10 +662,11 @@ mod worker {
     }
 
     /// The Worker's webhooks, kept in D1 and sent through `fetch`.
-    type Hooks = Webhooks<Subscribed, FetchHttp, Timed<FetchTimer>, Arc<D1>, SystemClock, Undrawn>;
+    type Hooks =
+        Webhooks<Subscribed, FetchHttp, Timed<FetchTimer>, Arc<D1Sql>, SystemClock, Undrawn>;
 
     /// The Worker's webhooks, kept in `db`.
-    fn hooks(db: &Arc<D1>) -> Result<Arc<Hooks>, Box<dyn Error>> {
+    fn hooks(db: &Arc<D1Sql>) -> Result<Arc<Hooks>, Box<dyn Error>> {
         let policy = Policy::STANDARD.outward(Outward::NamesUnchecked);
         let client = lunarlight_egress_fetch::client(policy)?;
         let hooks: Hooks = Webhooks::new(Subscribed, client, Arc::clone(db), SystemClock, Undrawn)?;
@@ -705,7 +706,7 @@ mod worker {
     /// `app`, answering its liveness, its readiness over `db`, and doctor's
     /// report to a bearer token of its operator's, and broken by a request for
     /// `/panics`.
-    fn checked(app: App<Notes>, db: &Arc<D1>) -> Result<App<Notes>, RouteError> {
+    fn checked(app: App<Notes>, db: &Arc<D1Sql>) -> Result<App<Notes>, RouteError> {
         let health = Health::new("moth worker doctor")
             .ready(D1Answers(Arc::clone(db)))
             .reported(TokenKey);
@@ -716,13 +717,16 @@ mod worker {
     }
 
     /// The store sessions are kept in, in `db`.
-    type SessionKv = Arc<SqlKv<Arc<D1>>>;
+    type SessionKv = Arc<SqlKv<Arc<D1Sql>>>;
 
     /// How the Worker's bearer tokens and sessions are checked: tokens
     /// made for an operator under its secret `TOKEN_KEY`, and sessions
     /// kept in `db` as long as its variable `SESSION_SECONDS` says, at
     /// most.
-    fn signing(env: &Env, db: &Arc<D1>) -> Result<(Bearers, Sessions, SessionKv), Box<dyn Error>> {
+    fn signing(
+        env: &Env,
+        db: &Arc<D1Sql>,
+    ) -> Result<(Bearers, Sessions, SessionKv), Box<dyn Error>> {
         let key = SharedKey::from_text(&env.secret("TOKEN_KEY")?)?;
         let bearers = Bearers::new(Keys::new().hmac("ops-1", key)?, "operator");
         let lasting = Duration::from_secs(env.var("SESSION_SECONDS")?.parse()?);
@@ -752,7 +756,7 @@ mod worker {
     }
 
     /// The application's tables, laid out in `db` as it starts.
-    async fn laid_out(db: Arc<D1>) -> Result<Vec<Answer>, StoreError> {
+    async fn laid_out(db: Arc<D1Sql>) -> Result<Vec<Answer>, StoreError> {
         let tables = [
             "CREATE TABLE IF NOT EXISTS notes (word TEXT NOT NULL)",
             "CREATE TABLE IF NOT EXISTS queued (said TEXT NOT NULL)",
@@ -769,11 +773,14 @@ mod worker {
 
     /// The queues the Worker keeps itself in `db`, which its cron trigger
     /// polls.
-    type Table = SqlQueue<Arc<D1>, SystemClock>;
+    type Table = SqlQueue<Arc<D1Sql>, SystemClock>;
 
     /// `app`, whose start lays the queues' table out in `db` and sends it the
     /// word `polled`, once; and that table.
-    fn polled(app: App<Notes>, db: &Arc<D1>) -> Result<(App<Notes>, Arc<Table>), Box<dyn Error>> {
+    fn polled(
+        app: App<Notes>,
+        db: &Arc<D1Sql>,
+    ) -> Result<(App<Notes>, Arc<Table>), Box<dyn Error>> {
         let table = SqlQueue::new(Arc::clone(db), SystemClock, Duration::from_mins(5))?;
         let table = Arc::new(table);
         let (laid, sent) = (Arc::clone(&table), Arc::clone(&table));
