@@ -729,19 +729,24 @@ class Withholder:
         return self._without_parameters(value) if "://" in address else value
 
     def _without_parameters(self, value: str) -> str:
-        """The value with what follows its ``#`` withheld where it holds a
-        parameter or a key, and read as a path where it opens as one, which
-        a page of one address writes its routes as: ``#/reset-token/<token>``
-        and ``#!/reset-token/<token>``."""
-        address, _, fragment = value.partition("#")
-        read = _read(fragment)
+        """The value with what follows its ``#`` as :meth:`_shown_behind`
+        shows it."""
+        address, opens, fragment = value.partition("#")
+        return f"{address}{opens}{self._shown_behind(fragment)}"
+
+    def _shown_behind(self, behind: str) -> str:
+        """What is shown of what follows the ``?`` or the ``#`` of an address:
+        nothing of it where it holds a parameter or a key, and the rest of a
+        path where it opens as one, which a page of one address writes its
+        routes as: ``#/reset-token/<token>`` and ``#!/reset-token/<token>``."""
+        read = _read(behind)
         if "=" in read or _reads_as_key(read) or self._holds_a_run(read):
-            return f"{address}#{self._marker}"
+            return self._marker
         if not read.startswith(("/", "!/")):
-            return value
+            return behind
         # The `!` is no segment of the path.
-        path = fragment.removeprefix("!")
-        return f"{address}#{fragment.removesuffix(path)}{self._without_keys(path)}"
+        path = behind.removeprefix("!")
+        return f"{behind.removesuffix(path)}{self._without_keys(path)}"
 
     def _addressed(self, value: str) -> str:
         return _within_path(self._without_logins(value), self._without_keys)
@@ -896,7 +901,7 @@ class Withholder:
         set_ = self._joined(addressed)
         paired = self._paired(addressed if set_ is None else set_)
         queried = self._queried(paired)
-        return self._without_fragment(paired if queried is None else queried)
+        return self._without_asked(self._without_fragment(paired if queried is None else queried))
 
     def _joined(self, token: str) -> str | None:
         """One token that is a whole setting, ``api_key=abc123`` or
@@ -920,6 +925,15 @@ class Withholder:
         wholesale."""
         _, found, query = token.partition("?")
         return self.without_query(token) if found and "=" in query else None
+
+    def _without_asked(self, token: str) -> str:
+        """One token with the query of an address in it as a fragment is shown,
+        where no parameter says that it is one."""
+        address, _, rest = token.partition("?")
+        if "://" not in address:
+            return token
+        query, opens, fragment = rest.partition("#")
+        return f"{token.removesuffix(rest)}{self._shown_behind(query)}{opens}{fragment}"
 
     def _without_tokens(self, text: str) -> str:
         """``text`` with each JWT in it as the marker."""
