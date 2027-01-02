@@ -19,7 +19,7 @@ mod cache {
         Cache, Everyone, How, Kept, Key, Kind, Lifetimes, Limits, Look, MOST_KEY_BYTES, Refreshed,
         Subject, Swept,
     };
-    use lunarlight_lock::MOST_KEYS;
+    use lunarlight_lock::KEYS;
     use lunarlight_port::poll_once;
     use lunarlight_store::{Kv, Lease, PageSize, Record, StoreError, Unfit};
     use lunarlight_testkit::{
@@ -664,7 +664,7 @@ mod cache {
         let cache = process(&kv, &clock, 1).within(Limits::new().turn(Duration::ZERO));
         let stale = keep(&cache, LENIENT, "old");
         clock.advance(100 * SECOND);
-        let keys: Vec<Key<String>> = (0..MOST_KEYS)
+        let keys: Vec<Key<String>> = (0..KEYS)
             .map(|at| PAGE.key(&at.to_string()).unwrap())
             .collect();
         let mut working: Vec<_> = keys

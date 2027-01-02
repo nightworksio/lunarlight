@@ -22,7 +22,7 @@
 //!   else: it lets so many hold a turn at once, one for a lock, and the
 //!   rest wait in the order they came. [`Entering`] waits for a turn and
 //!   [`Turn`] holds it.
-//! - [`Limits`], the most keys held or waited for at once, [`MOST_KEYS`]
+//! - [`Limits`], the most keys held or waited for at once, [`KEYS`]
 //!   unless the caller says otherwise, and [`TooManyKeys`], the refusal of
 //!   a key past it. A key often comes from a request, so without a bound
 //!   whoever sends the requests chooses how much is kept.
@@ -127,6 +127,6 @@ mod lock;
 mod queue;
 
 pub use keyed::{KeyGuard, Keyed, TooManyKeys};
-pub use limits::{Limits, MOST_KEYS};
+pub use limits::{KEYS, Limits};
 pub use line::{Entering, Line, Turn};
 pub use lock::{Guard, Lock};

@@ -6,7 +6,7 @@
 /// A key costs a line and each wait in it a waker, so a thousand keys are
 /// a few hundred kilobytes at the worst, and more keys in use at one
 /// moment than a host serves requests at one moment.
-pub const MOST_KEYS: usize = 1024;
+pub const KEYS: usize = 1024;
 
 /// The bounds of a [`Keyed`](crate::Keyed).
 ///
@@ -19,11 +19,11 @@ pub struct Limits {
 }
 
 impl Limits {
-    /// The lock's own limits: at most [`MOST_KEYS`] keys held or waited
+    /// The lock's own limits: at most [`KEYS`] keys held or waited
     /// for at once.
     #[must_use]
     pub const fn new() -> Self {
-        Self { keys: MOST_KEYS }
+        Self { keys: KEYS }
     }
 
     /// The same limits, with at most `keys` keys held or waited for at
@@ -53,8 +53,8 @@ mod tests {
 
     #[test]
     fn the_locks_own_limits_are_its_constant() {
-        assert_eq!(MOST_KEYS, 1024);
-        assert_eq!(Limits::new().most_keys(), MOST_KEYS);
+        assert_eq!(KEYS, 1024);
+        assert_eq!(Limits::new().most_keys(), KEYS);
         assert_eq!(Limits::default(), Limits::new());
     }
 
