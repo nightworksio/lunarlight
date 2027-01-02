@@ -6,6 +6,7 @@ use zeroize::Zeroizing;
 
 use crate::Component;
 use crate::bindings::exports::nightworksio::lunarlight::secret::{Secret, SecretBorrow};
+use crate::bindings::exports::nightworksio::lunarlight::time::Instant;
 use crate::bindings::exports::nightworksio::lunarlight::token::{
     Claims, Coded, Coding, Drawn, Failure, Guest, Minted, Minting, Reading, Refusal, Totp,
 };
@@ -137,7 +138,7 @@ impl Guest for Component {
 
     fn totp_check(
         totp: Totp<'_>,
-        now: i64,
+        now: Instant,
         presented: SecretBorrow<'_>,
         after: Option<u64>,
     ) -> Result<Option<u64>, Failure> {

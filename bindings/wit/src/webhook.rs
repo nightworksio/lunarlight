@@ -2,15 +2,17 @@
 //! a bot's activity, and an ID token taken once as a delivery is.
 
 use lunarlight_bridge::{Failure as Failed, Step, Task, webhook};
+use serde::de::DeserializeOwned;
 
 use crate::Component;
 use crate::bindings::exports::nightworksio::lunarlight::openid::{IdToken, IdTokenBorrow};
+use crate::bindings::exports::nightworksio::lunarlight::time::Instant;
 use crate::bindings::exports::nightworksio::lunarlight::webhook::{
     Activity, Delivery, Endorsement, Failure, Guest, GuestInsertion, GuestRemoval, GuestVerified,
     Insertion, Once, Proven, Pushed, Refusal, Release, Removal, Signing, SigningFailure, Unsigned,
     Verified,
 };
-use crate::crossing::{Answer, Request, about, answered, ported, quiet};
+use crate::crossing::{Answer, Request, about, answered, instant, ported, quiet};
 use crate::openid::{Checked, published, token};
 
 refused!(Failure, Refusal, about);
@@ -24,12 +26,12 @@ fn verified(verified: webhook::Verified) -> Verified {
     Verified::new(Proved(verified))
 }
 
-/// The field `name` of the question `task` asks, a text.
+/// The field `name` of the question `task` asks.
 ///
 /// # Errors
 ///
-/// As [`answered`], where the question says no text under `name`.
-fn asked<T>(task: &Task<T>, name: &str) -> Result<String, Failed> {
+/// As [`answered`], where the question says no such thing under `name`.
+fn asked<A: DeserializeOwned, T>(task: &Task<T>, name: &str) -> Result<A, Failed> {
     Answer::of(task.question())?.field(name)
 }
 
@@ -38,7 +40,7 @@ fn asked<T>(task: &Task<T>, name: &str) -> Result<String, Failed> {
 pub struct Inserting {
     task: Task<webhook::Verified>,
     id: String,
-    until: String,
+    until: Instant,
 }
 
 /// The question `task` asks the store, read: one that cannot be read ends
@@ -67,8 +69,8 @@ impl GuestInsertion for Inserting {
         self.id.clone()
     }
 
-    fn until(&self) -> String {
-        self.until.clone()
+    fn until(&self) -> Instant {
+        self.until
     }
 
     fn answer(insertion: Insertion, new: Result<bool, String>) -> Once {
@@ -111,8 +113,11 @@ impl GuestVerified for Proved {
         Ok(answered(&self.0.proven())?)
     }
 
-    fn once(&self, until: String) -> Once {
-        once(self.0.once(&until))
+    fn once(&self, until: Instant) -> Once {
+        match instant(until) {
+            Ok(until) => once(self.0.once(until)),
+            Err(failure) => Once::Done(Err(failure.into())),
+        }
     }
 
     fn release(&self) -> Release {

@@ -10,7 +10,8 @@ use crate::bindings::exports::nightworksio::lunarlight::openid::{
     Failure, Guest, GuestIdToken, IdToken, Refusal, Rules, Screened,
 };
 use crate::bindings::exports::nightworksio::lunarlight::secret::SecretBorrow;
-use crate::crossing::{Answer, Request, about, answered, quiet};
+use crate::bindings::exports::nightworksio::lunarlight::time::Instant;
+use crate::crossing::{Answer, Request, about, answered, answered_instant, quiet};
 
 refused!(Failure, Refusal, about);
 
@@ -50,8 +51,8 @@ impl GuestIdToken for Checked {
         self.0.id()
     }
 
-    fn until(&self) -> String {
-        self.0.until()
+    fn until(&self) -> Instant {
+        answered_instant(self.0.until())
     }
 }
 

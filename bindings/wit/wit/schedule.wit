@@ -1,10 +1,11 @@
 /// When a cron expression or an interval fires and whether a quiet window
 /// holds, the first and the last read on the wall clock of a zone.
 ///
-/// An instant is RFC 3339, answered in UTC, and a time on a wall clock is
-/// `YYYY-MM-DDTHH:MM:SS`.
+/// A time on a wall clock is `YYYY-MM-DDTHH:MM:SS`.
 interface schedule {
   use said.{said};
+  use time.{instant};
+
   enum field { minute, hour, day, month, weekday }
 
   variant refusal {
@@ -36,7 +37,7 @@ interface schedule {
 
   /// A stretch of a window: whether an instant is in it, the first instant
   /// in it and the first after it, with none where no stretch is to come.
-  record stretch { holds: bool, start: option<string>, end: option<string> }
+  record stretch { holds: bool, start: option<instant>, end: option<instant> }
 
   /// A window of chosen days as every language writes it, and a stretch for
   /// each instant.
@@ -56,19 +57,19 @@ interface schedule {
 
     /// The first `count` instants an expression fires at after another, of
     /// which at most 1000 are asked for at once.
-    fires: func(cron: string, after: string, count: u32) -> result<list<string>, failure>;
+    fires: func(cron: string, after: instant, count: u32) -> result<list<instant>, failure>;
 
     /// The stretch of a window of every day, `22:00-07:00`, that each
     /// instant is in or comes before. A window is checked where it is asked
     /// about none.
-    quiet: func(window: string, at: list<string>) -> result<list<stretch>, failure>;
+    quiet: func(window: string, at: list<instant>) -> result<list<stretch>, failure>;
 
     /// The same of a window of chosen days, `Mon-Fri 22:00-07:00; Sat-Sun`.
-    weekly: func(window: string, at: list<string>) -> result<week, failure>;
+    weekly: func(window: string, at: list<instant>) -> result<week, failure>;
 
     /// The instant a time on the zone's wall clock stands for, or none past
     /// the last instant there is.
-    instant: func(wall: string, gap: gap) -> result<option<string>, failure>;
+    instant: func(wall: string, gap: gap) -> result<option<instant>, failure>;
   }
 
   /// The expression `text`, read.
@@ -77,5 +78,5 @@ interface schedule {
   /// The first `count` instants, at most 1000, that are a whole number of
   /// `minutes` after the start of 1970 in UTC and after another. The minutes
   /// are 1 to 525600, and checked where no instant is asked for.
-  interval: func(minutes: u32, after: string, count: u32) -> result<list<string>, failure>;
+  interval: func(minutes: u32, after: instant, count: u32) -> result<list<instant>, failure>;
 }

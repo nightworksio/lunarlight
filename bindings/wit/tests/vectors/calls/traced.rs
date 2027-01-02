@@ -1,6 +1,6 @@
 //! What a tracer, a logger and a meter hold and hand over.
 
-use super::{TOKEN, rules};
+use super::{TOKEN, at, rules};
 use crate::caller::nightworksio::lunarlight::{redact, secret, trace};
 use crate::surface;
 
@@ -39,14 +39,17 @@ fn exported(tracer: &trace::Tracer) -> trace::Batch {
         parent: None,
     };
     assert_eq!(tracer.pending(), 0);
-    let span = tracer.begin(&begun, &[1; 24], 0.0).unwrap().unwrap();
+    let span = tracer.begin(&begun, &[1; 24], at(0)).unwrap().unwrap();
     assert!(span.is_recording());
     span.name("worked");
-    span.end(1.0);
+    span.end(trace::Lasting {
+        seconds: 0,
+        nanoseconds: 1_000_000,
+    });
     assert!(!span.is_recording());
     assert_eq!(tracer.pending(), 1);
-    assert!(!tracer.due(1.0), "it has not waited");
-    assert!(tracer.due(1e12));
+    assert!(!tracer.due(at(1)).unwrap(), "it has not waited");
+    assert!(tracer.due(at(1_000_000_000_000)).unwrap());
     tracer.take().unwrap()
 }
 
@@ -89,11 +92,11 @@ fn records_wait_until_they_are_due_and_are_taken_as_logs() {
         context: None,
     };
     for _ in 0..2 {
-        logger.emit(&emitted, 0.0).unwrap();
+        logger.emit(&emitted, at(0)).unwrap();
     }
     assert_eq!(logger.pending(), 2);
-    assert!(!logger.due(0.0), "none of them has waited");
-    assert!(logger.due(1e12));
+    assert!(!logger.due(at(0)).unwrap(), "none of them has waited");
+    assert!(logger.due(at(1_000_000_000_000)).unwrap());
     let batch = logger.take().unwrap();
     assert!(matches!(batch.signal(), trace::Signal::Logs));
     assert_eq!((batch.records(), logger.pending()), (2, 0));
@@ -104,10 +107,10 @@ fn records_wait_until_they_are_due_and_are_taken_as_logs() {
 fn what_was_counted_is_taken_as_metrics() {
     let redactor = redact::Redactor::new(&rules()).unwrap();
     let cumulative = trace::Temporality::Cumulative;
-    let meter = trace::Meter::new(&service(), cumulative, &redactor, 0.0).unwrap();
+    let meter = trace::Meter::new(&service(), cumulative, &redactor, at(0)).unwrap();
     let counter = meter.counter("sent", "", "");
     counter.add(1, &[]).unwrap();
-    let batch = meter.take(&collector(), 1.0).unwrap();
+    let batch = meter.take(&collector(), at(1)).unwrap().unwrap();
     assert!(matches!(batch.signal(), trace::Signal::Metrics));
 }
 
@@ -150,4 +153,29 @@ fn a_context_is_carried_on() {
     assert_eq!(read.traceparent, context.traceparent);
     let again = tracer().carried_on(&headers).unwrap().unwrap();
     assert_eq!(again.span_id, "b7ad6b7169203331");
+}
+
+#[test]
+fn a_time_past_every_instant_is_refused_and_nothing_is_begun_or_taken() {
+    let past = at(253_402_207_201_000);
+    let tracer = tracer();
+    let begun = trace::Begun {
+        name: "work".to_owned(),
+        kind: trace::SpanKind::Internal,
+        parent: None,
+    };
+    let refused = tracer.begin(&begun, &[1; 24], past).unwrap_err();
+    assert!(matches!(refused.kind, trace::Refusal::Request));
+    let refused = tracer.due(past).unwrap_err();
+    assert!(matches!(refused.kind, trace::Refusal::Request));
+    let redactor = redact::Redactor::new(&rules()).unwrap();
+    let cumulative = trace::Temporality::Cumulative;
+    trace::Meter::new(&service(), cumulative, &redactor, past).unwrap_err();
+    let meter = trace::Meter::new(&service(), cumulative, &redactor, at(0)).unwrap();
+    meter.counter("sent", "", "").add(1, &[]).unwrap();
+    meter.take(&collector(), past).unwrap_err();
+    meter.prometheus(past).unwrap_err();
+    assert!(meter.take(&collector(), at(1)).unwrap().is_some());
+    let logger = trace::Logger::new(&service(), &collector(), &redactor).unwrap();
+    logger.due(past).unwrap_err();
 }

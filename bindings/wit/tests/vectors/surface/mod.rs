@@ -41,8 +41,16 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value, json};
 
 use crate::caller::nightworksio::lunarlight::secret::Secret as Handle;
+use crate::caller::nightworksio::lunarlight::time;
 
-pub use lunarlight_bridge::Failure;
+pub use lunarlight_bridge::{Failure, Instant};
+
+/// `instant`, as the world has one.
+pub fn handed(instant: Instant) -> time::Instant {
+    time::Instant {
+        milliseconds: instant.milliseconds(),
+    }
+}
 
 thread_local! {
     /// The handles the JSON being read names by their place, or those of the
@@ -168,7 +176,7 @@ pub fn refused(kind: &impl Serialize, message: String) -> Failure {
 }
 
 /// The operations a vector asks of with what no type of the world says.
-const UNSAYABLE: [&str; 9] = [
+const UNSAYABLE: [&str; 10] = [
     // A pattern's checksum there is none of, and a set of keys.
     "redact.rules",
     // A step or an `after` that is no whole number.
@@ -185,6 +193,8 @@ const UNSAYABLE: [&str; 9] = [
     "problem.retry",
     // A severity or a status there is not.
     "problem.declared",
+    // A tolerance below none, in part, or past what the world counts.
+    "webhook.tolerance",
 ];
 
 /// Notes that `operation` was asked what no value of the world's types says.

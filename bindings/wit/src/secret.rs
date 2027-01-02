@@ -8,7 +8,8 @@ use crate::Component;
 use crate::bindings::exports::nightworksio::lunarlight::secret::{
     Bound, Guest, GuestSecret, NotAHost, Secret, SecretBorrow,
 };
-use crate::crossing::{number, quiet, text};
+use crate::bindings::exports::nightworksio::lunarlight::time::{Instant, NoInstant};
+use crate::crossing::{self, number, quiet, text};
 
 /// A secret's value, held once whoever it is lent to, and wiped when the
 /// last lets go of it.
@@ -37,9 +38,10 @@ impl GuestSecret for Held {
         ))))
     }
 
-    fn with_expires(&self, milliseconds: f64) -> Secret {
+    fn with_expires(&self, expires: Instant) -> Result<Secret, NoInstant> {
         let secret = secret::Secret::clone(&self.0);
-        Secret::new(Self(Rc::new(secret.with_expires(milliseconds))))
+        let expires = crossing::instant(expires)?;
+        Ok(Secret::new(Self(Rc::new(secret.with_expires(expires)))))
     }
 
     fn bound_to(&self, hosts: Vec<String>, plain: bool) -> Result<Secret, NotAHost> {
@@ -83,6 +85,14 @@ impl From<Failure> for NotAHost {
             place: number(&failure, "place").unwrap_or_default(),
             reason: text(&failure, "reason").unwrap_or_default(),
             at: number(&failure, "at").unwrap_or_default(),
+            message: failure.message,
+        }
+    }
+}
+
+impl From<Failure> for NoInstant {
+    fn from(failure: Failure) -> Self {
+        Self {
             message: failure.message,
         }
     }

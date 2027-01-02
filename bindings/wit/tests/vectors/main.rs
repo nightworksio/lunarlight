@@ -57,6 +57,7 @@ mod caller {
                 import nightworksio:lunarlight/schedule@0.1.0;
                 import nightworksio:lunarlight/session@0.1.0;
                 import nightworksio:lunarlight/statement@0.1.0;
+                import nightworksio:lunarlight/time@0.1.0;
                 import nightworksio:lunarlight/token@0.1.0;
                 import nightworksio:lunarlight/trace@0.1.0;
                 import nightworksio:lunarlight/webauthn@0.1.0;
@@ -115,6 +116,9 @@ mod session;
 #[cfg(test)]
 #[path = "../../../bridge/tests/vectors/statement.rs"]
 mod statement;
+#[cfg(test)]
+#[path = "../../../bridge/tests/vectors/time.rs"]
+mod time;
 #[cfg(test)]
 #[path = "../../../bridge/tests/vectors/token.rs"]
 mod token;

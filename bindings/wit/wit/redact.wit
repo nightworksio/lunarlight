@@ -3,6 +3,7 @@
 interface redact {
   use secret.{secret, text as handed-text};
   use said.{said};
+  use time.{instant, seconds};
 
   /// A set of keys that ships.
   enum key-set { credentials, private-content, settings }
@@ -157,13 +158,13 @@ interface redact {
     difference: func(held: string, taken: string) -> result<option<list<string>>, failure>;
   }
 
-  /// A clock the host tells the time, in milliseconds since the Unix epoch.
-  /// Until it is told, no value is let go. A time before the year -9999 or
-  /// past the year 9999 is refused, and it then tells none.
+  /// A clock the host tells the time, or that there is none to tell, as until
+  /// it is told. No value is let go while it tells none, as it does after a
+  /// time that is refused for being no instant.
   resource told {
     constructor();
-    set: func(milliseconds: f64) -> result<_, failure>;
-    now: func() -> f64;
+    set: func(now: option<instant>) -> result<_, failure>;
+    now: func() -> option<instant>;
   }
 
   /// Values learned while a process runs. What sets something answers the
@@ -171,12 +172,12 @@ interface redact {
   resource learned {
     new: static func(rules: rules, shortest: u32) -> result<learned, failure>;
     told: func(told: borrow<told>) -> result<learned, failure>;
-    margin: func(seconds: f64) -> result<learned, failure>;
-    retained: func(seconds: f64) -> result<learned, failure>;
+    margin: func(seconds: seconds) -> result<learned, failure>;
+    retained: func(seconds: seconds) -> result<learned, failure>;
     crowded-past: func(many: u32) -> result<learned, failure>;
     spelled: func() -> result<learned, failure>;
     keep: func(secret: borrow<secret>) -> result<_, failure>;
-    keep-until: func(secret: borrow<secret>, milliseconds: f64) -> result<_, failure>;
+    keep-until: func(secret: borrow<secret>, expires: instant) -> result<_, failure>;
 
     /// Every secret of a text that was sent, held while it can be valid.
     sent: func(text: handed-text) -> result<_, failure>;

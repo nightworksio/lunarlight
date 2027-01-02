@@ -1,11 +1,10 @@
 /// A webhook's delivery verified and signed, the token of a push and that of
 /// a bot's activity checked, and an ID token taken once as a delivery is.
-///
-/// Every instant is RFC 3339's text: a component reads no clock.
 interface webhook {
   use secret.{secret, text};
   use openid.{id-token};
   use said.{said};
+  use time.{instant, seconds};
 
   enum hash { sha1, sha256 }
 
@@ -36,11 +35,10 @@ interface webhook {
     sender: sender,
     headers: list<tuple<string, text>>,
     keys: list<key>,
-    now: string,
-    /// The seconds a signed time may be from `now`, in place of the
-    /// scheme's own: a finite number, as the bound below is.
-    tolerance: option<f64>,
-    /// The most signatures it may carry.
+    now: instant,
+    /// How far a signed time may be from `now`, in place of the scheme's own.
+    tolerance: option<seconds>,
+    /// The most signatures it may carry, a finite number.
     most-signatures: option<f64>,
     target: option<target>,
   }
@@ -54,7 +52,7 @@ interface webhook {
     email: string,
     /// The names the issuer calls itself by, or none for Google's.
     issuers: option<list<string>>,
-    now: string,
+    now: instant,
   }
 
   enum cloud { public, us-government }
@@ -66,7 +64,7 @@ interface webhook {
     cloud: cloud,
     app-id: string,
     channel: string,
-    now: string,
+    now: instant,
   }
 
   /// The ids of a key set's keys that are endorsed for a channel, none for
@@ -109,7 +107,7 @@ interface webhook {
     scheme: string,
     proof: proof,
     id: option<string>,
-    until: option<string>,
+    until: option<instant>,
     /// The id of the key that held, where it has one.
     key: option<string>,
     /// The SHA-256 of the body it was checked with, in lower-case hex: a
@@ -128,7 +126,7 @@ interface webhook {
   /// step.
   resource insertion {
     id: func() -> string;
-    until: func() -> string;
+    until: func() -> instant;
 
     /// Goes on with whether the id is new, or with the kind of the store's
     /// failure, in lower-case letters, digits and `_`.
@@ -147,7 +145,7 @@ interface webhook {
 
     /// The delivery, unless the store was told of it before, remembered
     /// until `until`.
-    once: func(until: string) -> once;
+    once: func(until: instant) -> once;
 
     /// Forgets a delivery whose handling failed.
     release: func() -> release;
@@ -161,7 +159,7 @@ interface webhook {
     sender: sender,
     key: sending-key,
     key-id: option<string>,
-    at: string,
+    at: instant,
     /// The delivery's own id, for a scheme that signs one.
     id: option<string>,
     target: option<target>,

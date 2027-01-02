@@ -2,7 +2,7 @@
 
 use lunarlight_bridge::secret as bridge;
 
-use super::Handle;
+use super::{Handle, Instant, handed};
 use crate::caller::nightworksio::lunarlight::secret::NotAHost;
 
 /// A secret in the component, and the same one here for what no type of the
@@ -44,9 +44,9 @@ impl Secret {
         })
     }
 
-    pub fn with_expires(self, expires: f64) -> Self {
+    pub fn with_expires(self, expires: Instant) -> Self {
         Self {
-            handle: Box::leak(Box::new(self.handle.with_expires(expires))),
+            handle: Box::leak(Box::new(self.handle.with_expires(handed(expires)).unwrap())),
             here: self.here.with_expires(expires),
         }
     }

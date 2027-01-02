@@ -1,5 +1,7 @@
 //! Traces, metrics and logs.
 
+use std::time::Duration;
+
 use lunarlight_bridge::{Failure as Failed, trace};
 use serde::Serialize;
 use serde_json::json;
@@ -7,14 +9,17 @@ use serde_json::json;
 use crate::Component;
 use crate::bindings::exports::nightworksio::lunarlight::redact::RedactorBorrow;
 use crate::bindings::exports::nightworksio::lunarlight::secret::{SecretBorrow, Text};
+use crate::bindings::exports::nightworksio::lunarlight::time::Instant;
 use crate::bindings::exports::nightworksio::lunarlight::trace::{
     Attribute, Batch, Begun, Context, Counter, Counts, Emitted, Encoding, Endpoint, EndpointBorrow,
     ExportFailure, ExportRefusal, Failure, Guest, GuestBatch, GuestCounter, GuestEndpoint,
-    GuestHistogram, GuestLogger, GuestMeter, GuestSpan, GuestTracer, Handed, Histogram, Logger,
-    Meter, Parent, Refusal, Request as Sending, Response, Service, Signal, Span, SpanStatus, State,
-    Temporality, Tracer, Unanswered,
+    GuestHistogram, GuestLogger, GuestMeter, GuestSpan, GuestTracer, Handed, Histogram, Lasting,
+    Logger, Meter, Parent, Refusal, Request as Sending, Response, Service, Signal, Span,
+    SpanStatus, State, Temporality, Tracer, Unanswered,
 };
-use crate::crossing::{Request, answered, answered_with, counted, kind, length, listed, quiet};
+use crate::crossing::{
+    Request, answered, answered_with, counted, instant, kind, length, listed, quiet,
+};
 use crate::redact::Ruled;
 
 refused!(Failure, Refusal);
@@ -140,8 +145,8 @@ impl GuestTracer for Tracing {
         Ok(Tracer::new(Self(tracer)))
     }
 
-    fn begin(&self, begun: Begun, random: Vec<u8>, now: f64) -> Result<Option<Span>, Failure> {
-        let span = self.0.begin(&text(&begun)?, &random, now)?;
+    fn begin(&self, begun: Begun, random: Vec<u8>, now: Instant) -> Result<Option<Span>, Failure> {
+        let span = self.0.begin(&text(&begun)?, &random, instant(now)?)?;
         Ok(span.map(|span| Span::new(Working(span))))
     }
 
@@ -157,8 +162,8 @@ impl GuestTracer for Tracing {
         counted(self.0.pending())
     }
 
-    fn due(&self, now: f64) -> bool {
-        self.0.due(now)
+    fn due(&self, now: Instant) -> Result<bool, Failure> {
+        Ok(self.0.due(instant(now)?))
     }
 
     fn take(&self) -> Option<Batch> {
@@ -199,8 +204,11 @@ impl GuestSpan for Working {
         Ok(self.0.status(&text(&status)?)?)
     }
 
-    fn end(&self, now: f64) {
-        self.0.end(now);
+    fn end(&self, lasted: Lasting) {
+        // More nanoseconds than a second has are carried over.
+        let nanoseconds = Duration::from_nanos(lasted.nanoseconds.into());
+        let seconds = Duration::from_secs(lasted.seconds);
+        self.0.end(seconds.saturating_add(nanoseconds));
     }
 }
 
@@ -212,11 +220,11 @@ impl GuestMeter for Metering {
         service: Service,
         temporality: Temporality,
         redactor: RedactorBorrow<'_>,
-        now: f64,
+        now: Instant,
     ) -> Result<Meter, Failure> {
         let described = Request::of(&service)?.with("temporality", json!(temporality));
         let redactor = redactor.get::<Ruled>();
-        let meter = trace::Meter::new(&described.text(), &redactor.0, now)?;
+        let meter = trace::Meter::new(&described.text(), &redactor.0, instant(now)?)?;
         Ok(Meter::new(Self(meter)))
     }
 
@@ -236,8 +244,9 @@ impl GuestMeter for Metering {
         Ok(Histogram::new(Measuring(histogram)))
     }
 
-    fn take(&self, endpoint: EndpointBorrow<'_>, now: f64) -> Option<Batch> {
-        self.0.take(&endpoint.get::<Address>().0, now).map(batch)
+    fn take(&self, endpoint: EndpointBorrow<'_>, now: Instant) -> Result<Option<Batch>, Failure> {
+        let (endpoint, now) = (endpoint.get::<Address>(), instant(now)?);
+        Ok(self.0.take(&endpoint.0, now).map(batch))
     }
 
     fn settle(
@@ -253,8 +262,8 @@ impl GuestMeter for Metering {
         Ok(answered(&self.0.counts())?)
     }
 
-    fn prometheus(&self, now: f64) -> String {
-        self.0.prometheus(now)
+    fn prometheus(&self, now: Instant) -> Result<String, Failure> {
+        Ok(self.0.prometheus(instant(now)?))
     }
 }
 
@@ -290,8 +299,8 @@ impl GuestLogger for Logging {
         Ok(Logger::new(Self(logger)))
     }
 
-    fn emit(&self, emitted: Emitted, now: f64) -> Result<(), Failure> {
-        Ok(self.0.emit(&text(&emitted)?, now)?)
+    fn emit(&self, emitted: Emitted, now: Instant) -> Result<(), Failure> {
+        Ok(self.0.emit(&text(&emitted)?, instant(now)?)?)
     }
 
     fn counts(&self) -> Result<Counts, Failure> {
@@ -302,8 +311,8 @@ impl GuestLogger for Logging {
         counted(self.0.pending())
     }
 
-    fn due(&self, now: f64) -> bool {
-        self.0.due(now)
+    fn due(&self, now: Instant) -> Result<bool, Failure> {
+        Ok(self.0.due(instant(now)?))
     }
 
     fn take(&self) -> Option<Batch> {

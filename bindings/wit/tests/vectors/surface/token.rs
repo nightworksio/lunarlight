@@ -94,7 +94,7 @@ pub fn totp_check(request: &str, secrets: &[&Secret]) -> Result<String, Failure>
         return lunarlight_bridge::token::totp_check(request, &here(secrets));
     }
     let presented = lent(&asked, "presented", secrets);
-    let now = asked["now"].as_i64().unwrap();
+    let now = serde_json::from_value(asked["now"].clone()).unwrap();
     Ok(written(&wit::totp_check(
         &totp,
         now,

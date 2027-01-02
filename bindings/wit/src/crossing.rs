@@ -11,6 +11,7 @@ use serde_json::{Map, Value, json};
 
 use crate::bindings::exports::nightworksio::lunarlight::said::Said;
 use crate::bindings::exports::nightworksio::lunarlight::secret::{Secret, SecretBorrow};
+use crate::bindings::exports::nightworksio::lunarlight::time::Instant;
 use crate::placed::Places;
 pub(crate) use crate::quiet::quiet;
 use crate::secret::Held;
@@ -25,6 +26,22 @@ thread_local! {
 /// and refuses it: written all the same, a deeper one would exhaust the
 /// component's stack, and the trap would end the instance.
 pub(crate) const MOST_DEPTH: usize = 128;
+
+/// The instant a call is handed.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` where its milliseconds are none.
+pub(crate) fn instant(handed: Instant) -> Result<lunarlight_bridge::Instant, Failure> {
+    lunarlight_bridge::Instant::of(handed.milliseconds)
+}
+
+/// The instant the bridge answered.
+pub(crate) const fn answered_instant(answered: lunarlight_bridge::Instant) -> Instant {
+    Instant {
+        milliseconds: answered.milliseconds(),
+    }
+}
 
 /// A secret is written as its place among those the call lends.
 impl Serialize for SecretBorrow<'_> {

@@ -19,6 +19,11 @@ language of its own. Its first message is the one said, and a message
 given to another is named by its place among them. A private argument
 has no value.
 
+An instant is a record of whole milliseconds, of the interface `time`, so
+that no count of seconds is taken for one, and a length of time is whole
+seconds. A count past the year 9999, or before the year -9999, is refused.
+How long a span lasted is told to the nanosecond, as `said.lasting`.
+
 ## The questions an engine asks
 
 An engine may need what only the host can answer: whether a delivery was

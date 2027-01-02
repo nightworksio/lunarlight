@@ -215,9 +215,11 @@ mod held {
             .collect();
         let mut expected: BTreeSet<String> = bridge().into_keys().collect();
         // Which engines a component holds is the bridge's `versions`, and
-        // what an engine's error said is a type of every failure.
+        // what an engine's error said is a type of every failure, as an
+        // instant is one of what tells a time.
         expected.insert("carried".to_owned());
         expected.insert("said".to_owned());
+        expected.insert("time".to_owned());
         let expected: BTreeSet<&str> = expected.iter().map(String::as_str).collect();
         assert_eq!(exported, expected);
     }

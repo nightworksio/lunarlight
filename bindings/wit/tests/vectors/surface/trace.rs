@@ -1,11 +1,14 @@
 //! `trace`, over the component.
 
+use std::time::Duration;
+
 use serde_json::{Value, json};
 
 use super::redact::Redactor;
 use super::secret::Secret;
-use super::{Failure, failed, typed, written};
+use super::{Failure, Instant, failed, typed, written};
 use crate::caller::nightworksio::lunarlight::trace as wit;
+use crate::surface;
 
 impl From<wit::Failure> for Failure {
     fn from(failure: wit::Failure) -> Self {
@@ -113,11 +116,14 @@ impl Tracer {
         Ok(Self(tracer))
     }
 
-    pub fn begin(&self, begun: &str, random: &[u8], now: f64) -> Result<Option<Span>, Failure> {
+    pub fn begin(&self, begun: &str, random: &[u8], now: Instant) -> Result<Option<Span>, Failure> {
         let mut begun: Value = serde_json::from_str(begun).unwrap();
         handed(&mut begun["parent"]);
         let begun: wit::Begun = typed(&begun.to_string(), &[]).unwrap();
-        Ok(self.0.begin(&begun, random, now)?.map(Span))
+        Ok(self
+            .0
+            .begin(&begun, random, surface::handed(now))?
+            .map(Span))
     }
 
     pub fn take(&self) -> Option<Export> {
@@ -148,22 +154,25 @@ impl Span {
             .status(&typed::<wit::SpanStatus>(status, &[]).unwrap())?)
     }
 
-    pub fn end(&self, now: f64) {
-        self.0.end(now);
+    pub fn end(&self, lasted: Duration) {
+        self.0.end(wit::Lasting {
+            seconds: lasted.as_secs(),
+            nanoseconds: lasted.subsec_nanos(),
+        });
     }
 }
 
 pub struct Meter(pub wit::Meter);
 
 impl Meter {
-    pub fn new(described: &str, redactor: &Redactor, now: f64) -> Result<Self, Failure> {
+    pub fn new(described: &str, redactor: &Redactor, now: Instant) -> Result<Self, Failure> {
         let (service, given) = service(described);
         let temporality = serde_json::from_value(given["temporality"].clone()).unwrap();
         Ok(Self(wit::Meter::new(
             &service,
             temporality,
             &redactor.0,
-            now,
+            surface::handed(now),
         )?))
     }
 
@@ -185,8 +194,9 @@ impl Meter {
         Ok(Histogram(histogram))
     }
 
-    pub fn take(&self, endpoint: &Endpoint, now: f64) -> Option<Export> {
-        self.0.take(&endpoint.0, now).map(Export::of)
+    pub fn take(&self, endpoint: &Endpoint, now: Instant) -> Option<Export> {
+        let taken = self.0.take(&endpoint.0, surface::handed(now));
+        taken.unwrap().map(Export::of)
     }
 
     pub fn settle(&self, records: usize, answer: &str, body: &[u8]) -> Result<usize, Failure> {
@@ -195,8 +205,8 @@ impl Meter {
         })
     }
 
-    pub fn prometheus(&self, now: f64) -> String {
-        self.0.prometheus(now)
+    pub fn prometheus(&self, now: Instant) -> String {
+        self.0.prometheus(surface::handed(now)).unwrap()
     }
 }
 
@@ -224,14 +234,14 @@ impl Logger {
         Ok(Self(wit::Logger::new(&service, &endpoint.0, &redactor.0)?))
     }
 
-    pub fn emit(&self, emitted: &str, now: f64) -> Result<(), Failure> {
+    pub fn emit(&self, emitted: &str, now: Instant) -> Result<(), Failure> {
         let mut emitted: Value = serde_json::from_str(emitted).unwrap();
         handed(&mut emitted["context"]);
         if emitted["attributes"].is_null() {
             emitted["attributes"] = json!([]);
         }
         let emitted: wit::Emitted = typed(&emitted.to_string(), &[]).unwrap();
-        Ok(self.0.emit(&emitted, now)?)
+        Ok(self.0.emit(&emitted, surface::handed(now))?)
     }
 
     pub fn take(&self) -> Option<Export> {

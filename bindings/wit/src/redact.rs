@@ -12,7 +12,8 @@ use crate::bindings::exports::nightworksio::lunarlight::redact::{
     Refusal, Report, Rules, Shape, Sighting, Spelling, ToldBorrow,
 };
 use crate::bindings::exports::nightworksio::lunarlight::secret::{Secret, SecretBorrow};
-use crate::crossing::{Request, answered, counted, handle, kind, length, listed, quiet};
+use crate::bindings::exports::nightworksio::lunarlight::time::Instant;
+use crate::crossing::{self, Request, answered, counted, handle, kind, length, listed, quiet};
 use crate::secret::Held;
 
 /// What the failure is about, as its case holds it: the marker, or the name
@@ -162,12 +163,15 @@ impl GuestTold for Clock {
         Self(redact::Told::new())
     }
 
-    fn set(&self, milliseconds: f64) -> Result<(), Failure> {
-        Ok(self.0.set(milliseconds)?)
+    fn set(&self, now: Option<Instant>) -> Result<(), Failure> {
+        // Told none first, so that none is told where this one is refused.
+        self.0.set(None);
+        self.0.set(now.map(crossing::instant).transpose()?);
+        Ok(())
     }
 
-    fn now(&self) -> f64 {
-        self.0.now()
+    fn now(&self) -> Option<Instant> {
+        self.0.now().map(crossing::answered_instant)
     }
 }
 
@@ -190,11 +194,11 @@ impl GuestLearned for Kept {
         Ok(learned(self.0.told(&told.get::<Clock>().0)?))
     }
 
-    fn margin(&self, seconds: f64) -> Result<Learned, Failure> {
+    fn margin(&self, seconds: u64) -> Result<Learned, Failure> {
         Ok(learned(self.0.margin(seconds)?))
     }
 
-    fn retained(&self, seconds: f64) -> Result<Learned, Failure> {
+    fn retained(&self, seconds: u64) -> Result<Learned, Failure> {
         Ok(learned(self.0.retained(seconds)?))
     }
 
@@ -210,8 +214,9 @@ impl GuestLearned for Kept {
         Ok(self.0.keep(&secret.get::<Held>().0)?)
     }
 
-    fn keep_until(&self, secret: SecretBorrow<'_>, milliseconds: f64) -> Result<(), Failure> {
-        Ok(self.0.keep_until(&secret.get::<Held>().0, milliseconds)?)
+    fn keep_until(&self, secret: SecretBorrow<'_>, expires: Instant) -> Result<(), Failure> {
+        let expires = crossing::instant(expires)?;
+        Ok(self.0.keep_until(&secret.get::<Held>().0, expires)?)
     }
 
     fn sent(&self, text: HandedText<'_>) -> Result<(), Failure> {

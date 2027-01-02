@@ -163,7 +163,7 @@ macro_rules! bound {
                 "nightworksio:lunarlight/webhook@0.1.0/delivery.target": [#[serde(flatten)]],
                 "nightworksio:lunarlight/webhook@0.1.0/delivery.headers": [#[serde(default)]],
                 "nightworksio:lunarlight/webhook@0.1.0/delivery.keys": [#[serde(default)]],
-                "nightworksio:lunarlight/webhook@0.1.0/delivery.tolerance": [#[serde(default, with = "crate::shapes::maybe_finite")]],
+                "nightworksio:lunarlight/webhook@0.1.0/delivery.tolerance": [#[serde(default)]],
                 "nightworksio:lunarlight/webhook@0.1.0/delivery.most-signatures": [#[serde(default, with = "crate::shapes::maybe_finite")]],
                 "nightworksio:lunarlight/webhook@0.1.0/signing.sender": [#[serde(flatten)]],
                 "nightworksio:lunarlight/webhook@0.1.0/signing.target": [#[serde(flatten)]],

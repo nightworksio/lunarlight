@@ -1,10 +1,10 @@
 /// Short signed tokens for a purpose, and one-time codes.
 ///
-/// `now` is milliseconds since the Unix epoch; every other instant and every
-/// length of time is whole seconds. The random bytes are the host's.
+/// A token's own times are whole seconds, and the random bytes are the host's.
 interface token {
   use secret.{secret};
   use said.{said};
+  use time.{instant, seconds};
 
   variant refusal {
     request,
@@ -30,28 +30,28 @@ interface token {
   record minting {
     signing: key,
     purpose: string,
-    lasts: u64,
+    lasts: seconds,
     subject: option<string>,
     issuer: option<string>,
     audience: option<string>,
-    now: s64,
+    now: instant,
   }
 
   record minted {
     token: secret,
     /// What is kept of it.
     hash: string,
-    issued: s64,
-    expires: s64,
+    issued: instant,
+    expires: instant,
   }
 
   record reading {
     keys: list<key>,
     purpose: string,
-    leeway: option<u64>,
+    leeway: option<seconds>,
     issuer: option<string>,
     audience: option<string>,
-    now: s64,
+    now: instant,
     token: borrow<secret>,
     /// Whether its spending was written, for a token that is good once.
     written: option<bool>,
@@ -60,12 +60,12 @@ interface token {
   record claims {
     key-id: string,
     purpose: string,
-    issued: s64,
-    expires: s64,
+    issued: instant,
+    expires: instant,
     subject: option<string>,
     issuer: option<string>,
     hash: string,
-    until: s64,
+    until: instant,
   }
 
   record drawn { token: secret, hash: string }
@@ -115,5 +115,5 @@ interface token {
   totp-code: func(totp: totp, step: u64) -> result<secret, failure>;
 
   /// The step the code presented holds at, past `after` where one is given.
-  totp-check: func(totp: totp, now: s64, presented: borrow<secret>, after: option<u64>) -> result<option<u64>, failure>;
+  totp-check: func(totp: totp, now: instant, presented: borrow<secret>, after: option<u64>) -> result<option<u64>, failure>;
 }

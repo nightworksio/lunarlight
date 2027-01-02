@@ -62,6 +62,7 @@ world lunarlight {
   export schedule;
   export session;
   export statement;
+  export time;
   export token;
   export trace;
   export webauthn;

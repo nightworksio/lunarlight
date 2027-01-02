@@ -6,11 +6,21 @@ use serde_json::json;
 
 use crate::caller::nightworksio::lunarlight::{
     carried, cassette, doctor, egress, hls, http, locale, messageformat, openid, problem, redact,
-    said, schedule, secret, statement, trace, webhook,
+    said, schedule, secret, statement, time, trace, webhook,
 };
 use crate::surface;
 
 mod traced;
+
+/// When a delivery here is signed, and until when it is kept: 2026-03-01 and
+/// the day after, each at noon.
+const DELIVERED: i64 = 1_772_366_400_000;
+const KEPT: i64 = 1_772_452_800_000;
+
+/// The instant `milliseconds` after the Unix epoch.
+const fn at(milliseconds: i64) -> time::Instant {
+    time::Instant { milliseconds }
+}
 
 /// A credential no text the component writes may hold.
 const TOKEN: &str = "tok-4f9a-8c21";
@@ -46,14 +56,42 @@ fn a_secret_leaves_through_expose_alone() {
     assert!(!text.same(&held), "its name is a part of it");
     assert!(!text.same(&secret::Secret::of_text("tok-4f9a-8c22", None)));
 
-    let expiring = held.with_expires(1_000.0);
+    let expiring = held.with_expires(at(1_000)).unwrap();
     assert!(!expiring.same(&held), "when it expires is a part of it");
-    assert!(expiring.same(&held.with_expires(1_000.0)));
+    assert!(expiring.same(&held.with_expires(at(1_000)).unwrap()));
     let expires = lunarlight_bridge::secret::Secret::new(TOKEN.as_bytes(), Some("api"));
     assert_eq!(
         expiring.redacted(),
-        expires.with_expires(1_000.0).redacted()
+        expires
+            .with_expires(surface::Instant::of(1_000).unwrap())
+            .redacted()
     );
+}
+
+#[test]
+fn a_count_past_every_instant_is_refused_and_tells_no_time() {
+    let held = secret::Secret::of_text(TOKEN, None);
+    let told = redact::Told::new();
+    assert!(told.now().is_none());
+    let learned = redact::Learned::new(&rules(), 4).unwrap();
+    let learned = learned.told(&told).unwrap();
+    for end in [-377_705_023_201_000, 253_402_207_200_999] {
+        held.with_expires(at(end)).unwrap();
+        told.set(Some(at(end))).unwrap();
+        assert_eq!(told.now().unwrap().milliseconds, end);
+        let past = at(end + end.signum());
+        let refused = held.with_expires(past).unwrap_err();
+        assert!(!refused.message.is_empty());
+        let refused = told.set(Some(past)).unwrap_err();
+        assert!(matches!(refused.kind, redact::Refusal::Request));
+        assert!(told.now().is_none());
+        let refused = learned.keep_until(&held, past).unwrap_err();
+        assert!(matches!(refused.kind, redact::Refusal::Request));
+        let webhook::Once::Done(Err(refused)) = signed().once(past) else {
+            panic!("the store is asked until an instant");
+        };
+        assert!(matches!(refused.kind, webhook::Refusal::Request));
+    }
 }
 
 #[test]
@@ -152,14 +190,14 @@ fn a_shape_is_checked_alone() {
 #[test]
 fn how_values_are_held_is_refused_once_one_is_learned() {
     let learned = redact::Learned::new(&rules(), 4).unwrap();
-    let learned = learned.margin(1.0).unwrap().spelled().unwrap();
+    let learned = learned.margin(1).unwrap().spelled().unwrap();
     let told = redact::Told::new();
     let learned = learned.told(&told).unwrap();
     learned.keep(&secret::Secret::of_text(TOKEN, None)).unwrap();
     for refused in [
         learned.told(&told).err(),
-        learned.margin(1.0).err(),
-        learned.retained(1.0).err(),
+        learned.margin(1).err(),
+        learned.retained(1).err(),
         learned.crowded_past(1).err(),
         learned.spelled().err(),
     ] {
@@ -224,7 +262,8 @@ fn a_secret_is_spelled_as_it_is_asked() {
     let bound = held
         .bound_to(&["api.example.com".to_owned()], false)
         .unwrap()
-        .with_expires(1_800_000_000_000.0);
+        .with_expires(at(1_800_000_000_000))
+        .unwrap();
     let goes = |secret: &secret::Secret| secret.bound().map(|bound| (bound.hosts, bound.plain));
     let spelled = redact::spelled(redact::Spelling::Base64, &bound).unwrap();
     assert!(goes(&spelled).is_some());
@@ -276,7 +315,7 @@ fn what_was_learned_makes_a_gate() {
 /// was answered.
 fn recorded(answer: Result<&cassette::Response, &cassette::Unanswered>) -> cassette::Cassette {
     let told = redact::Told::new();
-    told.set(1_000.0).unwrap();
+    told.set(Some(at(1_000))).unwrap();
     let scrub: cassette::Scrub<'_> = surface::typed(r#"{ "rules": {} }"#, &[]).unwrap();
     let recorder = cassette::Recorder::new(&scrub, false, false, &told).unwrap();
     let held = secret::Secret::of_text(TOKEN, None);
@@ -435,7 +474,7 @@ fn delivered() -> webhook::Verified {
             secret: &held,
             id: None,
         }],
-        now: "2026-03-01T12:00:00Z".to_owned(),
+        now: at(DELIVERED),
         tolerance: None,
         most_signatures: None,
         target: None,
@@ -453,7 +492,7 @@ fn a_delivery_with_no_id_is_neither_kept_nor_released() {
     let digest = "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a";
     assert_eq!(proven.digest.as_deref(), Some(digest));
     // Nothing tells one from the next, so neither asks the store.
-    let webhook::Once::Done(Err(refused)) = verified.once("2026-03-02T12:00:00Z") else {
+    let webhook::Once::Done(Err(refused)) = verified.once(at(KEPT)) else {
         panic!("there is no id to ask of");
     };
     assert!(matches!(refused.kind, webhook::Refusal::Unidentified));
@@ -465,12 +504,11 @@ fn a_delivery_with_no_id_is_neither_kept_nor_released() {
 fn signed() -> webhook::Verified {
     let vendor = || webhook::Sender::Vendor("standard_webhooks".to_owned());
     let held = secret::Secret::of_text(&format!("whsec_{}", "YWFh".repeat(8)), None);
-    let at = "2026-03-01T12:00:00Z".to_owned();
     let signing = webhook::Signing {
         sender: vendor(),
         key: webhook::SendingKey::Secret(&held),
         key_id: None,
-        at: at.clone(),
+        at: at(DELIVERED),
         id: Some("msg_1".to_owned()),
         target: None,
     };
@@ -485,7 +523,7 @@ fn signed() -> webhook::Verified {
             secret: &held,
             id: None,
         }],
-        now: at,
+        now: at(DELIVERED),
         tolerance: None,
         most_signatures: None,
         target: None,
@@ -498,11 +536,11 @@ fn kept(
     verified: &webhook::Verified,
     kept: Result<bool, &str>,
 ) -> Result<webhook::Verified, webhook::Failure> {
-    let webhook::Once::Asks(insertion) = verified.once("2026-03-02T12:00:00Z") else {
+    let webhook::Once::Asks(insertion) = verified.once(at(KEPT)) else {
         panic!("the store is asked of an id");
     };
     assert_eq!(Some(insertion.id()), verified.proven().unwrap().id);
-    assert_eq!(insertion.until(), "2026-03-02T12:00:00Z");
+    assert_eq!(insertion.until().milliseconds, KEPT);
     match webhook::Insertion::answer(insertion, kept) {
         webhook::Once::Done(done) => done,
         webhook::Once::Asks(_) => panic!("one answer settles it"),
@@ -541,7 +579,9 @@ fn a_delivery_is_kept_once_and_forgotten() {
 fn ed25519() -> serde_json::Value {
     let vector = include_str!("../../../../vectors/openid/check/accepted-with-ed25519.json");
     let vector: serde_json::Value = serde_json::from_str(&vector.replace("<>", "")).unwrap();
-    vector["input"].clone()
+    let mut input = vector["input"].clone();
+    crate::time::placed(&mut input, "now");
+    input
 }
 
 #[test]
@@ -566,12 +606,13 @@ fn an_id_token_says_who_it_is_of() {
         token.id(),
         "openid:77ab68480ce6190f65d4e5714515cd6e57822e537f22cf1daaa2927af0380458"
     );
-    assert_eq!(token.until(), "2027-01-15T08:06:00Z");
+    assert_eq!(token.until().milliseconds, 1_800_000_360_000);
     // Taken once, it is a delivery presented under `openid`.
     let proven = webhook::id_token_verified(&token).proven().unwrap();
     assert!(matches!(proven.proof, webhook::Proof::Presented));
     assert_eq!(proven.id, Some(token.id()));
-    assert_eq!(proven.until, Some(token.until()));
+    let until = proven.until.map(|until| until.milliseconds);
+    assert_eq!(until, Some(token.until().milliseconds));
 
     // Keys nested past what JSON is read to are refused, and end no instance.
     for jwks in ["no JSON", "[".repeat(1_000_000).as_str()] {
@@ -595,7 +636,7 @@ fn a_refusal_names_what_it_is_about_and_which_time() {
     let held = secret::Secret::of_text(given["token"].as_str().unwrap(), None);
     let mut rules = given.clone();
     rules["profile"] = json!("id_token");
-    rules["now"] = json!("2027-01-15T08:06:01Z");
+    rules["now"] = json!({ "milliseconds": 1_800_000_361_000_i64 });
     let late: openid::Rules<'_> = surface::typed(&rules.to_string(), &[]).unwrap();
     let refused = openid::check(&held, &given["jwks"].to_string(), &late).unwrap_err();
     assert!(matches!(
@@ -638,7 +679,7 @@ fn an_issuer_s_keys_reach_the_engine_as_they_are_published() {
         audience: "https://acme.example/push".to_owned(),
         email: "push@acme.example".to_owned(),
         issuers: None,
-        now: "2026-03-01T12:00:00Z".to_owned(),
+        now: at(DELIVERED),
     };
     let refused = webhook::verify_token(&pushed).unwrap_err();
     assert!(matches!(refused.kind, webhook::Refusal::UnusableKey));
@@ -653,7 +694,7 @@ fn a_bot_s_keys_are_read_as_an_issuer_s_are() {
             cloud: webhook::Cloud::Public,
             app_id: "b07f0000-1111-2222-3333-444455556666".to_owned(),
             channel: "msteams".to_owned(),
-            now: "2026-03-01T12:00:00Z".to_owned(),
+            now: at(DELIVERED),
         })
         .unwrap_err()
         .kind
@@ -668,19 +709,17 @@ fn a_bot_s_keys_are_read_as_an_issuer_s_are() {
 #[test]
 fn a_bound_that_is_no_finite_number_is_refused_and_not_left_out() {
     for bound in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-        for (tolerance, most_signatures) in [(Some(bound), None), (None, Some(bound))] {
-            let delivery = webhook::Delivery {
-                sender: webhook::Sender::Vendor("standard_webhooks".to_owned()),
-                headers: Vec::new(),
-                keys: Vec::new(),
-                now: "2026-03-01T12:00:00Z".to_owned(),
-                tolerance,
-                most_signatures,
-                target: None,
-            };
-            let refused = webhook::verify(&delivery, b"{}").unwrap_err();
-            assert!(matches!(refused.kind, webhook::Refusal::Request));
-        }
+        let delivery = webhook::Delivery {
+            sender: webhook::Sender::Vendor("standard_webhooks".to_owned()),
+            headers: Vec::new(),
+            keys: Vec::new(),
+            now: at(DELIVERED),
+            tolerance: None,
+            most_signatures: Some(bound),
+            target: None,
+        };
+        let refused = webhook::verify(&delivery, b"{}").unwrap_err();
+        assert!(matches!(refused.kind, webhook::Refusal::Request));
     }
 }
 

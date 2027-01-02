@@ -3,7 +3,7 @@
 use serde_json::{Value, json};
 
 use super::secret::{Secret, here};
-use super::{Failure, failed, typed, unsaid, whole, written};
+use super::{Failure, Instant, failed, handed, typed, unsaid, whole, written};
 use crate::caller::nightworksio::lunarlight::redact as wit;
 
 impl From<wit::Failure> for Failure {
@@ -138,10 +138,11 @@ impl Told {
         Self(wit::Told::new())
     }
 
-    pub fn set(&self, millis: f64) -> Result<(), Failure> {
-        self.0.set(millis)?;
-        assert_eq!(self.0.now().to_bits(), millis.to_bits());
-        Ok(())
+    pub fn set(&self, now: Option<Instant>) {
+        let now = now.map(handed);
+        self.0.set(now).unwrap();
+        let told = self.0.now().map(|told| told.milliseconds);
+        assert_eq!(told, now.map(|now| now.milliseconds));
     }
 }
 
@@ -156,11 +157,11 @@ impl Learned {
         Ok(Self(self.0.told(&told.0)?))
     }
 
-    pub fn margin(&self, seconds: f64) -> Result<Self, Failure> {
+    pub fn margin(&self, seconds: u64) -> Result<Self, Failure> {
         Ok(Self(self.0.margin(seconds)?))
     }
 
-    pub fn retained(&self, seconds: f64) -> Result<Self, Failure> {
+    pub fn retained(&self, seconds: u64) -> Result<Self, Failure> {
         Ok(Self(self.0.retained(seconds)?))
     }
 
@@ -176,8 +177,8 @@ impl Learned {
         Ok(self.0.keep(secret.handle)?)
     }
 
-    pub fn keep_until(&self, secret: &Secret, expires: f64) -> Result<(), Failure> {
-        Ok(self.0.keep_until(secret.handle, expires)?)
+    pub fn keep_until(&self, secret: &Secret, expires: Instant) -> Result<(), Failure> {
+        Ok(self.0.keep_until(secret.handle, handed(expires))?)
     }
 
     pub fn sent(&self, text: &str, secrets: &[&Secret]) -> Result<(), Failure> {

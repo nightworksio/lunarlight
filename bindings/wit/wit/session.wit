@@ -3,6 +3,7 @@
 interface session {
   use secret.{secret};
   use said.{said};
+  use time.{instant, seconds};
 
   variant refusal {
     request,
@@ -20,23 +21,23 @@ interface session {
   /// store keeps it under.
   record drawn { id: secret, key: string }
 
-  /// A session as its store keeps it, in seconds since the Unix epoch.
+  /// A session as its store keeps it, each instant read to its whole second.
   record kept {
-    created: s64,
-    seen: s64,
-    now: s64,
-    /// The seconds it may be idle, or none for the default.
-    idle: option<u64>,
-    /// The seconds it lasts, or none for the default.
-    absolute: option<u64>,
+    created: instant,
+    seen: instant,
+    now: instant,
+    /// How long it may be idle, or none for the default.
+    idle: option<seconds>,
+    /// How long it lasts, or none for the default.
+    absolute: option<seconds>,
   }
 
   enum stand { live, touch, idle, expired }
 
   record judged {
     standing: stand,
-    /// The seconds its cookie is kept.
-    left: u64,
+    /// How long its cookie is kept.
+    left: seconds,
   }
 
   /// A header a request may carry once.
