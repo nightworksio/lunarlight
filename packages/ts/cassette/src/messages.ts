@@ -96,14 +96,14 @@ export function wantedBody(): said.Message {
 }
 
 /** A cassette is a file of requests and their answers, which a test is run against again. */
-export function readTooLong(limit: number | bigint): said.Message {
+export function readTooLong(most: number | bigint): said.Message {
     const given = [
-        said.publicly('limit', said.whole(limit)),
+        said.publicly('most', said.whole(most)),
     ];
-    if (String(limit) === '1') {
+    if (String(most) === '1') {
         return new said.Message('cassette.read.too_long', 'the cassette is longer than 1 byte', given);
     }
-    return new said.Message('cassette.read.too_long', `the cassette is longer than ${limit} bytes`, given);
+    return new said.Message('cassette.read.too_long', `the cassette is longer than ${most} bytes`, given);
 }
 
 /** JSON is the format a cassette is written in. */
