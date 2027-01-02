@@ -18,6 +18,7 @@ import io.nightworks.lunarlight.internal.Word;
 import io.nightworks.lunarlight.messageformat.FunctionException;
 import io.nightworks.lunarlight.openid.IdToken;
 import io.nightworks.lunarlight.redact.Redactor;
+import io.nightworks.lunarlight.redact.Shape;
 import io.nightworks.lunarlight.schedule.Interval;
 import io.nightworks.lunarlight.secret.Secret;
 import io.nightworks.lunarlight.trace.Encoding;
@@ -113,6 +114,19 @@ class TablesTest {
         assertEquals(tables("doctor").get("STEP_SUMMARY"), (long) Report.STEP_SUMMARY);
         assertEquals(tables("cloudevents").get("EVENT_JSON"), Message.EVENT_JSON);
         assertEquals(tables("cloudevents").get("BATCH_JSON"), Message.BATCH_JSON);
+    }
+
+    /** A list that adds to them would otherwise leave out what ships, and show what that takes. */
+    @Test
+    void theShapesThatShipAreTheCratesInItsOrder() throws IOException {
+        List<String> names = new ArrayList<>();
+        for (Object shape : Json.list(tables("redact").get("SHAPES"))) {
+            names.add(Json.text(Json.list(shape).get(0)));
+        }
+        assertFalse(names.isEmpty());
+        List<String> ships = new ArrayList<>();
+        Shape.standard().forEach(shape -> ships.add(shape.name()));
+        assertEquals(names, ships);
     }
 
     @Test

@@ -152,6 +152,9 @@ class AskedTest {
                 refused(
                         LunarlightException.REQUEST, () -> report.exitCode(codes[0], codes[1]));
             }
+            // Either is any number from 0 on.
+            assertEquals(0, report.exitCode(0, 0));
+            assertEquals(0, report.exitCode(1, 2));
         }
     }
 
