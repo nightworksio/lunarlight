@@ -18,7 +18,7 @@ use crate::hidden::unhidden;
 #[cfg(unix)]
 use crate::unpack::Modes;
 use crate::unpack::{NoTextNames, PassedOver, SEPARATORS, Unpack, UnpackError, Unpacked};
-use crate::{ATTEMPTS, Directory, failed, platform, unready};
+use crate::{Directory, MOST_ATTEMPTS, failed, platform, unready};
 
 /// The most rights an owner has, which a directory that is filled gives its
 /// own until it is.
@@ -183,7 +183,7 @@ fn untaken<T>(
     into: Place<'_>,
     mut make: impl FnMut() -> Result<Option<T>, FilesError>,
 ) -> Result<T, FilesError> {
-    for _ in 0..=ATTEMPTS {
+    for _ in 0..=MOST_ATTEMPTS {
         if let Some(made) = make()? {
             return Ok(made);
         }

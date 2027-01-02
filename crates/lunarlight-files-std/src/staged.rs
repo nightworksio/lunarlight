@@ -14,7 +14,7 @@ use crate::{Directory, failed, platform};
 
 /// How many levels below the root a sweep looks: past any tree a program
 /// keeps, and a bound all the same.
-const DEPTH: usize = 256;
+const MOST_DEPTH: usize = 256;
 
 /// A file being written below a [`Directory`], which
 /// [`Directory::stage_blocking`] made: under a hidden name beside its place,
@@ -158,8 +158,8 @@ impl Directory {
                             left.push((path, kind));
                         }
                     }
-                    EntryKind::Directory if path.segments().len() > DEPTH => {
-                        return Err(FilesError::too_deep(&path, DEPTH));
+                    EntryKind::Directory if path.segments().len() > MOST_DEPTH => {
+                        return Err(FilesError::too_deep(&path, MOST_DEPTH));
                     }
                     EntryKind::Directory => places.push(Some(path)),
                     _ => {}

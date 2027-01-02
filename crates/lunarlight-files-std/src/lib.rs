@@ -647,7 +647,7 @@ impl Files for Directory {
 
 /// How many hidden names a write tries before it gives up: another is taken
 /// only where something already stands at one.
-const ATTEMPTS: u32 = 16;
+const MOST_ATTEMPTS: u32 = 16;
 
 /// `path` was refused for `reason`, the platform saying `detail`.
 fn failed(reason: FilesErrorKind, path: &Below, detail: impl std::fmt::Display) -> FilesError {

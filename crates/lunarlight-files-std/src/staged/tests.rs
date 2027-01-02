@@ -169,9 +169,9 @@ fn a_tree_deeper_than_any_a_program_keeps_is_refused_and_not_gone_through() {
     let files = Directory::new(made.path()).sweeping_every_writer();
     let later = SystemTime::now() + Duration::from_hours(1);
     let deep = |levels: usize| made.path().join(vec!["d"; levels].join("/"));
-    fs::create_dir_all(deep(DEPTH)).unwrap();
+    fs::create_dir_all(deep(MOST_DEPTH)).unwrap();
     assert_eq!(files.sweep_blocking(later, 9), Ok(0));
-    fs::create_dir(deep(DEPTH + 1)).unwrap();
+    fs::create_dir(deep(MOST_DEPTH + 1)).unwrap();
     let refused = files.sweep_blocking(later, 9).unwrap_err();
     assert_eq!(refused.reason(), FilesErrorKind::TooDeep);
 }
