@@ -540,7 +540,7 @@ fn a_spelling_goes_where_its_value_may_for_as_long_as_it_may() {
         .with_expires(1_800_000_000_000.0)
         .bound_to(&["api.example.com"], false)
         .unwrap();
-    let instant = value.expires().map(|expires| expires.as_second());
+    let instant = value.expires().map(jiff::Timestamp::as_second);
     assert_eq!(instant, Some(1_800_000_000));
     let held = |spelled: &Secret| {
         assert_eq!(spelled.name(), Some("PIN"));
