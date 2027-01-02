@@ -2,12 +2,15 @@
 
 use std::fmt;
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
+use jiff::Timestamp;
 use lunarlight_trace::{Kind, SpanContext, Status};
 use serde::Deserialize;
 
-use super::{Described, Drawn, Endpoint, Export, Handed, Host, context, counted, shown};
+use super::{Described, Drawn, Endpoint, Export, Handed, Host, Telling, context, counted, shown};
 use crate::failure::{Failure, read, written};
+use crate::instant::Instant;
 use crate::redact::Redactor;
 
 /// What begins spans and keeps them until the host sends them. It shows
@@ -41,7 +44,7 @@ impl Tracer {
             tracing = tracing.restarting();
         }
         let host = Arc::new(Host::default());
-        let tracer = tracing.start(host.clock(), Drawn(Arc::clone(&host)));
+        let tracer = tracing.start(Telling(Arc::clone(&host)), Drawn(Arc::clone(&host)));
         let sent_to = endpoint.host().to_owned();
         Ok(Self {
             engine: tracer,
@@ -66,7 +69,7 @@ impl Tracer {
     /// A [`Failure`] of kind `request` where `begun` is not JSON of that
     /// shape, or of the kind its parent's `traceparent` or `tracestate` is
     /// refused for.
-    pub fn begin(&self, begun: &str, random: &[u8], now: f64) -> Result<Option<Span>, Failure> {
+    pub fn begin(&self, begun: &str, random: &[u8], now: Instant) -> Result<Option<Span>, Failure> {
         let begun: Begun = read(begun)?;
         let kind = Kind::ALL
             .into_iter()
@@ -78,7 +81,7 @@ impl Tracer {
                 )
             })?;
         let parent = begun.parent.map(context).transpose()?;
-        let span = self.host.at(now, || {
+        let span = self.host.at(now.timestamp(), || {
             *self.host.drawn() = random.to_vec();
             let span = self.engine.begin(&begun.name, kind, parent.as_ref());
             self.host.drawn().clear();
@@ -86,6 +89,7 @@ impl Tracer {
         });
         Ok(span.map(|span| Span {
             context: span.context().clone(),
+            begun: now,
             held: Mutex::new(Some(span)),
             host: Arc::clone(&self.host),
         }))
@@ -122,8 +126,8 @@ impl Tracer {
 
     /// Whether what is held is due to be sent at `now`.
     #[must_use]
-    pub fn due(&self, now: f64) -> bool {
-        self.host.at(now, || self.engine.due())
+    pub fn due(&self, now: Instant) -> bool {
+        self.host.at(now.timestamp(), || self.engine.due())
     }
 
     /// The oldest spans held, a batch of them, written as the request that
@@ -168,6 +172,7 @@ struct Begun {
 /// recording, and nothing it was told.
 pub struct Span {
     context: SpanContext,
+    begun: Instant,
     held: Mutex<Option<lunarlight_trace::Span>>,
     host: Arc<Host>,
 }
@@ -230,16 +235,21 @@ impl Span {
         Ok(())
     }
 
-    /// Ends it at `now`, keeping it to be sent where its trace is sampled.
-    /// It is ended once: what is told it after is not kept.
-    pub fn end(&self, now: f64) {
+    /// Ends it `lasted` after it was begun, keeping it to be sent where its
+    /// trace is sampled. It is ended once: what is told it after is not kept.
+    ///
+    /// A host measures how long by the clock it began it by, so that a span
+    /// shorter than a millisecond, which an instant cannot tell, lasts as long
+    /// as it did.
+    pub fn end(&self, lasted: Duration) {
         let ended = self
             .held
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .take();
         if let Some(span) = ended {
-            self.host.at(now, || span.end());
+            let ended = self.begun.timestamp().checked_add(lasted);
+            self.host.at(ended.unwrap_or(Timestamp::MAX), || span.end());
         }
     }
 

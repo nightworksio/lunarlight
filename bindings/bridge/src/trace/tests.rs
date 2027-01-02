@@ -1,4 +1,5 @@
 use std::fmt;
+use std::time::Duration;
 
 use super::*;
 use crate::redact::Redactor;
@@ -6,6 +7,11 @@ use crate::secret::Secret;
 
 const TOKEN: &str = "hunter2-token";
 const PARENT: &str = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
+
+/// The instant `milliseconds` after the Unix epoch.
+fn at(milliseconds: i64) -> Instant {
+    Instant::of(milliseconds).unwrap()
+}
 
 /// The redactor of the rules that ship.
 fn redactor() -> Redactor {
@@ -96,11 +102,11 @@ fn an_endpoint_and_its_exports_show_the_host_alone() {
         .begin(
             r#"{ "name": "work", "kind": "internal" }"#,
             &[7; 24],
-            1000.0,
+            at(1000),
         )
         .unwrap()
         .unwrap();
-    span.end(1001.0);
+    span.end(Duration::from_millis(1));
     let export = tracer.take().unwrap();
     assert_eq!(
         (export.signal(), export.records(), export.host()),
@@ -147,7 +153,7 @@ fn an_endpoint_over_grpc_names_its_signal_and_no_other_does() {
     );
     let logger = Logger::new(r#"{ "service": "notes" }"#, &grpc, &redactor()).unwrap();
     logger
-        .emit(r#"{ "severity": "info", "body": "hello" }"#, 1.0)
+        .emit(r#"{ "severity": "info", "body": "hello" }"#, at(1))
         .unwrap();
     // The whole address is a secret, however it was handed over.
     let export = logger.take().unwrap();
@@ -197,8 +203,8 @@ fn a_tracer_holds_no_more_bytes_than_it_is_told() {
             r#"{{ "service": "notes", "limits": {{ "bytes": {bytes} }} }}"#
         ));
         let begun = r#"{ "name": "a", "kind": "internal" }"#;
-        let span = tracer.begin(begun, &[1; 24], 1000.0).unwrap().unwrap();
-        span.end(1001.0);
+        let span = tracer.begin(begun, &[1; 24], at(1000)).unwrap().unwrap();
+        span.end(Duration::from_millis(1));
         assert_eq!(tracer.pending(), held);
     }
 }
@@ -214,7 +220,7 @@ fn an_endpoint_whose_secret_is_bound_elsewhere_is_refused_as_it_is_made() {
     // The host sends the export, and is handed the key as it was bound.
     let logger = Logger::new(r#"{ "service": "notes" }"#, &made, &redactor()).unwrap();
     logger
-        .emit(r#"{ "severity": "info", "body": "hello" }"#, 1.0)
+        .emit(r#"{ "severity": "info", "body": "hello" }"#, at(1))
         .unwrap();
     let export = logger.take().unwrap();
     assert_eq!(
@@ -241,7 +247,7 @@ fn a_span_says_what_it_is_until_it_ends() {
     let tracer = tracer(described);
     let parent = format!(r#"{{ "traceparent": "{PARENT}", "tracestate": "a=1" }}"#);
     let begun = format!(r#"{{ "name": "work", "kind": "server", "parent": {parent} }}"#);
-    let span = tracer.begin(&begun, &[1; 8], 1000.0).unwrap().unwrap();
+    let span = tracer.begin(&begun, &[1; 8], at(1000)).unwrap().unwrap();
     let context: Json = serde_json::from_str(&span.context()).unwrap();
     assert_eq!(context["trace_id"], "0af7651916cd43dd8448eb211c80319c");
     assert_eq!(context["span_id"], "0101010101010101");
@@ -289,8 +295,8 @@ fn a_span_says_what_it_is_until_it_ends() {
     );
     assert_eq!(failed(span.status("1")).0, "request");
     assert!(format!("{span:?}").contains("recording: true"));
-    span.end(1005.0);
-    span.end(1006.0);
+    span.end(Duration::from_millis(1));
+    span.end(Duration::from_millis(1));
     span.name("late");
     span.set("[]").unwrap();
     span.status(r#""ok""#).unwrap();
@@ -299,8 +305,8 @@ fn a_span_says_what_it_is_until_it_ends() {
     // A child of a span begun here is a child of one that is not remote.
     let local = span.context();
     let child = format!(r#"{{ "name": "child", "kind": "internal", "parent": {local} }}"#);
-    let made = tracer.begin(&child, &[2; 8], 1010.0).unwrap().unwrap();
-    made.end(1011.0);
+    let made = tracer.begin(&child, &[2; 8], at(1010)).unwrap().unwrap();
+    made.end(Duration::from_millis(1));
     let body: Json = serde_json::from_slice(tracer.take().unwrap().body()).unwrap();
     let spans = &body["resourceSpans"][0]["scopeSpans"][0]["spans"];
     assert_eq!(
@@ -328,7 +334,7 @@ fn a_span_says_what_it_is_until_it_ends() {
 #[test]
 fn a_span_is_begun_of_a_kind_with_enough_random_bytes() {
     let tracer = tracer(r#"{ "service": "notes", "restarting": true }"#);
-    let refused = |begun: &str| failed(tracer.begin(begun, &[1; 24], 1.0));
+    let refused = |begun: &str| failed(tracer.begin(begun, &[1; 24], at(1)));
     assert_eq!(
         refused(r#"{ "name": "x", "kind": "worker" }"#).1,
         "the kind is none of internal, server, client, producer and consumer"
@@ -340,7 +346,7 @@ fn a_span_is_begun_of_a_kind_with_enough_random_bytes() {
     assert_eq!(refused("[]").0, "request");
     assert!(
         tracer
-            .begin(r#"{ "name": "x", "kind": "client" }"#, &[1; 23], 1.0)
+            .begin(r#"{ "name": "x", "kind": "client" }"#, &[1; 23], at(1))
             .unwrap()
             .is_none()
     );
@@ -354,7 +360,7 @@ fn a_span_is_begun_of_a_kind_with_enough_random_bytes() {
     let carrying = self::tracer(r#"{ "service": "notes" }"#);
     let carried: Json = serde_json::from_str(&carrying.carried_on(&headers).unwrap()).unwrap();
     assert_eq!(carried["remote"], true);
-    assert!(!carrying.due(1.0));
+    assert!(!carrying.due(at(1)));
     assert!(carrying.take().is_none());
 }
 
@@ -381,7 +387,7 @@ fn a_configuration_holds_what_its_own_reads_alone() {
         logged(r#"{ "service": "notes", "resource": [{ "key": "x" }] }"#).0,
         "request"
     );
-    let metered = |described: &str| failed(Meter::new(described, &redactor, 1.0));
+    let metered = |described: &str| failed(Meter::new(described, &redactor, at(1)));
     assert_eq!(metered(r#"{ "service": "notes" }"#).0, "request");
     assert_eq!(
         metered(r#"{ "service": "notes", "temporality": "weekly" }"#).1,
@@ -401,10 +407,10 @@ fn settled(answer: &str, body: &[u8]) -> Result<usize, Failure> {
     for name in ["one", "two"] {
         let begun = format!(r#"{{ "name": "{name}", "kind": "internal" }}"#);
         tracer
-            .begin(&begun, &[3; 24], 1.0)
+            .begin(&begun, &[3; 24], at(1))
             .unwrap()
             .unwrap()
-            .end(2.0);
+            .end(Duration::from_millis(1));
     }
     let export = tracer.take().unwrap();
     tracer.settle(export.records(), answer, body)
@@ -470,7 +476,7 @@ fn a_meter_counts_and_measures_and_sends_what_it_read() {
     let redactor = redactor();
     let described = r#"{ "service": "notes", "temporality": "cumulative", "scope": { "name": "mine" },
         "resource": [{ "key": "region", "text": "eu" }] }"#;
-    let meter = Meter::new(described, &redactor, 1000.0).unwrap();
+    let meter = Meter::new(described, &redactor, at(1000)).unwrap();
     let counter = meter.counter("requests", "", "");
     counter
         .add(2, r#"[{ "key": "route", "text": "/" }]"#)
@@ -482,11 +488,11 @@ fn a_meter_counts_and_measures_and_sends_what_it_read() {
     drop(meter.histogram("spread", "", "", "null").unwrap());
     assert_eq!(failed(meter.histogram("bad", "", "", "{}")).0, "request");
     assert_eq!(
-        meter.prometheus(2000.0),
+        meter.prometheus(at(2000)),
         "# TYPE requests_total counter\nrequests_total{route=\"/\"} 2\n# TYPE sizes histogram\nsizes_bucket{le=\"1\"} 0\nsizes_bucket{le=\"2\"} 1\nsizes_bucket{le=\"+Inf\"} 1\nsizes_sum 1.5\nsizes_count 1\n"
     );
     let endpoint = endpoint(r#"{ "encoding": "protobuf", "url": [{ "secret": 0 }] }"#);
-    let export = meter.take(&endpoint, 2000.0).unwrap();
+    let export = meter.take(&endpoint, at(2000)).unwrap();
     assert_eq!(
         (export.signal(), export.records(), export.host()),
         ("metrics", 2, "collector.example")
@@ -523,11 +529,11 @@ fn a_logger_keeps_each_record_in_the_span_it_was_written_in() {
     let emitted = format!(
         r#"{{ "severity": "warn", "body": "password=hunter2", "attributes": [{{ "key": "a", "int": 1 }}], "context": {{ "traceparent": "{PARENT}" }} }}"#
     );
-    logger.emit(&emitted, 5.0).unwrap();
-    assert!(logger.due(5.0));
+    logger.emit(&emitted, at(5)).unwrap();
+    assert!(logger.due(at(5)));
     assert_eq!(logger.pending(), 1);
     assert!(!format!("{logger:?}").contains("hunter2"));
-    let refused = |emitted: &str| failed(logger.emit(emitted, 5.0));
+    let refused = |emitted: &str| failed(logger.emit(emitted, at(5)));
     assert_eq!(
         refused(r#"{ "severity": "loud", "body": "x" }"#).1,
         "the severity is none of trace, debug, info, warn, error and fatal"
@@ -567,25 +573,25 @@ fn what_is_held_is_counted_due_and_shown_without_a_word_of_it() {
     )
     .unwrap();
     assert_eq!((tracer.pending(), logger.pending()), (0, 0));
-    assert!(!tracer.due(1.0) && !logger.due(1.0));
+    assert!(!tracer.due(at(1)) && !logger.due(at(1)));
     for random in [[1; 24], [2; 24]] {
         tracer
-            .begin(r#"{ "name": "x", "kind": "internal" }"#, &random, 1.0)
+            .begin(r#"{ "name": "x", "kind": "internal" }"#, &random, at(1))
             .unwrap()
             .unwrap()
-            .end(2.0);
+            .end(Duration::from_millis(1));
         logger
-            .emit(r#"{ "severity": "info", "body": "x" }"#, 1.0)
+            .emit(r#"{ "severity": "info", "body": "x" }"#, at(1))
             .unwrap();
     }
     assert_eq!((tracer.pending(), logger.pending()), (2, 2));
-    assert!(tracer.due(2.0) && logger.due(2.0));
+    assert!(tracer.due(at(2)) && logger.due(at(2)));
     assert!(format!("{tracer:?}").contains("pending: 2"));
     assert!(format!("{logger:?}").contains("pending: 2"));
     let meter = Meter::new(
         r#"{ "service": "notes", "temporality": "delta", "scope": { "name": "mine", "version": "1" } }"#,
         &redactor(),
-        1.0,
+        at(1),
     )
     .unwrap();
     let histogram = meter.histogram("sizes", "", "", "[1]").unwrap();
@@ -593,9 +599,35 @@ fn what_is_held_is_counted_due_and_shown_without_a_word_of_it() {
     assert_eq!(format!("{histogram:?}"), r#"Histogram("sizes")"#);
     assert!(format!("{meter:?}").contains("instruments: 1"));
     let body: Json =
-        serde_json::from_slice(meter.take(&json_endpoint(), 2.0).unwrap().body()).unwrap();
+        serde_json::from_slice(meter.take(&json_endpoint(), at(2)).unwrap().body()).unwrap();
     assert_eq!(
         body["resourceMetrics"][0]["scopeMetrics"][0]["scope"],
         json!({ "name": "mine", "version": "1" })
     );
+}
+
+/// The start and the end of the one span `tracer` holds, in nanoseconds since
+/// the Unix epoch.
+fn times(tracer: &Tracer) -> [Json; 2] {
+    let body: Json = serde_json::from_slice(tracer.take().unwrap().body()).unwrap();
+    let span = &body["resourceSpans"][0]["scopeSpans"][0]["spans"][0];
+    ["startTimeUnixNano", "endTimeUnixNano"].map(|name| span[name].clone())
+}
+
+#[test]
+fn a_span_lasts_to_the_nanosecond_from_the_instant_it_was_begun_at() {
+    let tracer = tracer(r#"{ "service": "notes" }"#);
+    let begun = |now: Instant| {
+        let asked = r#"{ "name": "query", "kind": "internal" }"#;
+        tracer.begin(asked, &[1; 24], now).unwrap().unwrap()
+    };
+    begun(at(1000)).end(Duration::from_nanos(300_001));
+    assert_eq!(times(&tracer), [json!("1000000000"), json!("1000300001")]);
+    begun(at(1000)).end(Duration::ZERO);
+    assert_eq!(times(&tracer), [json!("1000000000"), json!("1000000000")]);
+    // One that lasts past the last instant ends at it.
+    begun(at(1000)).end(Duration::MAX);
+    let last = Timestamp::MAX.as_nanosecond();
+    let last = u64::try_from(last).map_or(json!("0"), |last| json!(last.to_string()));
+    assert_eq!(times(&tracer)[1], last);
 }

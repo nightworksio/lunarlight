@@ -5,8 +5,9 @@ use std::sync::Arc;
 
 use lunarlight_trace::Temporality;
 
-use super::{Described, Endpoint, Export, Host, counted};
+use super::{Described, Endpoint, Export, Host, Telling, counted};
 use crate::failure::{Failure, read};
+use crate::instant::Instant;
 use crate::redact::Redactor;
 
 /// What counts and measures a service's work, read at the time the host
@@ -25,7 +26,7 @@ impl Meter {
     ///
     /// A [`Failure`] of kind `request` where `described` is not JSON of
     /// that shape, or names a temporality there is not.
-    pub fn new(described: &str, redactor: &Redactor, now: f64) -> Result<Self, Failure> {
+    pub fn new(described: &str, redactor: &Redactor, now: Instant) -> Result<Self, Failure> {
         let mut described = Described::read(described, "meter")?;
         let named = described.temporality.as_deref().unwrap_or_default();
         let temporality = Temporality::ALL
@@ -47,7 +48,9 @@ impl Meter {
         }
         let metering = metering.limits(described.limits()).scope(described.scope());
         let host = Arc::new(Host::default());
-        let meter = host.at(now, || metering.start(host.clock()));
+        let meter = host.at(now.timestamp(), || {
+            metering.start(Telling(Arc::clone(&host)))
+        });
         Ok(Self { meter, host })
     }
 
@@ -89,9 +92,9 @@ impl Meter {
     /// `endpoint`; none where there is no point to send. Of a meter whose
     /// temporality is delta, reading starts the next interval.
     #[must_use]
-    pub fn take(&self, endpoint: &Endpoint, now: f64) -> Option<Export> {
+    pub fn take(&self, endpoint: &Endpoint, now: Instant) -> Option<Export> {
         self.host
-            .at(now, || self.meter.take(&endpoint.endpoint))
+            .at(now.timestamp(), || self.meter.take(&endpoint.endpoint))
             .map(|export| Export::of(export, endpoint.host()))
     }
 
@@ -114,8 +117,8 @@ impl Meter {
     /// Every metric as Prometheus' text, read at `now`, counted from when
     /// the meter started.
     #[must_use]
-    pub fn prometheus(&self, now: f64) -> String {
-        self.host.at(now, || self.meter.prometheus())
+    pub fn prometheus(&self, now: Instant) -> String {
+        self.host.at(now.timestamp(), || self.meter.prometheus())
     }
 }
 

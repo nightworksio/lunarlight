@@ -6,8 +6,9 @@ use std::sync::Arc;
 use lunarlight_trace::{Severity, Value};
 use serde::Deserialize;
 
-use super::{Attribute, Described, Endpoint, Export, Handed, Host, context, counted};
+use super::{Attribute, Described, Endpoint, Export, Handed, Host, Telling, context, counted};
 use crate::failure::{Failure, read};
+use crate::instant::Instant;
 use crate::redact::Redactor;
 
 /// What writes a service's log records and keeps them until the host sends
@@ -49,7 +50,7 @@ impl Logger {
         }
         let logging = logging.limits(described.limits()).scope(described.scope());
         let host = Arc::new(Host::default());
-        let logger = logging.start(host.clock());
+        let logger = logging.start(Telling(Arc::clone(&host)));
         let sent_to = endpoint.host().to_owned();
         Ok(Self {
             engine: logger,
@@ -72,7 +73,7 @@ impl Logger {
     /// A [`Failure`] of kind `request` where `emitted` is not JSON of that
     /// shape, or of the kind its context's `traceparent` or `tracestate` is
     /// refused for.
-    pub fn emit(&self, emitted: &str, now: f64) -> Result<(), Failure> {
+    pub fn emit(&self, emitted: &str, now: Instant) -> Result<(), Failure> {
         let emitted: Emitted = read(emitted)?;
         let severity = Severity::ALL
             .into_iter()
@@ -89,7 +90,7 @@ impl Logger {
             .map(Attribute::told)
             .collect::<Result<_, _>>()?;
         let context = emitted.context.map(context).transpose()?;
-        self.host.at(now, || {
+        self.host.at(now.timestamp(), || {
             self.engine
                 .emit(severity, &emitted.body, attributes, context.as_ref());
         });
@@ -110,8 +111,8 @@ impl Logger {
 
     /// Whether what is held is due to be sent at `now`.
     #[must_use]
-    pub fn due(&self, now: f64) -> bool {
-        self.host.at(now, || self.engine.due())
+    pub fn due(&self, now: Instant) -> bool {
+        self.host.at(now.timestamp(), || self.engine.due())
     }
 
     /// The oldest records held, a batch of them, written as the request

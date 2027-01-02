@@ -43,9 +43,9 @@
 //! `"-Infinity"`. Every text passes through the
 //! [`Redactor`](crate::redact::Redactor) each is made with.
 //!
-//! A host that cannot be called back tells each the time, `now`, in
-//! milliseconds since the Unix epoch, as a host's date gives them, wherever
-//! it reads its clock; and hands the random bytes a span's ids are drawn
+//! A host that cannot be called back tells each the time, `now`, an
+//! [`Instant`], wherever it reads its clock, and how long a span lasted as it
+//! ends it, which is finer than an instant; and hands the random bytes a span's ids are drawn
 //! from with each span it begins, twenty-four of them, of which a span
 //! with a parent draws eight. A span begun with too few is not begun, and
 //! counted as `undrawn`.
@@ -86,6 +86,8 @@ mod tracer;
 
 use std::sync::{Arc, Mutex, PoisonError};
 
+use jiff::Timestamp;
+use lunarlight_clock::Clock;
 use lunarlight_http::trace_context::{TRACEPARENT, TRACESTATE, TraceState, read_traceparent};
 use lunarlight_http::{Headers, HttpError, Response, UnansweredKind};
 use lunarlight_rand::{Random, RandomError};
@@ -96,8 +98,8 @@ use serde_json::{Value as Json, json};
 
 use crate::failure::{Failure, read, written};
 use crate::given::never_null;
+use crate::instant::Instant;
 use crate::object::Object;
-use crate::redact::{Read, Told};
 
 pub use export::{Endpoint, Export};
 pub use logger::Logger;
@@ -577,32 +579,33 @@ fn counted(counts: Counts) -> String {
 /// time.
 #[derive(Default)]
 struct Host {
-    told: Told,
+    told: Mutex<Timestamp>,
     drawn: Mutex<Vec<u8>>,
     turn: Mutex<()>,
 }
 
 impl Host {
     /// What `work` answers, the clock told `now` while it works.
-    fn at<T>(&self, now: f64, work: impl FnOnce() -> T) -> T {
+    fn at<T>(&self, now: Timestamp, work: impl FnOnce() -> T) -> T {
         // Nothing that holds the lock can panic, so a poisoned lock holds
         // what it held.
         let _turn = self.turn.lock().unwrap_or_else(PoisonError::into_inner);
-        // A time no clock tells is told as none, which a record is dated at
-        // as one before 1970 is.
-        drop(self.told.set(now));
+        *self.told.lock().unwrap_or_else(PoisonError::into_inner) = now;
         work()
-    }
-
-    /// The clock it is told.
-    fn clock(&self) -> Read<impl Fn() -> f64 + Send + Sync + 'static> {
-        let told = self.told.clone();
-        Read(move || told.now())
     }
 
     /// The bytes the host handed, as many as were asked for.
     fn drawn(&self) -> std::sync::MutexGuard<'_, Vec<u8>> {
         self.drawn.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// The clock the host tells.
+struct Telling(Arc<Host>);
+
+impl Clock for Telling {
+    fn now(&self) -> Timestamp {
+        *self.0.told.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
