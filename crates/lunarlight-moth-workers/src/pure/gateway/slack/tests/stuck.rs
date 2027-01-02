@@ -46,8 +46,13 @@ impl Handler for Endless {
         if self.deaf { pending().await } else { Flow::On }
     }
 
-    async fn lost(&self, _link: Option<Link>, _cause: &Lost, _wait: Duration) -> Flow {
-        Flow::Stop
+    fn lost(
+        &self,
+        _link: Option<Link>,
+        _cause: &Lost,
+        _wait: Duration,
+    ) -> impl Future<Output = Flow> + Send {
+        std::future::ready(Flow::Stop)
     }
 }
 
@@ -69,9 +74,8 @@ async fn looked<A>(held: &Held, seconds: &[u64], looked: impl Fn() -> A) -> Vec<
     let mut answers = Vec::new();
     let mut now = 0;
     for second in seconds {
-        timer
-            .sleep(SECOND * u32::try_from(second - now).unwrap())
-            .await;
+        let wait = u32::try_from(second.checked_sub(now).unwrap()).unwrap();
+        timer.sleep(SECOND.saturating_mul(wait)).await;
         now = *second;
         answers.push(looked());
     }
@@ -80,7 +84,9 @@ async fn looked<A>(held: &Held, seconds: &[u64], looked: impl Fn() -> A) -> Vec<
 
 /// A later serving takes the place of the one under way after `seconds`.
 async fn outdone_after(held: &Held, seconds: u32) {
-    StoppedTimer::new(&held.clock).sleep(SECOND * seconds).await;
+    StoppedTimer::new(&held.clock)
+        .sleep(SECOND.saturating_mul(seconds))
+        .await;
     held.live.begin(held.clock.now());
     pending().await
 }

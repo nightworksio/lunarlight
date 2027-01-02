@@ -62,14 +62,19 @@ mod worker {
             Acknowledged::new()
         }
 
-        async fn unreadable(&self, error: &Unread) -> Flow {
+        fn unreadable(&self, error: &Unread) -> impl Future<Output = Flow> + Send {
             tell(&format!("the app is told of a frame: {}", error.kind()));
-            Flow::On
+            std::future::ready(Flow::On)
         }
 
-        async fn lost(&self, _link: Option<Link>, cause: &Lost, _wait: Duration) -> Flow {
+        fn lost(
+            &self,
+            _link: Option<Link>,
+            cause: &Lost,
+            _wait: Duration,
+        ) -> impl Future<Output = Flow> + Send {
             tell(&format!("the app is told of a loss: {}", cause.kind()));
-            Flow::On
+            std::future::ready(Flow::On)
         }
     }
 
@@ -77,12 +82,12 @@ mod worker {
     struct Bot;
 
     impl discord::Handler for Bot {
-        async fn dispatched(&self, _dispatch: discord::Dispatch) -> Flow {
-            Flow::On
+        fn dispatched(&self, _dispatch: discord::Dispatch) -> impl Future<Output = Flow> + Send {
+            std::future::ready(Flow::On)
         }
 
-        async fn lost(&self, cause: &Lost, _wait: Duration) -> Flow {
-            unconnected(cause)
+        fn lost(&self, cause: &Lost, _wait: Duration) -> impl Future<Output = Flow> + Send {
+            std::future::ready(unconnected(cause))
         }
     }
 
