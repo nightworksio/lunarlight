@@ -138,7 +138,7 @@ fn counts(sql: &str, changed: i64) -> Answered {
     };
     match sql {
         TOTAL => integers(&[10]),
-        COUNTS => integers(&[10 + changed, changed]),
+        COUNTS => integers(&[changed.saturating_add(10), changed]),
         _ => Answered::default(),
     }
 }
