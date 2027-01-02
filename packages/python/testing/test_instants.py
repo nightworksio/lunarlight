@@ -57,5 +57,6 @@ def test_an_instant_is_read_as_it_is_answered() -> None:
     assert instant_read({"milliseconds": 1500}) == EPOCH + timedelta(milliseconds=1500)
     first = datetime.min.replace(tzinfo=UTC)
     assert moment_of(asked_at(first)) == first
+    before = asked_at(first) - 1
     with pytest.raises(ValueError, match="before the year 1"):
-        moment_of(asked_at(first) - 1)
+        moment_of(before)

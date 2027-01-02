@@ -24,8 +24,9 @@ REQUEST = json.dumps({"method": "GET", "url": "https://api.example/", "headers":
 def test_a_call_that_hands_no_secret_hands_none() -> None:
     cassette = _native.Cassette.read(EMPTY, "{}")
     assert json.loads(cassette.scrubbed("{}").exchanges())["exchanges"] == []
+    replay = _native.Replay(cassette, "{}")
     with pytest.raises(Failure):
-        _native.Replay(cassette, "{}").send(REQUEST)
+        replay.send(REQUEST)
     assert _native.Report('{"name":"a doctor","checks":[]}').status() == "skip"
     assert json.loads(_native.Redactor("{}").text("plain"))["text"] == "plain"
     learned = _native.Learned("{}", 4)
