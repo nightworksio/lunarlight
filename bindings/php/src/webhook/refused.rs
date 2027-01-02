@@ -129,11 +129,11 @@ pub(crate) fn unkept(failed: &ZendObject) -> Result<Made<Refused>, PhpException>
         return Err(failure::type_error("what failed is a Throwable"));
     }
     let class = failed.get_class_name().map_err(PhpException::from)?;
-    let message = calling::method(failed, "getMessage", vec![]).ok();
+    let message = calling::method(failed, "getMessage", &[]).ok();
     let message = message.ok_or_else(failure::thrown)?;
     let message = message.str().unwrap_or_default();
     let said = withheld_text(&format!("{class}: {message}"));
-    let previous = failure::new("RuntimeException", vec![&said])?;
+    let previous = failure::new("RuntimeException", &[&said])?;
     let refusal = told(Reason::Unkept, &said, None);
     Ok(refusing::made(
         Reason::Unkept,

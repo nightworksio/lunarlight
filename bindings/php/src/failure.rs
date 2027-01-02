@@ -34,7 +34,7 @@ use crate::calling;
 /// # Errors
 ///
 /// An `Error` where the class is not loaded, and whatever the method throws.
-pub(crate) fn call(method: &str, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zval, PhpException> {
+pub(crate) fn call(method: &str, arguments: &[&dyn IntoZvalDyn]) -> Result<Zval, PhpException> {
     // Every PHP has what the extension calls.
     let callable = crate::calling::named(method).ok();
     let callable = callable.ok_or((MISSING, method)).map_err(unmet)?;
@@ -48,7 +48,7 @@ pub(crate) fn call(method: &str, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zva
 ///
 /// An `Error` where the class is not loaded, and whatever its constructor
 /// throws.
-pub(crate) fn new(class: &str, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zval, PhpException> {
+pub(crate) fn new(class: &str, arguments: &[&dyn IntoZvalDyn]) -> Result<Zval, PhpException> {
     let entry = calling::class(class).ok_or((MISSING, class));
     let entry = entry.map_err(unmet)?;
     let object = ZendObject::new(entry);

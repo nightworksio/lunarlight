@@ -279,10 +279,10 @@ fn is_throwable(object: &ZendObject) -> bool {
 /// What JSON writes of an object, read back, as whoever logs it would write
 /// it; nothing where it cannot be written.
 fn json(value: &Zval) -> Option<Zval> {
-    let written = failure::call("json_encode", vec![value, &ENCODED]);
+    let written = failure::call("json_encode", &[value, &ENCODED]);
     let read = written.and_then(|written| {
         let none = Zval::null();
-        failure::call("json_decode", vec![&written, &none, &512_i64, &DECODED])
+        failure::call("json_decode", &[&written, &none, &512_i64, &DECODED])
     });
     if read.is_err() {
         drop(ExecutorGlobals::take_exception());
@@ -306,7 +306,7 @@ fn place(frame: &Zval) -> Result<Zval, PhpException> {
 /// An exception as its class, its message and where it was thrown, without
 /// the arguments of its trace, and the one before it.
 fn describe(object: &ZendObject) -> Result<Zval, PhpException> {
-    let call = |method: &str| calling::method(object, method, vec![]).map_err(PhpException::from);
+    let call = |method: &str| calling::method(object, method, &[]).map_err(PhpException::from);
     let mut described = ZendHashTable::new();
     described.insert("class", object.get_class_name()?)?;
     described.insert("message", call("getMessage")?)?;

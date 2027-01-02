@@ -40,7 +40,7 @@ pub(crate) fn told(clock: Option<&Zval>) -> Result<Timestamp, PhpException> {
                 "a Lunarlight\\Clock\\Clock or a Psr\\Clock\\ClockInterface was expected",
             )
         })?;
-    let now = calling::method(clock, "now", vec![])?;
+    let now = calling::method(clock, "now", &[])?;
     // What `now()` threw is still pending, and PHP throws it as it is, in
     // place of the refusal of the nothing it answered.
     instant(Some(&now))
@@ -59,7 +59,7 @@ pub(crate) fn instant(when: Option<&Zval>) -> Result<Timestamp, PhpException> {
     let when = if let Some(when) = when.filter(|when| !when.is_null()) {
         when
     } else {
-        now = failure::new("DateTimeImmutable", vec![])?;
+        now = failure::new("DateTimeImmutable", &[])?;
         &now
     };
     let date = when
@@ -69,10 +69,10 @@ pub(crate) fn instant(when: Option<&Zval>) -> Result<Timestamp, PhpException> {
         })
         .ok_or_else(|| failure::type_error("a DateTimeInterface was expected"))?;
     let unreadable = |what: &str| failure::failed("the date cannot be read", what);
-    let seconds = calling::method(date, "getTimestamp", vec![])?
+    let seconds = calling::method(date, "getTimestamp", &[])?
         .long()
         .ok_or_else(|| unreadable("getTimestamp() answered no whole number"))?;
-    let micros = php::text(&calling::method(date, "format", vec![&"u"])?)?;
+    let micros = php::text(&calling::method(date, "format", &[&"u"])?)?;
     let micros: i32 = std::str::from_utf8(&micros)
         .ok()
         .and_then(|micros| micros.parse().ok())
@@ -115,10 +115,10 @@ pub(crate) fn date(instant: Timestamp) -> Result<Zval, PhpException> {
         micros = micros.saturating_add(1_000_000);
     }
     if micros == 0 {
-        failure::call("DateTimeImmutable::createFromTimestamp", vec![&seconds])
+        failure::call("DateTimeImmutable::createFromTimestamp", &[&seconds])
     } else {
         let at = format!("{seconds}.{micros:06}");
-        failure::call("DateTimeImmutable::createFromFormat", vec![&"U.u", &at])
+        failure::call("DateTimeImmutable::createFromFormat", &[&"U.u", &at])
     }
 }
 

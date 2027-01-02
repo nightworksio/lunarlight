@@ -49,7 +49,7 @@ impl Asked {
         if self.failed.borrow().is_some() {
             return T::default();
         }
-        let answer = calling::call(&self.callable, vec![argument]);
+        let answer = calling::call(&self.callable, &[argument]);
         match answer.map(|answer| read(&answer)) {
             Ok(Some(answer)) => answer,
             Ok(None) => self.failed(failure::type_error(wanted)),

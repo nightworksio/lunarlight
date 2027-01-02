@@ -44,7 +44,7 @@ pub(crate) fn text(value: &Zval) -> Result<Vec<u8>, PhpException> {
     if let Some(bytes) = bytes(value) {
         return Ok(bytes.to_vec());
     }
-    let written = failure::call("strval", vec![value])?;
+    let written = failure::call("strval", &[value])?;
     // `strval` answers a string or throws.
     let text = bytes(&written).map(<[u8]>::to_vec);
     text.ok_or("the value has no text")
@@ -64,7 +64,7 @@ pub(crate) fn walked(value: &Zval, wanted: &str) -> Result<Zval, PhpException> {
     if !value.dereference().is_array() && !value.is_traversable() {
         return Err(failure::type_error(wanted));
     }
-    failure::call("iterator_to_array", vec![value, &false])
+    failure::call("iterator_to_array", &[value, &false])
 }
 
 #[cfg(any(feature = "http", feature = "redact"))]

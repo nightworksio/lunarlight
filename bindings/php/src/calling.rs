@@ -68,7 +68,7 @@ pub(crate) fn named(name: &str) -> Result<Callable> {
 /// # Errors
 ///
 /// That it threw, and then what it threw is pending.
-pub(crate) fn call(called: &Callable, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zval> {
+pub(crate) fn call(called: &Callable, arguments: &[&dyn IntoZvalDyn]) -> Result<Zval> {
     let (count, mut handed) = handed(arguments)?;
     let mut answer = Zval::new();
     let ended = guarded(|| {
@@ -100,7 +100,7 @@ pub(crate) fn call(called: &Callable, arguments: Vec<&dyn IntoZvalDyn>) -> Resul
 pub(crate) fn method(
     object: &ZendObject,
     name: &str,
-    arguments: Vec<&dyn IntoZvalDyn>,
+    arguments: &[&dyn IntoZvalDyn],
 ) -> Result<Zval> {
     let (count, mut handed) = handed(arguments)?;
     let mut answer = Zval::new();
@@ -137,8 +137,8 @@ pub(crate) fn method(
 /// # Errors
 ///
 /// That one is no value of PHP's.
-fn handed(arguments: Vec<&dyn IntoZvalDyn>) -> Result<(u32, Vec<Zval>)> {
-    let handed = arguments.into_iter().map(|value| value.as_zval(false));
+fn handed(arguments: &[&dyn IntoZvalDyn]) -> Result<(u32, Vec<Zval>)> {
+    let handed = arguments.iter().map(|value| value.as_zval(false));
     let handed = handed.collect::<Result<Vec<_>>>()?;
     Ok((u32::try_from(handed.len())?, handed))
 }

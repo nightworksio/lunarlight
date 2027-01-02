@@ -112,7 +112,7 @@ impl Asking {
         let reads = request.reads();
         let handed = Request(Some(request)).into_zval(false)?;
         let client = calling::callable(&self.client)?;
-        let answered = calling::call(&client, vec![&handed]);
+        let answered = calling::call(&client, &[&handed]);
         let unanswered = ExecutorGlobals::get()
             .exception()
             .and_then(ZendClassObject::<HttpError>::from_zend_obj)
