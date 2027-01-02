@@ -274,7 +274,7 @@ final class CrawlClassesTest extends TestCase
         $many = self::refused(static fn(): mixed => Sitemap::read($text, new Limits()->entries(1)));
         self::assertSame(
             [Reason::TooMany, Reason::TooMany, 'too_many', strpos($text, "<url><loc>/b"), 3, 1],
-            [$many->reason, $many->reason(), $many->kind(), $many->at, $many->sitemapLine, $many->limit],
+            [$many->reason, $many->reason(), $many->kind(), $many->at, $many->sitemapLine, $many->most],
         );
         self::assertSame('line 3: the sitemap holds more entries than are read', $many->getMessage());
         self::assertSame(
@@ -285,11 +285,11 @@ final class CrawlClassesTest extends TestCase
             $many->said(),
         );
         $large = self::refused(static fn(): mixed => Sitemap::read($text, new Limits()->sitemapBytes(4)));
-        self::assertSame([Reason::TooLarge, 4, 4], [$large->reason, $large->at, $large->limit]);
+        self::assertSame([Reason::TooLarge, 4, 4], [$large->reason, $large->at, $large->most]);
         $encoding = self::refused(static fn(): mixed => Sitemap::read("<urlset>\xFF</urlset>"));
         self::assertSame(
             [Reason::Encoding, 8, 1, null],
-            [$encoding->reason, $encoding->at, $encoding->sitemapLine, $encoding->limit],
+            [$encoding->reason, $encoding->at, $encoding->sitemapLine, $encoding->most],
         );
         $feed = self::refused(static fn(): mixed => Sitemap::read("\n<rss/>"));
         self::assertSame(
@@ -299,7 +299,7 @@ final class CrawlClassesTest extends TestCase
         $deep = self::refused(static fn(): mixed => Sitemap::read(
             '<urlset><url>' . str_repeat('<a>', 15) . str_repeat('</a>', 15) . '</url></urlset>',
         ));
-        self::assertSame([Reason::TooDeep, 16], [$deep->reason, $deep->limit]);
+        self::assertSame([Reason::TooDeep, 16], [$deep->reason, $deep->most]);
         $typed = self::refused(static fn(): mixed => Sitemap::read('<!DOCTYPE urlset><urlset/>'));
         self::assertSame(Reason::Xml, $typed->reason);
     }
@@ -309,7 +309,7 @@ final class CrawlClassesTest extends TestCase
         $unwritable = self::unwritten(Sitemap::urls([new Entry('/a'), new Entry('/b')->withImage("\u{FFFE}")]));
         self::assertSame(
             [WriteReason::Unwritable, WriteReason::Unwritable, 'unwritable', 1, null],
-            [$unwritable->reason, $unwritable->reason(), $unwritable->kind(), $unwritable->entry, $unwritable->limit],
+            [$unwritable->reason, $unwritable->reason(), $unwritable->kind(), $unwritable->entry, $unwritable->most],
         );
         self::assertSame('entry 1 holds a character XML cannot hold', $unwritable->getMessage());
         self::assertSame(['id' => 'crawl.write.unwritable', 'arguments' => ['entry' => 1]], $unwritable->said());
@@ -317,7 +317,7 @@ final class CrawlClassesTest extends TestCase
         $many = self::unwritten(Sitemap::urls($entries));
         self::assertSame(
             [WriteReason::TooMany, WriteReason::TooMany, 'too_many', null, Sitemap::MOST_ENTRIES],
-            [$many->reason, $many->reason(), $many->kind(), $many->entry, $many->limit],
+            [$many->reason, $many->reason(), $many->kind(), $many->entry, $many->most],
         );
         $long = str_repeat('x', intdiv(Sitemap::MOST_SITEMAP_BYTES, 1000));
         $large = self::unwritten(Sitemap::urls(array_map(
@@ -326,11 +326,11 @@ final class CrawlClassesTest extends TestCase
         )));
         self::assertSame(
             [WriteReason::TooLarge, WriteReason::TooLarge, null, Sitemap::MOST_SITEMAP_BYTES],
-            [$large->reason, $large->reason(), $large->entry, $large->limit],
+            [$large->reason, $large->reason(), $large->entry, $large->most],
         );
         self::assertSame('a sitemap is at most 52428800 bytes', $large->getMessage());
         self::assertSame(
-            ['id' => 'crawl.write.too_large', 'arguments' => ['limit' => Sitemap::MOST_SITEMAP_BYTES]],
+            ['id' => 'crawl.write.too_large', 'arguments' => ['most' => Sitemap::MOST_SITEMAP_BYTES]],
             $large->said(),
         );
     }

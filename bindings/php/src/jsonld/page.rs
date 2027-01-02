@@ -106,8 +106,8 @@ impl Skipped {
     /// The limit passed: for `Reason::TooLarge` and `Reason::TooDeep`
     /// alone.
     #[php(getter)]
-    pub fn get_limit(&self) -> Option<i64> {
-        self.refusal.get_limit()
+    pub fn get_most(&self) -> Option<i64> {
+        self.refusal.get_most()
     }
 
     /// Why its JSON is refused.

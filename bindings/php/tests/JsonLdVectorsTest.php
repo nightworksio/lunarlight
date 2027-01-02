@@ -108,7 +108,7 @@ final class JsonLdVectorsTest extends VectorsTestCase
                 'error' => $stop->kind(),
                 'at' => $stop->at,
                 'line' => $stop->pageLine,
-                ...($stop->limit === null ? [] : ['limit' => $stop->limit]),
+                ...($stop->most === null ? [] : ['most' => $stop->most]),
             ],
             'nodes' => array_map(
                 static fn(Node $node): array => [

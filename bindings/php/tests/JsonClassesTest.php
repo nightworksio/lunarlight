@@ -78,7 +78,7 @@ final class JsonClassesTest extends TestCase
                 $refused->reason,
                 $refused->at,
                 $refused->textLine,
-                $refused->limit,
+                $refused->most,
             ]);
             self::assertSame(Reason::Unexpected, $refused->reason());
         }
@@ -86,7 +86,7 @@ final class JsonClassesTest extends TestCase
             Json::parse("\"\xFF\"", new Limits()->bytes(2));
             self::fail('a text past the limits was read');
         } catch (JsonError $refused) {
-            self::assertSame(['too_large', 2], [$refused->kind(), $refused->limit]);
+            self::assertSame(['too_large', 2], [$refused->kind(), $refused->most]);
         }
         try {
             Json::parse("\"\xFF\"", new Limits()->bytes(3));
@@ -104,7 +104,7 @@ final class JsonClassesTest extends TestCase
         } catch (JsonError $refused) {
             self::assertSame([Reason::TooDeep, 1, 'line 1: the text nests deeper than 1'], [
                 $refused->reason,
-                $refused->limit,
+                $refused->most,
                 $refused->getMessage(),
             ]);
             self::assertSame(
@@ -112,7 +112,7 @@ final class JsonClassesTest extends TestCase
                     'id' => 'lines.on_line',
                     'arguments' => [
                         'line' => 1,
-                        'fault' => ['id' => 'said.refused.too_deep', 'arguments' => ['limit' => 1]],
+                        'fault' => ['id' => 'said.refused.too_deep', 'arguments' => ['most' => 1]],
                     ],
                 ],
                 $refused->said(),
@@ -281,7 +281,7 @@ final class JsonClassesTest extends TestCase
                         $refused->kind(),
                         $refused->at,
                         $refused->textLine,
-                        $refused->limit,
+                        $refused->most,
                         $refused->getMessage(),
                     ],
                 );
@@ -318,7 +318,7 @@ final class JsonClassesTest extends TestCase
                 } catch (JsonError $refused) {
                     self::assertSame(
                         [Reason::Spelling, 0, 1, null],
-                        [$refused->reason, $refused->at, $refused->textLine, $refused->limit],
+                        [$refused->reason, $refused->at, $refused->textLine, $refused->most],
                     );
                     self::assertStringNotContainsString('admin', $refused->getMessage());
                 }

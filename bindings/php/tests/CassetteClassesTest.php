@@ -332,7 +332,7 @@ final class CassetteClassesTest extends TestCase
         self::assertSame('too_long', $refused->reason);
         $said = $refused->said();
         self::assertSame('cassette.read.too_long', $said['id'] ?? null);
-        self::assertIsInt($said['arguments']['limit'] ?? null);
+        self::assertIsInt($said['arguments']['most'] ?? null);
     }
 
     /** @return array<string, array{class-string, string, Closure(): mixed}> */

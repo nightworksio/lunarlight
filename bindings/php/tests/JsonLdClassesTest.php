@@ -174,14 +174,14 @@ final class JsonLdClassesTest extends TestCase
             $skipped[0]->kind(),
             $skipped[0]->at,
             $skipped[0]->textLine,
-            $skipped[0]->limit,
+            $skipped[0]->most,
         ]);
         self::assertSame(Reason::Unexpected, $skipped[0]->reason());
         $later = Page::read(self::OPEN . "{\n\"a\":1,}</script>")->skipped();
         self::assertSame([8, 2], [$later[0]->at, $later[0]->textLine], 'a line is counted from 1');
         $json = new Limits()->json(new JsonLimits()->bytes(4)->depth(8));
         $large = Page::read(self::OPEN . '[1, 2]</script>', new Options()->limits($json))->skipped();
-        self::assertSame([Reason::TooLarge, 4], [$large[0]->reason, $large[0]->limit]);
+        self::assertSame([Reason::TooLarge, 4], [$large[0]->reason, $large[0]->most]);
         $nodes = $page->nodes();
         self::assertCount(2, $nodes);
         [$recipe, $part] = $nodes;
@@ -214,7 +214,7 @@ final class JsonLdClassesTest extends TestCase
         self::assertSame(['too_deep', 58, 2], [$page->stop->kind(), $page->stop->at, $page->stop->pageLine]);
         $cut = Page::read('<div>' . self::OPEN . '</script><p');
         self::assertNotNull($cut->stop);
-        self::assertSame(['syntax', 49, null], [$cut->stop->kind(), $cut->stop->at, $cut->stop->limit]);
+        self::assertSame(['syntax', 49, null], [$cut->stop->kind(), $cut->stop->at, $cut->stop->most]);
         self::assertSame([[40, 40]], array_map(static fn($block): array => [$block->start, $block->end], $cut->blocks));
     }
 
@@ -299,12 +299,12 @@ final class JsonLdClassesTest extends TestCase
         self::assertSame('[1]', Script::text("\u{feff}[1]"));
         $error = self::refusal(static fn(): mixed => Script::text("[1,\n2"));
         self::assertInstanceOf(JsonError::class, $error);
-        self::assertSame([Reason::End, 5, 2, null], [$error->reason, $error->at, $error->textLine, $error->limit]);
+        self::assertSame([Reason::End, 5, 2, null], [$error->reason, $error->at, $error->textLine, $error->most]);
         self::assertSame('end', $error->kind());
         self::assertStringNotContainsString('[1', $error->getMessage());
         $deep = self::refusal(static fn(): mixed => Script::element('[[1]]', new JsonLimits()->bytes(64)->depth(1)));
         self::assertInstanceOf(JsonError::class, $deep);
-        self::assertSame([Reason::TooDeep, 1], [$deep->reason, $deep->limit]);
+        self::assertSame([Reason::TooDeep, 1], [$deep->reason, $deep->most]);
     }
 
     /** @return array<string, array{string, string}> */
