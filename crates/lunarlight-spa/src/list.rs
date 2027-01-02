@@ -195,7 +195,7 @@ impl List {
         let within = lunarlight_json::Limits::new().bytes(text.len());
         parse_unique(text, &Options::new().limits(within))
             .map_err(|refused| Error::new(Kind::List, refused.to_string()))?;
-        let unread = |error: strict::Unread| Error::new(Kind::List, error.to_string());
+        let unread = |error: strict::ReadError| Error::new(Kind::List, error.to_string());
         let Versioned { version } = strict::from_str(text).map_err(unread)?;
         if version != VERSION {
             return Err(Error::new(Kind::List, format!("version {version}")));

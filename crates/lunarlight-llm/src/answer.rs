@@ -1,7 +1,7 @@
 //! What a model answered: the JSON value it wrote, checked against the
 //! schema, the tokens it cost, and why it stopped.
 
-use lunarlight_json::strict::{self, Mark, Unread};
+use lunarlight_json::strict::{self, Mark, ReadError};
 use lunarlight_withheld::Quoted;
 use serde_json::Value;
 
@@ -170,7 +170,7 @@ pub(crate) fn json(text: &str, limits: &Limits) -> Result<Value, Kind> {
         .bytes(limits.most_answer())
         .depth(limits.most_depth());
     strict::unique(text, within, Mark::Refused).map_err(|unread| match unread {
-        Unread::Json(error) => match error.reason() {
+        ReadError::Json(error) => match error.reason() {
             lunarlight_json::Kind::TooLarge { .. } => Kind::TooLong,
             lunarlight_json::Kind::TooDeep { .. } => Kind::TooDeep,
             _ => Kind::Malformed,

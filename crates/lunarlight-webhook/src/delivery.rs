@@ -8,7 +8,7 @@ use lunarlight_encoding::{decode_base64, decode_hex};
 use lunarlight_http::form::{Form, Limits};
 use lunarlight_http::{Authorization, Headers};
 use lunarlight_json::Kind;
-use lunarlight_json::strict::{Mark, Unread, unique_bounded};
+use lunarlight_json::strict::{Mark, ReadError, unique_bounded};
 use lunarlight_secret::Secret;
 use serde_json::Value;
 
@@ -190,7 +190,7 @@ impl Delivery<'_> {
             }
             // A body that names a key twice says two things to two readers.
             Carried::Field(field) => match unique_bounded::<Value>(self.body, Mark::Refused) {
-                Err(Unread::Json(error)) if error.reason() == Kind::Repeated => {
+                Err(ReadError::Json(error)) if error.reason() == Kind::Repeated => {
                     Err(Refused::Malformed {
                         what: field.to_owned(),
                     })

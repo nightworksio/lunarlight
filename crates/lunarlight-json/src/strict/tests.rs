@@ -136,7 +136,7 @@ fn a_value_of_another_kind_is_refused_where_serde_json_stopped() {
     let refused = from_str::<Named>("5").unwrap_err();
     assert_eq!(
         refused,
-        Unread::Unfit {
+        ReadError::Unfit {
             line: own.line(),
             column: own.column(),
             member: None,
@@ -164,7 +164,7 @@ fn a_refusal_names_the_place_and_the_member_and_never_quotes_the_text() {
     let text = r#"{"name": "main", "commit": "s3cret"}"#;
     let own = serde_json::from_str::<Branch>(text).unwrap_err();
     assert!(own.to_string().contains("s3cret"), "{own}");
-    let expected = Unread::Unfit {
+    let expected = ReadError::Unfit {
         line: own.line(),
         column: own.column(),
         member: Some("commit"),
@@ -180,7 +180,7 @@ fn a_refusal_names_the_place_and_the_member_and_never_quotes_the_text() {
     let refused = from_value::<Branch>(value).unwrap_err();
     assert_eq!(
         refused,
-        Unread::Unfit {
+        ReadError::Unfit {
             line: 0,
             column: 0,
             member: Some("commit"),
@@ -291,14 +291,14 @@ fn the_member_that_was_not_read_is_named_as_the_type_names_it() {
 
 /// `text` read by [`unique`] within the default limits, a byte order mark
 /// refused.
-fn read<T: DeserializeOwned>(text: &str) -> Result<T, Unread> {
+fn read<T: DeserializeOwned>(text: &str) -> Result<T, ReadError> {
     unique(text, Limits::default(), Mark::Refused)
 }
 
 /// Why the bounded reader refused `text` within `limits`, and where.
 fn refused(text: &str, limits: Limits) -> (Kind, usize) {
     match unique::<Value>(text, limits, Mark::Refused) {
-        Err(Unread::Json(error)) => (error.reason(), error.at()),
+        Err(ReadError::Json(error)) => (error.reason(), error.at()),
         other => panic!("the bounded reader refuses it: {other:?}"),
     }
 }
@@ -328,7 +328,7 @@ fn a_text_is_read_within_its_bytes() {
     let own = parse_unique(text, &Options::new().limits(limits)).unwrap_err();
     assert_eq!(
         unique::<Named>(text, limits, Mark::Refused),
-        Err(Unread::Json(own))
+        Err(ReadError::Json(own))
     );
 }
 
@@ -352,7 +352,7 @@ fn serde_reads_one_array_or_object_fewer_than_the_default_depth() {
     // The bounded reader takes 128, and `serde_json` refuses the 128th.
     assert!(matches!(
         read::<Value>(&nested(128)),
-        Err(Unread::Unfit { line: 1, .. })
+        Err(ReadError::Unfit { line: 1, .. })
     ));
     assert_eq!(
         refused(&nested(129), Limits::default()),
@@ -381,7 +381,7 @@ fn a_key_an_object_has_twice_is_refused_at_any_depth() {
         // Whatever is asked for, a type that reads no member among them.
         assert!(matches!(
             read::<IgnoredAny>(text),
-            Err(Unread::Json(error)) if error.reason() == Kind::Repeated
+            Err(ReadError::Json(error)) if error.reason() == Kind::Repeated
         ));
     }
     // One key in two objects is each object's own.
@@ -408,7 +408,7 @@ fn a_byte_order_mark_is_refused_or_passed_over_as_the_caller_says() {
     );
     assert_eq!(
         unique::<Named>(&marked, Limits::default(), Mark::Refused),
-        Err(Unread::Unfit {
+        Err(ReadError::Unfit {
             line: 1,
             column: 1,
             member: None,
@@ -416,7 +416,7 @@ fn a_byte_order_mark_is_refused_or_passed_over_as_the_caller_says() {
     );
     assert_eq!(
         unique::<Value>(&marked, Limits::default(), Mark::Refused),
-        Err(Unread::Unfit {
+        Err(ReadError::Unfit {
             line: 1,
             column: 1,
             member: None,
@@ -428,7 +428,7 @@ fn a_byte_order_mark_is_refused_or_passed_over_as_the_caller_says() {
         let short = Limits::default().bytes(14);
         assert!(matches!(
             unique::<Named>(&marked, short, mark),
-            Err(Unread::Json(error)) if error.reason() == Kind::TooLarge { most: 14 }
+            Err(ReadError::Json(error)) if error.reason() == Kind::TooLarge { most: 14 }
         ));
     }
     let whole = Limits::default().bytes(15);
@@ -456,7 +456,7 @@ fn what_serde_does_not_read_is_unfit_where_serde_json_stopped() {
     assert!(own.column() > 2, "{}", own.column());
     assert_eq!(
         read::<Named>(text),
-        Err(Unread::Unfit {
+        Err(ReadError::Unfit {
             line: own.line(),
             column: own.column(),
             member: Some("name"),
@@ -465,13 +465,13 @@ fn what_serde_does_not_read_is_unfit_where_serde_json_stopped() {
     // A struct is read from an object alone.
     assert!(matches!(
         read::<Named>(r#"["n"]"#),
-        Err(Unread::Unfit { line: 1, .. })
+        Err(ReadError::Unfit { line: 1, .. })
     ));
     // JSON writes a number no double holds, and `serde_json` reads none.
     assert!(parse_unique("1e999", &Options::new()).is_ok());
     assert!(matches!(
         read::<Value>("1e999"),
-        Err(Unread::Unfit { line: 1, .. })
+        Err(ReadError::Unfit { line: 1, .. })
     ));
 }
 
@@ -511,7 +511,7 @@ fn why_a_text_is_unread_is_said_without_the_text() {
         json.to_string(),
         "line 1: an object has a key more than once"
     );
-    let unfit = Unread::Unfit {
+    let unfit = ReadError::Unfit {
         line: 2,
         column: 5,
         member: Some("name"),
@@ -546,7 +546,7 @@ fn why_a_text_is_unread_is_a_word_a_line_and_a_column() {
     );
     let long = unique::<Value>("[1]", limits.bytes(2), Mark::Refused).unwrap_err();
     assert_eq!((long.kind(), long.line()), ("too_large", 1));
-    let unfit = Unread::Unfit {
+    let unfit = ReadError::Unfit {
         line: 3,
         column: 7,
         member: Some("name"),
@@ -562,7 +562,7 @@ fn why_a_text_is_unread_is_a_word_a_line_and_a_column() {
 }
 
 /// `bytes`, which their reader bounded, read as one value.
-fn bounded(bytes: &[u8]) -> Result<Value, Unread> {
+fn bounded(bytes: &[u8]) -> Result<Value, ReadError> {
     unique_bounded(bytes, Mark::Refused)
 }
 
@@ -570,7 +570,7 @@ fn bounded(bytes: &[u8]) -> Result<Value, Unread> {
 fn repeats(bytes: &[u8]) -> Option<bool> {
     bounded(bytes)
         .err()
-        .map(|unread| matches!(unread, Unread::Json(error) if error.reason() == Kind::Repeated))
+        .map(|unread| matches!(unread, ReadError::Json(error) if error.reason() == Kind::Repeated))
 }
 
 #[test]
@@ -608,7 +608,7 @@ fn bytes_that_are_no_utf_8_are_refused_at_the_first_that_is_none() {
     assert_eq!(repeats(b"\xff"), Some(false));
     assert!(matches!(
         bounded(b"[\"a\xff\"]"),
-        Err(Unread::Json(error)) if error.reason() == Kind::Unexpected && error.at() == 3
+        Err(ReadError::Json(error)) if error.reason() == Kind::Unexpected && error.at() == 3
     ));
     // Nor where serde would pass the text over.
     assert!(unique_bounded::<IgnoredAny>(b"\"\xff\"", Mark::Refused).is_err());
