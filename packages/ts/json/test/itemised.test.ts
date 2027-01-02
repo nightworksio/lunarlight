@@ -46,11 +46,13 @@ test('a limit that is passed is named', () => {
 test('an item nested far past the stack costs no other', () => {
     const deep = '['.repeat(200_000) + ']'.repeat(200_000);
     const read = itemised(utf8(`[{"a":${deep}},{"b":1},0]`));
-    const [first, second, third] = read.outer().root().children;
-    expect(() => read.item(first!)?.read()).toThrow(JsonError);
-    expect(read.item(second!)?.read().root().children).toHaveLength(1);
-    expect(read.item(second!)?.mostDepth()).toBe(127);
-    expect(read.item(third!)).toBeUndefined();
+    const held = read.outer().root().children;
+    expect(held).toHaveLength(3);
+    const [first, second, third] = held.map((item) => read.item(item));
+    expect(() => first?.read()).toThrow(JsonError);
+    expect(second?.read().root().children).toHaveLength(1);
+    expect(second?.mostDepth()).toBe(127);
+    expect(third).toBeUndefined();
 });
 
 test('a value that stands for no item is none', () => {
