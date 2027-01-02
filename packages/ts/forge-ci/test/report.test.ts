@@ -24,7 +24,7 @@ import {
     CONCLUSIONS,
     type CheckOutput,
     type CheckRunEdit,
-    GITLAB_MOST_STATUS_TEXT,
+    MOST_GITLAB_STATUS_TEXT,
     MOST_ANNOTATIONS,
     MOST_ANNOTATION_DETAILS,
     MOST_ANNOTATION_MESSAGE,
@@ -121,7 +121,7 @@ describe('a status set on a commit', () => {
             undefined,
             'canceled',
         ]);
-        expect(GITLAB_MOST_STATUS_TEXT).toBe(255);
+        expect(MOST_GITLAB_STATUS_TEXT).toBe(255);
         expect(mostStatusText('gitlab')).toBe(255);
         expect(mostStatusText('github')).toBe(MOST_NAME);
         expect(mostStatusText('forgejo')).toBe(MOST_NAME);

@@ -76,7 +76,7 @@ export const MOST_ANNOTATION_TITLE = 255;
  * The most bytes of a status's description, and of the address of its page, that GitLab takes: it
  * documents 255 characters of each, and a text of no more bytes than that has no more characters.
  */
-export const GITLAB_MOST_STATUS_TEXT = 255;
+export const MOST_GITLAB_STATUS_TEXT = 255;
 
 /** The last line or column an annotation names: the largest the Rust crate's 32 bits hold. */
 const MOST_LINE = 4_294_967_295;
@@ -151,11 +151,11 @@ export function statusSaidOn(state: StatusState, forge: Forge): string | undefin
 
 /**
  * The most bytes of a status's description, and of the address of its page, that are sent to
- * `forge`: {@link GITLAB_MOST_STATUS_TEXT} on GitLab, which documents its limit, and `MOST_NAME` on
+ * `forge`: {@link MOST_GITLAB_STATUS_TEXT} on GitLab, which documents its limit, and `MOST_NAME` on
  * GitHub and Forgejo, which document none.
  */
 export function mostStatusText(forge: Forge): number {
-    return forge === 'gitlab' ? GITLAB_MOST_STATUS_TEXT : MOST_NAME;
+    return forge === 'gitlab' ? MOST_GITLAB_STATUS_TEXT : MOST_NAME;
 }
 
 /**
