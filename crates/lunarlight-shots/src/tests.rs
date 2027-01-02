@@ -322,7 +322,8 @@ fn a_file_that_cannot_be_written_fails_the_run_and_the_manifest_is_still_written
 
 /// What a call of the command with `arguments` answers, and what it
 /// wrote and said went wrong, with nothing on its PATH, its profiles
-/// under `temp` and the sockets `sockets` makes.
+/// under `temp` and the sockets `sockets` makes, which are asked all they
+/// were scripted for and no more.
 fn ran_over(
     arguments: &[&str],
     temp: &Path,
@@ -339,7 +340,17 @@ fn ran_over(
         temp,
         variable: &|name| (name == "APP_WORD").then(|| "hunter2".to_owned()),
     };
-    let code = run_over(&owned, host, &mut out, &mut err, sockets);
+    let mut made = None;
+    let code = run_over(&owned, host, &mut out, &mut err, |policy| {
+        sockets(policy).map(|scripted| {
+            let scripted = Arc::new(scripted);
+            made = Some(Arc::clone(&scripted));
+            scripted
+        })
+    });
+    if let Some(scripted) = made {
+        assert_eq!(scripted.finish(), Ok(()));
+    }
     (
         code,
         String::from_utf8(out).unwrap(),
@@ -435,7 +446,9 @@ fn a_command_that_cannot_begin_says_why() {
     );
 
     // A socket that does not open is said too.
-    let (code, wrote, err) = ran_over(&arguments, temp, |_| Ok(ScriptedWebSockets::default()));
+    let (code, wrote, err) = ran_over(&arguments, temp, |_| {
+        Ok(ScriptedWebSockets::default().unreached(endpoint))
+    });
     assert_eq!((code, wrote.as_str()), (UNBEGUN, ""));
     assert!(err.starts_with("lunarlight-shots: "), "{err}");
     assert!(err.len() > "lunarlight-shots: \n".len(), "{err}");
