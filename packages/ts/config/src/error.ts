@@ -243,7 +243,6 @@ export class ConfigError extends KindedError<string> {
         const refused = new ConfigError('toml', place, error.path, faultOf(error));
         Object.defineProperties(refused, {
             kind: { value: error.kind },
-            most: { value: error.most },
             fix: { value: error.fix },
             cause: { value: error },
         });
