@@ -20,7 +20,7 @@
 //!
 //! The glue of both extensions names every result `Result`, PHP's as
 //! `Result<T, PhpException>` and Python's as its own `Result<T>`, and never
-//! by ext-php-rs's `PhpResult` or PyO3's `PyResult`: cargo-mutants knows a
+//! by ext-php-rs's `PhpResult` or `PyO3`'s `PyResult`: cargo-mutants knows a
 //! result by its name alone, so behind such an alias it makes replacements
 //! that never compile, and none of the `Ok(…)` mutants that test what a call
 //! answers.
