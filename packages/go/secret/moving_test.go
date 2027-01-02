@@ -7,7 +7,8 @@ import (
 )
 
 // A segment's words end where a capital opens the next: after a letter that
-// is none, and before one, where it is the last of several.
+// is none, and before one, where it is the last of several. The last byte of
+// À is 0x80, the first past ASCII.
 func TestASegmentsWordsEndWhereACapitalOpensTheNext(t *testing.T) {
 	for segment, want := range map[string][]string{
 		"":              nil,
@@ -21,6 +22,7 @@ func TestASegmentsWordsEndWhereACapitalOpensTheNext(t *testing.T) {
 		"-api_key":      {"api", "key"},
 		"Z2z":           {"Z", "z"},
 		"CléÀla":        {"CléÀla"},
+		"ÀB":            {"À", "B"},
 		"userIDAndName": {"user", "ID", "And", "Name"},
 	} {
 		if got := segmentWords(segment); !slices.Equal(got, want) {
@@ -46,6 +48,47 @@ func TestARunOfLettersAndDigitsIsAKeyFromItsTwentiethCharacter(t *testing.T) {
 	} {
 		if got := withoutRunsIn(text, "#"); got != want {
 			t.Errorf("%q is shown as %q, not %q", text, got, want)
+		}
+	}
+}
+
+// What is read of a text ends within a word, or after its white space: the
+// word is the marker, and the white space in front of it stays, one that
+// opens the text too.
+func TestTheLastWordOfWhatIsReadIsTheMarkerAndTheWhiteSpaceBeforeItStays(t *testing.T) {
+	withholder, _ := NewWithholder("#")
+	for read, want := range map[string]string{
+		"":            "",
+		"word":        "#",
+		" word":       " #",
+		"\u3000word":  "\u3000#",
+		"two words":   "two #",
+		"two words ":  "two words ",
+		"a  b\u3000c": "a  b\u3000#",
+	} {
+		if got := withholder.withoutLastWord(read); got != want {
+			t.Errorf("%q is shown as %q, not %q", read, got, want)
+		}
+	}
+}
+
+// A marker of several words is part of one word, wherever it stands in it.
+func TestTheWordsOfALineHoldTheMarkerWhole(t *testing.T) {
+	const marker = "(set, not shown)"
+	withholder, _ := NewWithholder(" " + marker + " ")
+	for line, want := range map[string][]string{
+		"":                                {},
+		" \u3000 ":                        {},
+		"a":                               {"a"},
+		" a  b\u3000c ":                   {"a", "b", "c"},
+		marker:                            {marker},
+		marker + " a":                     {marker, "a"},
+		"a" + marker + marker + "b c":     {"a" + marker + marker + "b", "c"},
+		"a " + marker + "\u3000" + marker: {"a", marker, marker},
+		"(set, not":                       {"(set,", "not"},
+	} {
+		if got := withholder.words(line); !slices.Equal(got, want) {
+			t.Errorf("the words of %q are %q, not %q", line, got, want)
 		}
 	}
 }

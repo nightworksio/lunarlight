@@ -112,6 +112,13 @@ func PlainName(name string) string {
 	}, name)
 }
 
+// asciiDigits is every ASCII digit, and asciiAlphanumerics every ASCII letter
+// beside them.
+const (
+	asciiDigits        = "0123456789"
+	asciiAlphanumerics = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz" + asciiDigits
+)
+
 // asciiAlphanumeric answers whether b is an ASCII letter or digit.
 func asciiAlphanumeric(b byte) bool {
 	return 'A' <= b && b <= 'Z' || 'a' <= b && b <= 'z' || '0' <= b && b <= '9'

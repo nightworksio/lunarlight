@@ -219,7 +219,7 @@ func holdsADrawnRun(text string, afterACommitWord bool) bool {
 // isMixed answers whether text holds two kinds of characters or three, of
 // digits, capitals and small letters.
 func isMixed(text string) bool {
-	digit := strings.ContainsAny(text, "0123456789")
+	digit := strings.ContainsAny(text, asciiDigits)
 	capital := strings.ContainsFunc(text, func(r rune) bool { return 'A' <= r && r <= 'Z' })
 	small := strings.ContainsFunc(text, func(r rune) bool { return 'a' <= r && r <= 'z' })
 	return digit && (capital || small) || capital && small
@@ -313,7 +313,7 @@ func namesAHash(piece string) bool {
 // letters long on the average at the least, and what is drawn at random
 // changes case sooner.
 func isWords(piece string) bool {
-	letters := strings.TrimRight(piece, "0123456789")
+	letters := strings.TrimRight(piece, asciiDigits)
 	if letters == "" {
 		return true
 	}

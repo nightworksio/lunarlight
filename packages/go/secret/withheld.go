@@ -338,8 +338,6 @@ const shortestRun = 20
 // withoutRunsIn is text with each run of letters and digits that only may be a
 // key as marker.
 func withoutRunsIn(text, marker string) string {
-	digit := func(r rune) bool { return r <= '9' }
-	letter := func(r rune) bool { return !digit(r) }
 	var shown strings.Builder
 	start := 0
 	for at := 0; at <= len(text); at++ {
@@ -347,7 +345,7 @@ func withoutRunsIn(text, marker string) string {
 			continue
 		}
 		run := text[start:at]
-		if len(run) >= shortestRun && strings.ContainsFunc(run, digit) && strings.ContainsFunc(run, letter) {
+		if len(run) >= shortestRun && strings.ContainsAny(run, asciiDigits) && strings.Trim(run, asciiDigits) != "" {
 			run = marker
 		}
 		shown.WriteString(run)
@@ -431,15 +429,11 @@ func (w *Withholder) Excerpt(said string, most uint) string {
 // withoutLastWord is read with its last word, what follows its last white
 // space, as the marker: a word cut short is read as nothing else could be.
 func (w *Withholder) withoutLastWord(read string) string {
-	start := 0
-	if at := strings.LastIndexFunc(read, isWhite); at >= 0 {
-		_, size := utf8.DecodeRuneInString(read[at:])
-		start = at + size
+	front := strings.TrimRightFunc(read, func(r rune) bool { return !isWhite(r) })
+	if front == read {
+		return read
 	}
-	if start < len(read) {
-		return read[:start] + w.mark()
-	}
-	return read
+	return front + w.mark()
 }
 
 // WithheldBy is one line as it is safe to show: a setting whose name
@@ -785,25 +779,20 @@ func (w *Withholder) alreadyWithheld(value string) bool {
 func (w *Withholder) words(line string) []string {
 	marker := trimmed(w.mark())
 	var found []string
-	start, at := 0, 0
-	for at < len(line) {
-		if strings.HasPrefix(line[at:], marker) {
-			at += len(marker)
-			continue
+	// Where the word being read starts, and where the last marker ends.
+	start, past := 0, 0
+	for at, character := range line {
+		switch {
+		case at < past:
+		case strings.HasPrefix(line[at:], marker):
+			past = at + len(marker)
+		case isWhite(character):
+			found = append(found, line[start:at])
+			start = at + utf8.RuneLen(character)
 		}
-		character, width := utf8.DecodeRuneInString(line[at:])
-		if isWhite(character) {
-			if start < at {
-				found = append(found, line[start:at])
-			}
-			start = at + width
-		}
-		at += width
 	}
-	if start < at {
-		found = append(found, line[start:])
-	}
-	return found
+	found = append(found, line[start:])
+	return slices.DeleteFunc(found, func(word string) bool { return word == "" })
 }
 
 // withheldWithin is a line of prose, with any credential in it withheld. A

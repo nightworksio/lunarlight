@@ -81,16 +81,15 @@ func begins(text string, at int) bool {
 // where its run of base64url begins, is no more than mostGlued words, each
 // closed by `_` or `-`. It looks no further back than the word past them.
 func glued(text string, at int) bool {
-	joints := 0
-	for at--; at >= 0 && isBase64URL(text[at]); at-- {
-		if text[at] == '_' || text[at] == '-' {
-			joints++
-			if joints > mostGlued {
-				return false
-			}
+	front := text[:at]
+	for range mostGlued + 1 {
+		joined := strings.TrimRight(front, asciiAlphanumerics)
+		if !strings.HasSuffix(joined, "_") && !strings.HasSuffix(joined, "-") {
+			return true
 		}
+		front = joined[:len(joined)-1]
 	}
-	return true
+	return false
 }
 
 // token is where the token that starts at start ends, where one does: a

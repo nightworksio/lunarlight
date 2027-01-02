@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode/utf8"
 )
 
 // Redacted is what is shown in place of a secret's value, in every
@@ -426,6 +425,13 @@ func (h Held) MarshalBinary() ([]byte, error) { return nil, errEncoded }
 // GobEncode refuses, as a secret's does.
 func (h Held) GobEncode() ([]byte, error) { return nil, errEncoded }
 
+// covered is a run of a text that values cover together, taken out as one:
+// the bytes it starts at and ends before, and the place, among the secrets
+// sorted longest first, of the one it is written as.
+type covered struct {
+	start, end, rank int
+}
+
 // WithoutSecrets is text with the value of each of secrets replaced by what
 // standIn answers for it, wherever it stands. A secret whose value is empty
 // is passed over.
@@ -439,32 +445,29 @@ func (h Held) GobEncode() ([]byte, error) { return nil, errEncoded }
 func WithoutSecrets(text string, secrets []Secret, standIn func(Secret) string) string {
 	held := slices.DeleteFunc(slices.Clone(secrets), func(secret Secret) bool { return secret.Expose() == "" })
 	slices.SortStableFunc(held, func(a, b Secret) int { return len(b.Expose()) - len(a.Expose()) })
-	var said strings.Builder
-	// The run being taken out: the byte it ends before, or -1 where there is
-	// none, and the place in held of the secret it is written as.
-	end, rank := -1, 0
-	for at := 0; at < len(text); {
-		if end >= 0 && at >= end {
-			said.WriteString(standIn(held[rank]))
-			end = -1
-		}
-		rest := text[at:]
-		_, size := utf8.DecodeRuneInString(rest)
+	var runs []covered
+	for at := range text {
 		// Sorted longest first, the first value that starts here reaches
 		// furthest and is the one to name.
-		found := slices.IndexFunc(held, func(secret Secret) bool { return strings.HasPrefix(rest, secret.Expose()) })
-		switch {
-		case found < 0 && end < 0:
-			said.WriteString(rest[:size])
-		case found >= 0 && end < 0:
-			end, rank = at+len(held[found].Expose()), found
-		case found >= 0:
-			end, rank = max(end, at+len(held[found].Expose())), min(rank, found)
+		found := slices.IndexFunc(held, func(secret Secret) bool { return strings.HasPrefix(text[at:], secret.Expose()) })
+		if found < 0 {
+			continue
 		}
-		at += size
+		end := at + len(held[found].Expose())
+		if len(runs) > 0 && at < runs[len(runs)-1].end {
+			last := &runs[len(runs)-1]
+			last.end, last.rank = max(last.end, end), min(last.rank, found)
+		} else {
+			runs = append(runs, covered{start: at, end: end, rank: found})
+		}
 	}
-	if end >= 0 {
-		said.WriteString(standIn(held[rank]))
+	var said strings.Builder
+	kept := 0
+	for _, run := range runs {
+		said.WriteString(text[kept:run.start])
+		said.WriteString(standIn(held[run.rank]))
+		kept = run.end
 	}
+	said.WriteString(text[kept:])
 	return said.String()
 }
