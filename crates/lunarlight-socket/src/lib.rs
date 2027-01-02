@@ -19,7 +19,7 @@
 //!   sub-protocol a server may answer with, so every adapter refuses the
 //!   same handshakes and the same answers, and where its URL leads, a
 //!   [`Place`], so every adapter and the policy in front of them read the
-//!   same host in it, or refuse it alike with a [`NotASocket`].
+//!   same host in it, or refuse it alike with a [`PlaceError`].
 //! - [`Guarded`], a stream that writes no secret before it is secured
 //!   unless its dial allowed that, for whatever stands in front of an
 //!   adapter.
@@ -47,8 +47,8 @@
 //! races a read against its caller's timer with [`first`]: every read is
 //! cancel-safe, and loses nothing when it is given up on.
 //!
-//! With the `problem` feature, which is off by default, a [`NotADial`], a
-//! [`NotASocket`], a [`SocketError`] and a [`frame::Fault`] each explain
+//! With the `problem` feature, which is off by default, a [`DialError`], a
+//! [`PlaceError`], a [`SocketError`] and a [`frame::FrameError`] each explain
 //! themselves as a `lunarlight_problem::Problem`.
 //!
 //! This crate opens nothing. An adapter connects: `lunarlight-egress`
@@ -133,11 +133,11 @@ mod session;
 #[cfg(test)]
 mod tables;
 
-pub use dial::{Dial, NotADial};
+pub use dial::{Dial, DialError};
 pub use error::SocketError;
 pub use guard::Guarded;
 pub use handshake::Handshake;
-pub use place::{NotASocket, Place};
+pub use place::{Place, PlaceError};
 pub use port::{
     Dialer, DynDialer, DynStream, DynWebSocket, DynWebSockets, Stream, WebSocket, WebSockets,
 };

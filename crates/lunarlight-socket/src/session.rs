@@ -17,7 +17,7 @@ use lunarlight_secret::SecretText;
 use zeroize::Zeroizing;
 
 use crate::error::SocketError;
-use crate::frame::{Arrived, Fault, Frames, Opcode, closing, framed};
+use crate::frame::{Arrived, FrameError, Frames, Opcode, closing, framed};
 use crate::received::Received;
 
 /// Why nothing is sent after a close, from either side.
@@ -353,7 +353,7 @@ impl Session {
                 let code = Some(fault.code());
                 self.closing(code);
                 Ok(match fault {
-                    Fault::TooLong => Ok(Received::Closed(code)),
+                    FrameError::TooLong => Ok(Received::Closed(code)),
                     fault => Err(self.broken(fault)),
                 })
             }

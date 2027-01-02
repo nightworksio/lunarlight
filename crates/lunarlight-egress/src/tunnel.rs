@@ -37,7 +37,7 @@ use lunarlight_http::{
 };
 use lunarlight_said::{Message, Sentence};
 use lunarlight_secret::REDACTED;
-use lunarlight_socket::{Dial, NotADial, SocketError};
+use lunarlight_socket::{Dial, DialError, SocketError};
 
 use crate::egress::Egress;
 use crate::login::Admits;
@@ -332,7 +332,7 @@ fn target(target: &str) -> Result<Dial, TunnelError> {
     // refuses port 0 before it reads the host.
     let port = port.ok_or(TunnelError::Port)?;
     Dial::plain(host, port).map_err(|why| match why {
-        NotADial::Host(why) => TunnelError::Host(why),
+        DialError::Host(why) => TunnelError::Host(why),
         _ => TunnelError::Port,
     })
 }

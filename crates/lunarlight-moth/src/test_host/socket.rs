@@ -8,7 +8,7 @@ use std::task::{Context, Poll};
 use lunarlight_http::UnansweredKind;
 use lunarlight_port::Boxed;
 use lunarlight_secret::SecretText;
-use lunarlight_socket::{DynWebSocket, Received, SocketError, WebSocket, frame::Fault};
+use lunarlight_socket::{DynWebSocket, Received, SocketError, WebSocket, frame::FrameError};
 
 use crate::pipe::{Reader, Writer, pipe};
 use crate::upgrade::{Accepted, close};
@@ -200,7 +200,7 @@ impl End {
             _ => 0,
         };
         if length > self.most {
-            let code = Fault::TooLong.code();
+            let code = FrameError::TooLong.code();
             self.closed(code);
             return Poll::Ready(Ok(Received::Closed(Some(code))));
         }

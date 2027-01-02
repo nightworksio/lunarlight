@@ -59,8 +59,8 @@ impl Dial {
     ///
     /// # Errors
     ///
-    /// Where `host` is neither, or `port` is 0, as [`NotADial`] says.
-    pub fn tls(host: &str, port: u16) -> Result<Self, NotADial> {
+    /// Where `host` is neither, or `port` is 0, as [`DialError`] says.
+    pub fn tls(host: &str, port: u16) -> Result<Self, DialError> {
         Self::new(host, port, true)
     }
 
@@ -71,14 +71,14 @@ impl Dial {
     /// # Errors
     ///
     /// Where `host` is neither a name nor an address, or `port` is 0, as
-    /// [`NotADial`] says.
-    pub fn plain(host: &str, port: u16) -> Result<Self, NotADial> {
+    /// [`DialError`] says.
+    pub fn plain(host: &str, port: u16) -> Result<Self, DialError> {
         Self::new(host, port, false)
     }
 
-    fn new(host: &str, port: u16, tls: bool) -> Result<Self, NotADial> {
+    fn new(host: &str, port: u16, tls: bool) -> Result<Self, DialError> {
         if port == 0 {
-            return Err(NotADial::Port);
+            return Err(DialError::Port);
         }
         let host = read(host)?;
         let written = match &host {
@@ -216,22 +216,22 @@ impl Dial {
 /// An address is read strictly, so `127.1` and `0x7f000001`, which some
 /// readers take for an address, are neither an address here nor a name:
 /// the name's grammar refuses a last label that is a number.
-fn read(text: &str) -> Result<Host, NotADial> {
+fn read(text: &str) -> Result<Host, DialError> {
     match bracketed(text).map(str::parse::<Ipv6Addr>) {
         Some(Ok(address)) => return Ok(Host::Address(IpAddr::V6(address))),
-        Some(Err(_)) => return HostName::new(text).map(Host::Name).map_err(NotADial::Host),
+        Some(Err(_)) => return HostName::new(text).map(Host::Name).map_err(DialError::Host),
         None => {}
     }
     match text.parse::<IpAddr>() {
         Ok(address) => Ok(Host::Address(address)),
-        Err(_) => HostName::new(text).map(Host::Name).map_err(NotADial::Host),
+        Err(_) => HostName::new(text).map(Host::Name).map_err(DialError::Host),
     }
 }
 
 /// What a dial was given that no connection can be made to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum NotADial {
+pub enum DialError {
     /// The host is neither an address written as one is nor a host name, as
     /// the host name's own error says.
     Host(HostNameError),
@@ -240,7 +240,7 @@ pub enum NotADial {
     Port,
 }
 
-impl NotADial {
+impl DialError {
     /// The kind of the error, in `snake_case`: the name it has in every
     /// language, whatever its message is worded as.
     #[must_use]
@@ -252,7 +252,7 @@ impl NotADial {
     }
 }
 
-impl NotADial {
+impl DialError {
     fn message(&self) -> Message<'_> {
         match self {
             Self::Host(why) => messages::dial_host(why),
@@ -261,9 +261,9 @@ impl NotADial {
     }
 }
 
-lunarlight_said::says!(NotADial);
+lunarlight_said::says!(DialError);
 
-impl std::error::Error for NotADial {}
+impl std::error::Error for DialError {}
 
 #[cfg(test)]
 mod tests;

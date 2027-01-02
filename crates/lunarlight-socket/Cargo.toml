@@ -12,7 +12,7 @@ keywords = ["websocket", "socket", "tls", "stream", "port"]
 categories = ["network-programming", "web-programming::websocket"]
 
 [features]
-# `NotADial`, `NotASocket`, `SocketError` and `frame::Fault` convert into a
+# `DialError`, `PlaceError`, `SocketError` and `frame::FrameError` convert into a
 # `lunarlight_problem::Problem`.
 # Off by default, so that taking this crate never brings in the error model.
 problem = ["dep:lunarlight-problem", "lunarlight-http/problem"]

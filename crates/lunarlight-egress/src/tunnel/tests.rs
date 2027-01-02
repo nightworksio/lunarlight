@@ -343,7 +343,7 @@ fn the_faults_are_found_in_the_order_a_head_is_read() {
 #[test]
 fn each_refusal_has_its_kind_and_status() {
     let address = IpAddr::from([10, 0, 0, 7]);
-    let Err(NotADial::Host(host)) = Dial::plain("a_b", 1) else {
+    let Err(DialError::Host(host)) = Dial::plain("a_b", 1) else {
         panic!("a_b is no host name")
     };
     for (refusal, kind, status) in [

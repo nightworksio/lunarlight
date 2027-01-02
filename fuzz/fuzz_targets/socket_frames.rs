@@ -12,7 +12,7 @@
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
 use lunarlight_socket::frame::{
-    Arrived, Fault, Frames, MOST_CONTROL_BYTES, Opcode, closing, frame,
+    Arrived, FrameError, Frames, MOST_CONTROL_BYTES, Opcode, closing, frame,
 };
 
 #[derive(Debug, Arbitrary)]
@@ -34,7 +34,7 @@ enum Written {
 
 /// What `chunks` read as, one after another, and whether more bytes after
 /// them read as anything.
-fn fed(most: usize, chunks: &[&[u8]]) -> Vec<Result<Arrived, Fault>> {
+fn fed(most: usize, chunks: &[&[u8]]) -> Vec<Result<Arrived, FrameError>> {
     let mut frames = Frames::new(most);
     let mut arrived = Vec::new();
     let mut ended = false;

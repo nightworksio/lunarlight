@@ -5,13 +5,13 @@
 use lunarlight_http::HttpError;
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::dial::NotADial;
+use crate::dial::DialError;
 use crate::error::SocketError;
-use crate::frame::Fault;
+use crate::frame::FrameError;
 use crate::messages;
-use crate::place::NotASocket;
+use crate::place::PlaceError;
 
-impl Explain for NotADial {
+impl Explain for DialError {
     fn explain(&self, code: Code) -> Problem {
         let (what, todo) = match self {
             Self::Host(_) => (
@@ -27,7 +27,7 @@ impl Explain for NotADial {
     }
 }
 
-impl Explain for NotASocket {
+impl Explain for PlaceError {
     fn explain(&self, code: Code) -> Problem {
         let (what, todo) = match self {
             Self::Scheme => (
@@ -63,7 +63,7 @@ impl Explain for SocketError {
     }
 }
 
-impl Explain for Fault {
+impl Explain for FrameError {
     fn explain(&self, code: Code) -> Problem {
         let what = match self {
             Self::Protocol { .. } => messages::explained_fault_protocol_what(),
@@ -130,23 +130,23 @@ mod tests {
     fn each_url_that_is_no_socket_s_says_what_to_do() {
         for (error, what) in [
             (
-                NotASocket::Scheme,
+                PlaceError::Scheme,
                 "The address of the WebSocket is no ws: or wss: URL.",
             ),
             (
-                NotASocket::User,
+                PlaceError::User,
                 "The address of the WebSocket names a user.",
             ),
             (
-                NotASocket::Host,
+                PlaceError::Host,
                 "The address of the WebSocket names no host that can be read.",
             ),
             (
-                NotASocket::Port,
+                PlaceError::Port,
                 "The port in the address of the WebSocket cannot be read.",
             ),
             (
-                NotASocket::Target,
+                PlaceError::Target,
                 "The path or query of the WebSocket's address cannot be sent as it is written.",
             ),
         ] {
@@ -185,19 +185,19 @@ mod tests {
             "Check that the address is the service's WebSocket, and tell its owner if it is.";
         for (fault, what, todo) in [
             (
-                Fault::Protocol {
+                FrameError::Protocol {
                     why: Broken::Masked,
                 },
                 "The service sent a WebSocket frame the protocol does not allow.",
                 other,
             ),
             (
-                Fault::NotText,
+                FrameError::NotText,
                 "The service sent text that is not UTF-8 over a WebSocket.",
                 other,
             ),
             (
-                Fault::TooLong,
+                FrameError::TooLong,
                 "The service sent a WebSocket message longer than is taken.",
                 "Allow longer messages in the handshake if the service sends them, or ask it for less.",
             ),

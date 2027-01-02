@@ -297,7 +297,7 @@ lunarlight_said::says!(Broken);
 /// closed with [`code`](Self::code).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Fault {
+pub enum FrameError {
     /// A frame RFC 6455 does not allow, closed with `1002`.
     Protocol {
         /// What is wrong with it.
@@ -311,7 +311,7 @@ pub enum Fault {
     TooLong,
 }
 
-impl Fault {
+impl FrameError {
     /// The code the socket is closed with.
     #[must_use]
     pub const fn code(&self) -> u16 {
@@ -334,7 +334,7 @@ impl Fault {
     }
 }
 
-impl Fault {
+impl FrameError {
     fn message(&self) -> Message<'_> {
         match self {
             Self::Protocol { why } => messages::fault_protocol(why),
@@ -344,9 +344,9 @@ impl Fault {
     }
 }
 
-lunarlight_said::says!(Fault);
+lunarlight_said::says!(FrameError);
 
-impl std::error::Error for Fault {}
+impl std::error::Error for FrameError {}
 
 /// A frame whose payload is being read.
 struct Frame {
@@ -473,7 +473,7 @@ impl Frames {
 
     /// What arrived whole next, a fault that ends the socket, or nothing
     /// where more bytes are needed or the socket is over.
-    pub fn arrived(&mut self) -> Option<Result<Arrived, Fault>> {
+    pub fn arrived(&mut self) -> Option<Result<Arrived, FrameError>> {
         if self.over {
             return None;
         }
@@ -534,7 +534,7 @@ impl Frames {
 
     /// One step: a frame's head read, some of its payload, or what it
     /// ends.
-    fn step(&mut self) -> Result<Step, Fault> {
+    fn step(&mut self) -> Result<Step, FrameError> {
         let Some(frame) = &mut self.frame else {
             return self.headed();
         };
@@ -577,7 +577,7 @@ impl Frames {
     }
 
     /// A frame's head read, as far as the bytes waiting go.
-    fn headed(&mut self) -> Result<Step, Fault> {
+    fn headed(&mut self) -> Result<Step, FrameError> {
         // The second byte says how many bytes of length follow it, once it
         // is read, and a client's frame has its key after them.
         let needed = if self.heard < 2 {
@@ -612,7 +612,7 @@ impl Frames {
         if !opcode.controls() {
             let room = self.most.saturating_sub(self.message.len());
             if length > u64::try_from(room).unwrap_or(u64::MAX) {
-                return Err(Fault::TooLong);
+                return Err(FrameError::TooLong);
             }
             if self.text.is_none() {
                 self.text = Some(opcode == Opcode::Text);
@@ -662,8 +662,8 @@ impl Frames {
     /// The first two bytes of a frame's head, held to what each side may
     /// send the other where they agreed no extension, as soon as they are
     /// read.
-    fn judged(&self) -> Result<(), Fault> {
-        let refused = |why: Broken| Err(Fault::Protocol { why });
+    fn judged(&self) -> Result<(), FrameError> {
+        let refused = |why: Broken| Err(FrameError::Protocol { why });
         let (first, second) = self.pair();
         if first & RESERVED != 0 {
             return refused(Broken::Extended);
@@ -696,8 +696,8 @@ impl Frames {
 
     /// The length the head gives the frame's payload, written in as few
     /// bytes as hold it (RFC 6455 §5.2).
-    fn length(&self) -> Result<u64, Fault> {
-        let refused = |why: Broken| Err(Fault::Protocol { why });
+    fn length(&self) -> Result<u64, FrameError> {
+        let refused = |why: Broken| Err(FrameError::Protocol { why });
         let (_, second) = self.pair();
         match second & 0x7F {
             126 => {
@@ -726,7 +726,7 @@ impl Frames {
     }
 
     /// What a frame whose payload is all read ends.
-    fn ended(&mut self, opcode: Opcode, fin: bool) -> Result<Step, Fault> {
+    fn ended(&mut self, opcode: Opcode, fin: bool) -> Result<Step, FrameError> {
         match opcode {
             Opcode::Ping => Ok(Step::Arrived(Arrived::Ping(Zeroizing::new(mem::take(
                 &mut *self.control,
@@ -747,7 +747,7 @@ impl Frames {
                     .map(|text| Step::Arrived(Arrived::Text(text)))
                     .map_err(|refused| {
                         refused.into_bytes().zeroize();
-                        Fault::NotText
+                        FrameError::NotText
                     })
             }
             Opcode::Binary => {
@@ -761,8 +761,8 @@ impl Frames {
 
     /// A close's payload read: nothing, or a code a close may carry and a
     /// reason that is UTF-8.
-    fn closed(&mut self) -> Result<Step, Fault> {
-        let refused = |why: Broken| Err(Fault::Protocol { why });
+    fn closed(&mut self) -> Result<Step, FrameError> {
+        let refused = |why: Broken| Err(FrameError::Protocol { why });
         let payload = mem::take(&mut *self.control);
         let payload = Zeroizing::new(payload);
         let mut reader = Reader::new(&payload);
@@ -777,7 +777,7 @@ impl Frames {
             return refused(Broken::UnsentCode);
         }
         if std::str::from_utf8(reason).is_err() {
-            return Err(Fault::NotText);
+            return Err(FrameError::NotText);
         }
         Ok(Step::Arrived(Arrived::Close(Some(code))))
     }
@@ -786,14 +786,14 @@ impl Frames {
     /// checked: a byte that can begin or go on with no character fails at
     /// once, and a character cut short is left for what arrives next, or
     /// for the message's end.
-    fn check(&mut self) -> Result<(), Fault> {
+    fn check(&mut self) -> Result<(), FrameError> {
         let unchecked = self.message.get(self.checked..).unwrap_or_default();
         match std::str::from_utf8(unchecked) {
             Ok(_) => {
                 self.checked = self.message.len();
                 Ok(())
             }
-            Err(error) if error.error_len().is_some() => Err(Fault::NotText),
+            Err(error) if error.error_len().is_some() => Err(FrameError::NotText),
             Err(error) => {
                 self.checked = self.checked.saturating_add(error.valid_up_to());
                 Ok(())
