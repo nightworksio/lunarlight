@@ -1,263 +1,259 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.bad_url]
-message = "de API is niet alleen de URL van een host via HTTPS, of via HTTP naar een toegestane host"
-state = "draft"
+message = "de API is geen kale URL van een host via HTTPS, of via HTTP naar een toegestane host"
+state = "reviewed"
 source = "36ca4d8343e89d99"
 
 [kind.bad_model]
 message = "de id van het model is er geen waarmee een provider een model noemt"
-state = "draft"
+state = "reviewed"
 source = "2716f5be1addb9b6"
 
 [kind.bad_name]
-message = "de naam van het schema is geen 1 tot 64 letters, cijfers, `_` en `-`"
-state = "draft"
+message = "de naam van het schema bestaat niet uit 1 tot 64 letters, cijfers, `_` en `-`"
+state = "reviewed"
 source = "af8ccb14e1af562a"
 
 [kind.bad_schema]
 message = "het schema valt buiten de deelverzameling waaraan elke provider een antwoord houdt"
-state = "draft"
+state = "reviewed"
 source = "197aa2d503b38bc0"
 
 [kind.bad_messages]
 message = "de berichten wisselen elkaar niet af van die van de gebruiker tot die van de gebruiker, elk met iets erin"
-state = "draft"
+state = "reviewed"
 source = "254cca5345965ae5"
 
 [kind.bad_setting]
 message = "het maximum aantal tokens of de temperatuur valt buiten het bereik"
-state = "draft"
+state = "reviewed"
 source = "85f468e6bbf5b749"
 
 [kind.bad_questions]
 message = "de vragen zijn niet wat de provider aanneemt"
-state = "draft"
+state = "reviewed"
 source = "210f3dc06afd0a55"
 
 [kind.unsupported]
 message = "de provider neemt niets aan van het gevraagde soort"
-state = "draft"
+state = "reviewed"
 source = "a06a38b9a54e04c5"
 
 [kind.unauthorized]
 message = "de provider weigerde de sleutel"
-state = "draft"
+state = "reviewed"
 source = "088639116d847521"
 
 [kind.rate_limited]
 message = "de limiet van de provider is bereikt"
-state = "draft"
+state = "reviewed"
 source = "c4d2e26d1b52088e"
 
 [kind.quota]
 message = "het account heeft uitgegeven wat het mag"
-state = "draft"
+state = "reviewed"
 source = "febf9232ba1efe93"
 
 [kind.overloaded]
 message = "de provider is overbelast"
-state = "draft"
+state = "reviewed"
 source = "c63e8ec5c87d5424"
 
 [kind.context_too_long]
 message = "de prompt is langer dan het model aanneemt"
-state = "draft"
+state = "reviewed"
 source = "1372593864f3b159"
 
 [kind.rejected]
 message = "de provider weigerde het verzoek zoals het is geschreven"
-state = "draft"
+state = "reviewed"
 source = "3f676767885022a7"
 
 [kind.server_error]
 message = "er ging iets mis aan de kant van de provider"
-state = "draft"
+state = "reviewed"
 source = "efd411eff112ae3a"
 
 [kind.too_long]
 message = "het antwoord van de provider is langer dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "bed4bfa09213f21e"
 
 [kind.too_deep]
 message = "het antwoord is dieper genest dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "beda5cc0e574716a"
 
 [kind.malformed]
 message = "het antwoord van de provider is niet de JSON die zijn API schrijft"
-state = "draft"
+state = "reviewed"
 source = "969af6e7db8fed1f"
 
 [kind.refused]
 message = "het model weigerde te antwoorden"
-state = "draft"
+state = "reviewed"
 source = "4c5452ae79b32fd6"
 
 [kind.cut_off]
 message = "het antwoord is afgekapt bij het maximum aantal tokens"
-state = "draft"
+state = "reviewed"
 source = "97356edf4d7dce5b"
 
 [kind.not_json]
 message = "wat het model schreef is niet één JSON-waarde"
-state = "draft"
+state = "reviewed"
 source = "a09ec84c7ce78182"
 
 [kind.off_schema]
 message = "wat het model schreef voldoet niet aan het schema"
-state = "draft"
+state = "reviewed"
 source = "4098f493bd2f04b3"
 
 [kind.too_costly]
 message = "wat het model schreef kost meer tijd om te controleren dan wordt genomen"
-state = "draft"
+state = "reviewed"
 source = "e77e9a63db69da3c"
 
 [kind.unanswered]
 message = "er kwam geen antwoord"
-state = "draft"
+state = "reviewed"
 source = "6c689b71c6a35296"
 
 [part.place]
 message = "{$what} bij `{$at}`, door `{$keyword}`"
-state = "draft"
+state = "reviewed"
 source = "778a6a9769d558ac"
 
 [part.stop]
 message = "{$what}, gestopt om `{$stop}`"
-state = "draft"
+state = "reviewed"
 source = "30d88bf3ba24f3a6"
 
 [part.wait]
 message = "{$what}; wacht {$seconds :integer useGrouping=never}s"
-state = "draft"
+state = "reviewed"
 source = "b6372bea01e4306f"
 
 [explained.paid]
 message = "De provider telt de tokens van het antwoord toch."
-state = "draft"
+state = "reviewed"
 source = "7ad1c32f06b13cea"
 
 [explained.written.what]
 message = "De provider, het model of wat eraan werd gevraagd is niet geschreven zoals elke provider het leest."
-state = "draft"
+state = "reviewed"
 source = "b441af0194817c72"
 
 [explained.written.todo]
 message = "Noem de API bij zijn HTTPS-URL en het model bij zijn id, begin en eindig de berichten met die van de gebruiker, om en om, en houd het maximum aantal tokens boven nul en de temperatuur van 0 tot 2."
-state = "draft"
+state = "reviewed"
 source = "b5c9102fa9eab1f0"
 
 [explained.schema.what]
 message = "Het schema valt buiten de deelverzameling waaraan elke provider een antwoord houdt."
-state = "draft"
+state = "reviewed"
 source = "0a78e509a606e81e"
 
 [explained.schema.todo]
 message = "Laat elk object elke eigenschap als verplicht noemen en zet `additionalProperties` op `false`, gebruik `anyOf` en `[\"type\", \"null\"]` voor een keuze, en verplaats grenzen en formaten naar een `description`."
-state = "draft"
+state = "reviewed"
 source = "8cc7ffad6d6b34ab"
 
 [explained.questions.what]
 message = "De vragen zijn niet wat de provider aanneemt."
-state = "draft"
+state = "reviewed"
 source = "ac3d216cda781722"
 
 [explained.questions.todo]
 message = "Stel ten minste één vraag, geef elke keuze 1 tot 255 opties en elke score 1 tot 10 niveaus, nest de toestand niet dieper dan 64, en schrijf de verwijzing van elke afbeelding waar de afbeelding hoort."
-state = "draft"
+state = "reviewed"
 source = "ed9138c226dda43d"
 
 [explained.unsupported.what]
 message = "De provider neemt niets aan van het gevraagde soort."
-state = "draft"
+state = "reviewed"
 source = "073daaca2cbc27fa"
 
 [explained.unsupported.todo]
 message = "Laat het weg voor deze provider, zoals de temperatuur voor Anthropic, of vraag het zoals het gevraagd wordt."
-state = "draft"
+state = "reviewed"
 source = "2f197d8c50ffccc4"
 
 [explained.unauthorized.what]
 message = "De provider weigerde de sleutel."
-state = "draft"
+state = "reviewed"
 source = "42884f0f29a7219f"
 
 [explained.unauthorized.todo]
 message = "Geef een sleutel die de provider voor deze API heeft uitgegeven, met toegang tot het model."
-state = "draft"
+state = "reviewed"
 source = "296ffbb7d992124f"
 
 [explained.quota.what]
 message = "Het account heeft uitgegeven wat het mag."
-state = "draft"
+state = "reviewed"
 source = "e232fa821e11f1de"
 
 [explained.quota.todo]
 message = "Verhoog de limiet van het account of voeg tegoed toe; wachten helpt niet."
-state = "draft"
+state = "reviewed"
 source = "5b24cc9aad72e2ef"
 
 [explained.context.what]
 message = "De prompt is langer dan het model aanneemt."
-state = "draft"
+state = "reviewed"
 source = "364e5255fee2d528"
 
 [explained.context.todo]
 message = "Stuur minder, of vraag een model met een langere context."
-state = "draft"
+state = "reviewed"
 source = "93fd4612bab9e8f5"
 
 [explained.rejected.what]
 message = "De provider weigerde het verzoek zoals het is geschreven."
-state = "draft"
+state = "reviewed"
 source = "84b6c7eccff7107a"
 
 [explained.rejected.todo]
 message = "Lees wat de provider zei, zoals een model dat hij niet kent, en wijzig het verzoek."
-state = "draft"
+state = "reviewed"
 source = "1b6f04de305ae069"
 
 [explained.refused.what]
 message = "Het model weigerde te antwoorden."
-state = "draft"
+state = "reviewed"
 source = "70b869c2a96e2d49"
 
 [explained.refused.todo]
 message = "Verander wat er gevraagd wordt; hetzelfde opnieuw vragen wordt waarschijnlijk weer geweigerd."
-state = "draft"
+state = "reviewed"
 source = "36268b340a7c9007"
 
 [explained.cut_off.what]
 message = "Het antwoord is afgekapt bij het maximum aantal tokens."
-state = "draft"
+state = "reviewed"
 source = "83cea93eb15c9c09"
 
 [explained.cut_off.todo]
 message = "Vraag het opnieuw met meer tokens, of om een korter antwoord."
-state = "draft"
+state = "reviewed"
 source = "c135ad0d3dd5251e"
 
 [explained.off_schema.what]
 message = "Het model schreef een antwoord dat niet aan het schema voldoet."
-state = "draft"
+state = "reviewed"
 source = "85f3a7f1592fa813"
 
 [explained.off_schema.todo]
 message = "Vraag het opnieuw, of vraag een provider die het antwoord strikt aan het schema houdt."
-state = "draft"
+state = "reviewed"
 source = "e844e52361693d79"
 
 [explained.too_costly.what]
 message = "Het model schreef een antwoord dat meer tijd kost om aan het schema te toetsen dan wordt genomen."
-state = "draft"
+state = "reviewed"
 source = "60ab808d9d2321a5"
 
 [explained.too_costly.todo]
 message = "Geef de controle meer stappen, of geef het schema minder unies om elke waarde tegen te proberen."
-state = "draft"
+state = "reviewed"
 source = "50924cf2002db545"
