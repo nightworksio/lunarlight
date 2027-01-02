@@ -527,17 +527,19 @@ const MOST_SIGNS = 9;
  */
 function overBreaks(text: string, at: number, one: Reads): Escaped {
     let signs = '';
-    const ends = [at];
     let end = at;
-    while (signs.length < MOST_SIGNS && end < text.length) {
+    // Past the end of the text there is no sign, and nothing is added.
+    const ends = Array.from({ length: MOST_SIGNS }, () => {
         const past = pastBlanks(text, end, GAP);
-        const from = /[\r\n]/.test(text.slice(end, past)) ? past : end;
+        const from = isBroken(text.slice(end, past)) ? past : end;
         signs += text.charAt(from);
         end = from + 1;
-        ends.push(end);
-    }
+        return end;
+    });
     const length = one(signs, 0)?.[1];
-    return length === undefined ? undefined : [signs.slice(0, length), Number(ends[length]) - at];
+    return length === undefined
+        ? undefined
+        : [signs.slice(0, length), Number(ends[length - 1]) - at];
 }
 
 /** The number the hexadecimal `digits` write, or nothing where one is none. */
