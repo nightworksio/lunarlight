@@ -127,7 +127,7 @@ answer served:
 - a value past `Limits::bytes` is served and not kept.
 
 The one failure `Cache::get` answers with is that of the caller's work.
-A key alone is refused before anything is asked, with `NoKey`: one
+A key alone is refused before anything is asked, with `KeyError`: one
 longer than `MOST_KEY_BYTES`, or for a subject that is empty.
 
 ## Expiry, and what sweeps
@@ -156,7 +156,7 @@ is wrapped in `lunarlight-store`'s `Sealed`, which seals the values and
 leaves the keys, so a subject is an id and never an address or a token.
 No `Debug` here shows a key, a subject or a value.
 
-With the `problem` feature, which is off by default, `NoKey` explains
+With the `problem` feature, which is off by default, `KeyError` explains
 itself as a `lunarlight_problem::Problem`.
 
 ## Lunarlight
