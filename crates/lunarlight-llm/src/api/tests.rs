@@ -239,7 +239,7 @@ fn limits_stay_within_their_bounds() {
             limits.most_depth(),
             limits.most_excerpt()
         ),
-        (MOST_ANSWER_BYTES, MOST_DEPTH, MOST_EXCERPT)
+        (ANSWER_BYTES, DEPTH, EXCERPT)
     );
     let set = limits.answer(0).depth(0).excerpt(0);
     assert_eq!(
@@ -247,7 +247,7 @@ fn limits_stay_within_their_bounds() {
         (1, 1, 0)
     );
     assert_eq!(limits.depth(1_000).most_depth(), MOST_DEPTH_SET);
-    assert_eq!(limits.most_steps(), crate::MOST_STEPS);
+    assert_eq!(limits.most_steps(), crate::STEPS);
     assert_eq!(
         (limits.steps(0).most_steps(), limits.steps(9).most_steps()),
         (1, 9)

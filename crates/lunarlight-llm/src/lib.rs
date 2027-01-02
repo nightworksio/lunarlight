@@ -140,9 +140,9 @@ mod write;
 
 pub use answer::{Answer, MOST_STOP, Usage};
 pub use api::{
-    ANTHROPIC_API, ANTHROPIC_VERSION, Api, BEDROCK_ENDPOINT, BEDROCK_SERVICE, ChatFormat,
-    GEMINI_API, Limits, MOST_ANSWER_BYTES, MOST_DEPTH, MOST_DEPTH_SET, MOST_EXCERPT, OPENAI_API,
-    Provider, SCHEMA_TOLD, TYPESAFE_API,
+    ANSWER_BYTES, ANTHROPIC_API, ANTHROPIC_VERSION, Api, BEDROCK_ENDPOINT, BEDROCK_SERVICE,
+    ChatFormat, DEPTH, EXCERPT, GEMINI_API, Limits, MOST_DEPTH_SET, OPENAI_API, Provider,
+    SCHEMA_TOLD, TYPESAFE_API,
 };
 pub use ask::{Ask, Image, ImageType, MOST_MODEL, MOST_TEMPERATURE, Message, Part, Role};
 pub use bound::{DynInfer, Infer};
@@ -155,7 +155,7 @@ pub use questions::{
 };
 pub use schema::{
     DEFAULT_NAME, MOST_ENUM, MOST_NAME, MOST_NESTING, MOST_PROPERTIES, MOST_SCHEMA_DEPTH,
-    MOST_STEPS, MOST_TRIALS, MOST_UNIONS, Schema,
+    MOST_TRIALS, MOST_UNIONS, STEPS, Schema,
 };
 pub use typesafe::{Chosen, Decide, Decision, Judgement};
 

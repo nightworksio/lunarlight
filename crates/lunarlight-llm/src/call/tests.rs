@@ -70,7 +70,7 @@ fn a_call_is_run_through_any_client_and_read_as_one_answer() {
 }
 
 /// What a request reads at most, by default.
-const MOST_ANSWER_FOR_TEST: usize = crate::MOST_ANSWER_BYTES;
+const MOST_ANSWER_FOR_TEST: usize = crate::ANSWER_BYTES;
 
 #[test]
 fn an_ask_is_no_call_of_typesafe_or_of_a_model_a_host_runs() {

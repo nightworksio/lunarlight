@@ -127,7 +127,7 @@ fn a_quote_is_the_shared_excerpt_within_the_limits() {
             .as_str()
             .chars()
             .count(),
-        crate::MOST_EXCERPT
+        crate::EXCERPT
     );
 }
 
