@@ -129,9 +129,9 @@ shared! {
     interface: ["messageformat", "secret", "webhook"],
     interface_declared: ["http", "messageformat", "webhook"],
     mirrored: [
-        "backoff", "cbor", "codegen", "codeowners", "config", "crawl", "crypto", "csv",
-        "http", "ical", "ident", "ip", "json", "mail", "merge", "named", "oauth",
-        "problem", "schedule", "units", "webpush", "yaml",
+        "backoff", "codegen", "codeowners", "config", "crawl", "crypto", "csv", "http",
+        "ical", "ident", "ip", "json", "mail", "merge", "named", "oauth", "problem",
+        "schedule", "units", "webpush", "yaml",
     ],
     mirrored_case_of: ["backoff", "cbor", "crypto", "ident", "ip", "units"],
     number_count: [

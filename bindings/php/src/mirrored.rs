@@ -10,6 +10,7 @@
 /// `some of` is for an enum whose crate says its cases may grow, which no
 /// match can name every case of: the case of the crate's, or none where PHP
 /// has none for it yet.
+#[cfg(mirrored)]
 macro_rules! mirrored {
     ($enum:ident, $crated:ty, read, [$($case:ident),+ $(,)?]) => {
         impl $enum {
@@ -50,6 +51,7 @@ macro_rules! mirrored {
     };
 }
 
+#[cfg(mirrored)]
 pub(crate) use mirrored;
 
 #[cfg(mirrored_case_of)]

@@ -117,7 +117,7 @@ mod mail;
 mod merge;
 #[cfg(feature = "messageformat")]
 mod messageformat;
-#[cfg(mirrored)]
+#[cfg(any(mirrored, mirrored_case_of))]
 mod mirrored;
 mod module;
 #[cfg(feature = "named")]
