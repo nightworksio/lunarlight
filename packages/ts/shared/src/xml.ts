@@ -69,11 +69,13 @@ const UNALLOWED = /[^\t\n\r\u0020-\ud7ff\ue000-\ufffd\ud800-\udfff]/;
 const SPACE = /[ \t\n\r]/;
 /** The characters a name may start with, as XML 1.0 lists them in its fifth edition. */
 const STARTS = String.raw`A-Za-z_:\u{c0}-\u{d6}\u{d8}-\u{f6}\u{f8}-\u{2ff}\u{370}-\u{37d}\u{37f}-\u{1fff}\u{200c}\u{200d}\u{2070}-\u{218f}\u{2c00}-\u{2fef}\u{3001}-\u{d7ff}\u{f900}-\u{fdcf}\u{fdf0}-\u{fffd}\u{10000}-\u{effff}`;
-/** A name, read where it starts, with the characters it may hold after its first. */
-const NAME = new RegExp(
-    String.raw`[${STARTS}][${STARTS}0-9.\u{b7}\u{300}-\u{36f}\u{203f}\u{2040}\-]*`,
-    'uy',
-);
+/** The character a name starts with, where it is read from. */
+const START = new RegExp(`[${STARTS}]`, 'uy');
+/**
+ * The first character from where it is looked for that a name does not hold after its first. It is
+ * looked for alone, as a name read as one run takes stack for each of its characters.
+ */
+const END = new RegExp(String.raw`[^${STARTS}0-9.\u{b7}\u{300}-\u{36f}\u{203f}\u{2040}\-]`, 'gu');
 /**
  * What each of the five entities XML names stands for, and HTML names too: the one table of them,
  * which a reader asks by `get`, so that no name an object inherits, `constructor` or `toString`,
@@ -89,8 +91,9 @@ export const ENTITIES: ReadonlyMap<string, string> = new Map([
 
 /** The name that starts `at` units into `text`, or nothing where none does. */
 function nameAt(text: string, at: number): string | undefined {
-    NAME.lastIndex = at;
-    return NAME.exec(text)?.[0];
+    START.lastIndex = at;
+    END.lastIndex = at;
+    return START.test(text) ? text.slice(at, END.exec(text)?.index) : undefined;
 }
 
 /** The part of `name` after its prefix: all of it where it has none, and no colon is found. */

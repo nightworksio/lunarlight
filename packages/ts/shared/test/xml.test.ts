@@ -13,6 +13,7 @@ import {
     ownText,
     path,
 } from '../src/xml.ts';
+import { quick } from '../../tools/quick.ts';
 
 /** Every event of `text`, read at a depth of `depth`, to its end. */
 function events(text: string, depth = 64, lenient?: boolean): Event[] {
@@ -338,4 +339,9 @@ test('XML holds every character but the controls and those that are none', () =>
     for (const none of ['\u0000', 'a\u001f', '\ufffe', '\uffff']) {
         expect(holds(none)).toBe(false);
     }
+});
+
+test('a name of ten million characters is read without running out of stack', () => {
+    const name = '\u4e00'.repeat(quick(10_000_000, 100_000));
+    expect(new Reader(`<${name}/>`, 1).read()).toMatchObject({ start: { name } });
 });
