@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Closure;
+use Fiber;
 use Lunarlight\Redact\Redactor;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tests\Support\Printing;
@@ -249,6 +250,36 @@ final class TraceClassesTest extends TestCase
         $logger->emit('info', 'y');
         // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
         $logger->flush(static fn(Export $export): string => 'sent');
+    }
+
+    /** A sender that is let go of answers nothing, so what it was handed is in the count of what failed. */
+    public function testWhatASenderLetGoOfWasHandedIsCountedAsFailed(): void
+    {
+        $tracer = new Tracer(
+            'notes',
+            Endpoint::json(new Secret('https://collector.example/v1/traces')),
+            new Redactor(),
+        );
+        $tracer->begin('one')?->end();
+        $meter = new Meter('notes', new Redactor());
+        $meter->counter('requests')->add(1);
+        $endpoint = Endpoint::json(new Secret('https://collector.example/v1/metrics'));
+        $send = static function (Export $export): Answer {
+            Fiber::suspend();
+
+            return Answer::of(200);
+        };
+        foreach ([
+            static fn(): int => $tracer->flush($send),
+            static fn(): int => $meter->flush($endpoint, $send),
+        ] as $flush) {
+            $fiber = new Fiber($flush);
+            $fiber->start();
+            unset($fiber);
+        }
+
+        self::assertSame([1, 0], [$tracer->counts()['failed'], $tracer->counts()['sent']]);
+        self::assertSame([1, 0], [$meter->counts()['failed'], $meter->counts()['sent']]);
     }
 
     public function testAMeterCountsMeasuresAndIsReadAsPrometheusDoes(): void
