@@ -1,0 +1,17 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/empty-link-with-a-title-of-a-blank-and-a-line-end",
+  "input": {
+    "text": "[](f \" \n\")"
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..10",
+        "  paragraph 0..10",
+        "    link 0..10"
+      ]
+    }
+  }
+}
