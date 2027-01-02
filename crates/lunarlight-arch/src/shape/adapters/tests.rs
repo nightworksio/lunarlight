@@ -1,4 +1,3 @@
-use super::*;
 use crate::shape::findings as shape_findings;
 use crate::shape::tests::{Scratch, TABLE};
 
