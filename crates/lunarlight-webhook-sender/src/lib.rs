@@ -64,7 +64,7 @@
 //!   subscriber is switched off, with [`OffKind`], why.
 //! - [`Record`], what is written down of a delivery, and [`RecordState`],
 //!   what came of it.
-//! - [`Unheld`], why a client is one no webhook is sent through.
+//! - [`PolicyError`], why a client is one no webhook is sent through.
 //!
 //! # What is sent
 //!
@@ -142,7 +142,7 @@ mod signed;
 mod subscriber;
 mod webhooks;
 
-pub use policy::Unheld;
+pub use policy::PolicyError;
 pub use record::{Record, RecordState};
 pub use rule::Rule;
 pub use signed::signing_key;

@@ -19,7 +19,7 @@ use lunarlight_withheld::Quoted;
 
 use crate::answered::{Answered, MOST_READ};
 use crate::messages;
-use crate::policy::{Unheld, longest};
+use crate::policy::{PolicyError, longest};
 use crate::pool::at_once;
 use crate::record::{Failing, Record, RecordState, Records};
 use crate::rule::Rule;
@@ -227,7 +227,7 @@ where
     ///
     /// # Errors
     ///
-    /// [`Unheld`] where the client's policy would let a webhook lead into
+    /// [`PolicyError`] where the client's policy would let a webhook lead into
     /// the network, follow a redirect or wait without end, or leaves names
     /// unchecked though the client could look them up.
     pub fn new(
@@ -236,7 +236,7 @@ where
         sql: S,
         clock: C,
         random: D,
-    ) -> Result<Self, Unheld>
+    ) -> Result<Self, PolicyError>
     where
         R: Resolver,
     {
@@ -248,7 +248,7 @@ where
             records: Records(sql),
             // Its ids are kept as long as its records are, until `forget`.
             queue: queue
-                .map_err(|_| Unheld::Untimed)?
+                .map_err(|_| PolicyError::Untimed)?
                 .batch(1)
                 .remembering(Duration::MAX),
             clock,

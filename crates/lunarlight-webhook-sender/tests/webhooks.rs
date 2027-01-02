@@ -26,8 +26,8 @@ mod webhooks {
     use lunarlight_webhook::vendors::STANDARD_WEBHOOKS;
     use lunarlight_webhook::{Keys, verify};
     use lunarlight_webhook_sender::{
-        Notice, OffKind, Ran, RecordState, Rule, RunError, Subscriber, SubscriberId, TRIES, Unheld,
-        Unsignable, Webhooks, signing_key,
+        Notice, OffKind, PolicyError, Ran, RecordState, Rule, RunError, Subscriber, SubscriberId,
+        TRIES, Unsignable, Webhooks, signing_key,
     };
 
     /// An address out on the internet with no host of anyone's behind it.
@@ -427,8 +427,8 @@ mod webhooks {
         let http = ScriptedHttp::default();
         let sql = ScriptedSql::new(Dialect::Sqlite);
         for (outward, unheld) in [
-            (Outward::InternalAllowed, Unheld::Inward),
-            (Outward::NamesUnchecked, Unheld::Unchecked),
+            (Outward::InternalAllowed, PolicyError::Inward),
+            (Outward::NamesUnchecked, PolicyError::Unchecked),
         ] {
             let client = Egress::new(&http, out(), Policy::STANDARD.outward(outward));
             let made = Webhooks::new(&subscribers, client, &sql, StoppedClock::default(), Undrawn);
