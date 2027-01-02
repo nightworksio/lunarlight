@@ -4,7 +4,7 @@ import { inspect } from 'node:util';
 
 import { Limits as JsonLimits } from '@nightworksio/lunarlight-json';
 import { utf8 } from '@nightworksio/lunarlight-shared';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import {
@@ -223,10 +223,12 @@ test('a block the page ends in runs to its end', () => {
 /** The options that read a page at most `depth` deep. */
 const deep = (depth: number): Options => new Options().limits(new Limits().htmlDepth(depth));
 
+/** The options that read a page of at most `most` bytes. */
+const short = (most: number): Options => new Options().limits(new Limits().pageBytes(most));
+
 test('a page past its bytes is not read', () => {
     // Seven bytes of UTF-8 in five characters.
     const html = '\u00e9\u00e9<b>';
-    const short = (most: number): Options => new Options().limits(new Limits().pageBytes(most));
     const page = read(html, short(6));
     expect(page.blocks).toEqual([]);
     expect(page.stop).toBeInstanceOf(PageStop);
@@ -245,6 +247,16 @@ test('a page past its bytes is not read', () => {
     // A lone half of a character is the three bytes of U+FFFD, as Rust holds it.
     expect(read('\uD800', short(2)).stop?.kind).toBe('too_large');
     expect(read('\uD800', short(3)).stop).toBeUndefined();
+});
+
+test('a page past its bytes is encoded no further than the first past them', () => {
+    const encode = vi.spyOn(TextEncoder.prototype, 'encode');
+    try {
+        expect(read('a'.repeat(1000), short(3)).stop?.at).toBe(3);
+        expect(encode.mock.calls).toEqual([['aaaa'], ['aaa']]);
+    } finally {
+        encode.mockRestore();
+    }
 });
 
 test('a page too deep, or cut in a tag, keeps what came before the stop', () => {
