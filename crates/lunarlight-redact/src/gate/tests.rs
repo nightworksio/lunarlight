@@ -207,7 +207,10 @@ fn hexadecimal_is_read_line_by_line_as_well_as_across_lines() {
 
 #[test]
 fn a_reading_is_another_text_than_the_one_read_and_is_made_once() {
-    let all = |text: &[u8]| readings(text, 100, &STRICT).collect::<Vec<_>>();
+    let all = |text: &[u8]| {
+        let readings = readings(text, 100, &STRICT).map(|(reading, _)| reading);
+        readings.collect::<Vec<_>>()
+    };
     assert_eq!(all(b"xyz"), [b""; 0]);
     assert_eq!(all(b"a=b%zz&no;\n"), [b""; 0]);
     assert_eq!(all(b"a\\/b"), [b"a/b"]);
@@ -223,19 +226,28 @@ fn a_reading_is_another_text_than_the_one_read_and_is_made_once() {
 #[test]
 fn a_reading_that_held_nothing_is_read_again_only_deeper() {
     let mut read = Read::new(1);
-    assert!(!read.holds(b"a", 0));
-    read.keep(b"a".to_vec(), 1);
-    assert!(read.holds(b"a", 0) && read.holds(b"a", 1));
-    assert!(!read.holds(b"a", 2) && !read.holds(b"b", 0));
-    read.keep(b"a".to_vec(), 2);
-    assert!(read.holds(b"a", 2));
+    assert!(!read.holds(b"a", 0, false));
+    read.keep(b"a".to_vec(), 1, false);
+    assert!(read.holds(b"a", 0, false) && read.holds(b"a", 1, false));
+    assert!(!read.holds(b"a", 2, false) && !read.holds(b"b", 0, false));
+    read.keep(b"a".to_vec(), 2, false);
+    assert!(read.holds(b"a", 2, false));
     // One byte is kept, and then the rest of the room and no more.
-    read.keep(vec![b'b'; Read::MOST], 1);
-    assert!(!read.holds(&[b'b'; Read::MOST], 1));
-    read.keep(vec![b'b'; Read::MOST - 1], 1);
-    assert!(read.holds(&[b'b'; Read::MOST - 1], 1));
-    read.keep(b"c".to_vec(), 1);
-    assert!(!read.holds(b"c", 1));
+    read.keep(vec![b'b'; Read::MOST], 1, false);
+    assert!(!read.holds(&[b'b'; Read::MOST], 1, false));
+    read.keep(vec![b'b'; Read::MOST - 1], 1, false);
+    assert!(read.holds(&[b'b'; Read::MOST - 1], 1, false));
+    read.keep(b"c".to_vec(), 1, false);
+    assert!(!read.holds(b"c", 1, false));
+    // What is read as a plain text is looked through for less than what bytes say.
+    let mut read = Read::new(1);
+    read.keep(b"a".to_vec(), 1, true);
+    assert!(read.holds(b"a", 1, true) && !read.holds(b"a", 1, false));
+    read.keep(b"a".to_vec(), 0, false);
+    assert!(read.holds(b"a", 1, true) && read.holds(b"a", 0, false));
+    assert!(!read.holds(b"a", 1, false));
+    read.keep(b"b".to_vec(), 1, false);
+    assert!(read.holds(b"b", 1, true) && !read.holds(b"b", 2, true));
 }
 
 #[test]
@@ -309,11 +321,11 @@ fn made(text: &[u8], depth: usize, pass: &Pass, read: &mut Read) -> usize {
         return 0;
     };
     let mut bytes = 0;
-    for reading in readings(&mended(text, pass.joins), 14, pass) {
+    for (reading, _) in readings(&mended(text, pass.joins), 14, pass) {
         bytes += reading.len();
-        if !read.holds(&reading, left) {
+        if !read.holds(&reading, left, false) {
             bytes += made(&reading, left, pass, read);
-            read.keep(reading, left);
+            read.keep(reading, left, false);
         }
     }
     bytes
@@ -414,7 +426,8 @@ fn a_short_secret_is_broken_at_its_own_blanks_or_with_each_break_read_alike() {
         let gate = Gate::new(&[Secret::new(secret)]).unwrap();
         gate.finds(text.as_bytes())
     };
-    let encoded = encode_base64(b"to\nbe");
+    let encoded = encode_base64(b"to\nb\ne");
+    let twice = format!("to\nb\ne+ {}", encode_base64(b"to\nb\ne "));
     for (secret, text) in [
         ("to be", "to \n\nbe"),
         ("to be", "to\n  be"),
@@ -422,6 +435,10 @@ fn a_short_secret_is_broken_at_its_own_blanks_or_with_each_break_read_alike() {
         ("theme", "close the\n  menu"),
         ("to be", "to%20\nbe"),
         ("to be", &encoded),
+        ("to be", "1+1 to\n  be"),
+        ("theme", "1+1 the\n  me"),
+        // A reading that held nothing as a plain text is read again as what bytes say.
+        ("to be", &twice),
         ("12345\n", "a 12345 b"),
         ("to befo", "to\nbefo"),
         ("日本 語日本語", "日本\n語日本語"),
@@ -432,6 +449,8 @@ fn a_short_secret_is_broken_at_its_own_blanks_or_with_each_break_read_alike() {
         ("to be", "to\nb\ne"),
         ("to be", "to \n  b\n e"),
         ("日本 語日", "日本\n語\n日"),
+        ("to be", "1+1 to\nb\ne"),
+        ("to be", "%2B&amp;\\/ to\n b\n e"),
     ] {
         assert!(!finds(secret, text), "{text:?}");
     }
