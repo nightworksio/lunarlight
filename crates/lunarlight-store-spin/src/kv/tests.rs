@@ -457,7 +457,7 @@ fn a_value_that_is_replaced_every_time_it_is_read_is_not_waited_for() {
     let reads = calls
         .iter()
         .filter(|call| **call == ("get", "a~".to_owned()));
-    assert_eq!(reads.count(), 2 * READS);
+    assert_eq!(reads.count(), 2 * MOST_READS);
 }
 
 #[test]
