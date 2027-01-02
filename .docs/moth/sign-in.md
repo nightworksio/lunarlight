@@ -197,7 +197,7 @@ assert_eq!(book.len(), 1);
 assert!(signed_in(&passwords(), &book, &held, ADA, GOOD).is_ok());
 assert_eq!(
     signed_in(&passwords(), &book, &held, ADA, "another password").unwrap_err(),
-    SignInRefusal::Credentials
+    SignInError::Credentials
 );
 assert_eq!(sender.sent(), [Notice::Taken { to: ADA.into() }]);
 ```
@@ -227,7 +227,7 @@ before the password is checked. Past them the answer is `429` with a
 
 ```rust
 // The sixth is refused, right as it is, and begins no session.
-let throttled = SignInRefusal::Throttled {
+let throttled = SignInError::Throttled {
     wait: Some(Duration::from_mins(1)),
 };
 let answered = signed_in(&passwords(), &book, &held, ADA, GOOD);
@@ -278,12 +278,12 @@ says so only to who holds the password:
 let strict = passwords().verified_only();
 assert_eq!(
     signed_in(&strict, &book, &held, ADA, GOOD).unwrap_err(),
-    SignInRefusal::Unverified
+    SignInError::Unverified
 );
 // Who does not hold the password is not told the address is unverified.
 assert_eq!(
     signed_in(&strict, &book, &held, ADA, "a wrong one").unwrap_err(),
-    SignInRefusal::Credentials
+    SignInError::Credentials
 );
 assert_eq!(keys(&held, &["auth", "session"]), Vec::<Vec<String>>::new());
 run(strict.verify(&ports(&book, &held), &token, &secret(GOOD))).unwrap();
@@ -308,7 +308,7 @@ let rotated = changed(
 let rotated = rotated.unwrap();
 assert_eq!(rotated.session().subject(), "u0");
 // A copy of the cookie taken before is of no use.
-assert_eq!(loaded(&held, &before), Err(SignInRefusal::NoSession));
+assert_eq!(loaded(&held, &before), Err(SignInError::NoSession));
 ```
 
 <!-- from: crates/lunarlight-signin/src/password/tests/signing.rs -->
@@ -318,7 +318,7 @@ let kept = changed(&passwords(), &book, &held, &here, (GOOD, "a new password")).
 for ended in [&here, &there] {
     assert_eq!(
         loaded(&held, &carrying(ended.cookie())),
-        Err(SignInRefusal::NoSession)
+        Err(SignInError::NoSession)
     );
 }
 let found = loaded(&held, &carrying(kept.cookie())).unwrap();
@@ -361,7 +361,7 @@ assert_eq!(
 // The link opened it once.
 assert_eq!(
     reset(&book, &held, token.expose(), "yet another one"),
-    Err(SignInRefusal::NoToken)
+    Err(SignInError::NoToken)
 );
 ```
 
@@ -385,7 +385,7 @@ assert_eq!(reset(&book, &held, &token, "a new password"), Ok(()));
 for ended in [&laptop, &phone] {
     assert_eq!(
         loaded(&held, &carrying(ended.cookie())),
-        Err(SignInRefusal::NoSession)
+        Err(SignInError::NoSession)
     );
 }
 ```
@@ -536,7 +536,7 @@ browser carried.
 
 ### A link refused
 
-Every link that can no longer be used is `SignInRefusal::Link`, `400`,
+Every link that can no longer be used is `SignInError::Link`, `400`,
 with one sentence. Its `Unusable` names why for your log: the token's
 own kind, `ended`, `left` or `nobody`.
 

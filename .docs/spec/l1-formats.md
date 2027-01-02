@@ -150,7 +150,7 @@ Schemas and the code written from them are in
   text, and nothing calls itself for a level of it.
 - An error is a kind, a byte offset and a line, never a part of the
   document.
-- What each refusal says, a pointer's, an envelope's and `strict::Unread`'s
+- What each refusal says, a pointer's, an envelope's and `strict::ReadError`'s
   among them, is a message of the crate's catalog, and `said()` its id with
   its arguments.
 - `quoted` writes one string as JSON, as `JSON.stringify` and the
@@ -189,7 +189,7 @@ Schemas and the code written from them are in
 - With the same feature, `strict::unique` reads a stranger's text in one
   call: within `Limits` and with each key of an object once, as
   `parse_unique` reads it, then through serde as `strict` does. It is
-  refused as `strict::Unread`: the bounded reader's error, or the line
+  refused as `strict::ReadError`: the bounded reader's error, or the line
   and column serde stopped at. A byte order mark is refused or passed
   over as the caller's `strict::Mark` says. `strict::unique_bounded`
   reads bytes the caller has bounded, however many they are.

@@ -167,7 +167,7 @@ registries images and packages are published to; the others are in
   to a function of its own, which by default fails it as
   `Runtime.UnhandledEvent`. Nothing streams a response, and the extensions
   API is not here.
-- What a `RuntimeError` and a `Stopped` say is a message of the crate's
+- What a `RuntimeError` and a `RunError` say is a message of the crate's
   catalog. A `Failure` is an answer to whoever invoked the function, in the
   words it was given.
 - Vectors (`vectors/aws-lambda/`): where the API is, each answer to the

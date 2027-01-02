@@ -31,7 +31,7 @@ use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
 use lunarlight_testkit::vectors::hex;
 use lunarlight_testkit::{StoppedClock, answered};
-use lunarlight_webhook::{Key, Keys, ProofKind, Refused, vendors, verify};
+use lunarlight_webhook::{Key, Keys, ProofKind, VerifyError, vendors, verify};
 use sha2::Sha256;
 
 const SIGNING: &str = "an invented signing secret";
@@ -53,7 +53,7 @@ assert_eq!(verified.scheme(), "stripe");
 assert_eq!(verified.proof(), ProofKind::Signed);
 
 let other = answered(verify(&verifier, &vendors::STRIPE, &headers, b"{}", &keys, &clock))?;
-assert_eq!(other.unwrap_err(), Refused::WrongSignature);
+assert_eq!(other.unwrap_err(), VerifyError::WrongSignature);
 ```
 
 In PHP a `Verifier` takes a vendor and its key, and `verify` takes the
@@ -125,7 +125,7 @@ What is here:
 
 Limits and errors: `Scheme::tolerance` narrows the signed time's window
 within `MOST_TOLERANCE` (1200 s), and `Scheme::most_signatures` the
-signatures read within `MOST_SIGNATURES` (16). Each `Refused` is a kind:
+signatures read within `MOST_SIGNATURES` (16). Each `VerifyError` is a kind:
 `missing`, `malformed`, `wrong_signature`, `outside_tolerance`,
 `replayed` and the rest.
 
@@ -165,7 +165,7 @@ What is here:
 
 Limits and errors: a token within `MOST_TOKEN_BYTES` (16 KiB), its RSA
 key at least `FEWEST_RSA_BITS` (2041) bits, its times within `LEEWAY`
-(60 s) unless you state another. Each `Refused` is a kind:
+(60 s) unless you state another. Each `VerifyError` is a kind:
 `malformed`, `wrong_signature`, `outside_tolerance`, `unknown_key`,
 `wrong_nonce` and the rest.
 

@@ -51,7 +51,7 @@ extractors:
 
 Each holds the type of its name in `lunarlight-signin` and reads as it, so
 a handler passes `&session` where the engine asks for one. A
-`SignInRefusal` becomes an `AuthRefusal` by `?`.
+`SignInError` becomes an `AuthRefusal` by `?`.
 
 An application admits bearer tokens one way and sessions one way. A second
 `bearers` or `sessions` call is an `AdmitError`, so no later line swaps your

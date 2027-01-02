@@ -547,7 +547,7 @@ in from JavaScript.
   held to a policy; `vars`, and `secret(name)`, whose answer is waited
   for where it is a promise; `sql(kind)` and `kv(kind)`, of which the
   application makes the adapter of that kind; `ai`, `streams` and any
-  other by its name. A port that is not handed in is `Unbound`, which
+  other by its name. A port that is not handed in is `UnboundPort`, which
   names it and no value.
 - **Sockets of Node, Bun and Deno.** `sockets.js` holds `connect`, in the
   shape of `cloudflare:sockets`', over `node:net` and `node:tls`. Turned to
@@ -725,7 +725,7 @@ runtime and the kit's Workers adapters.
 - **Calls to an object.** A `Calls` names what an object is asked and what
   it is answered, each a message of `queue`'s, and what the object does.
   `Env::calls` and `Worker::calls` are its two ends, held to the one type.
-  A call is made once, and `Uncalled` says where it stopped: not reached, so
+  A call is made once, and `CallError` says where it stopped: not reached, so
   that it may have been done, failed as the application said, or for a
   failure of a later version the caller does not know, refused, or answered
   with what is no reply.

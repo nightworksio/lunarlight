@@ -412,9 +412,9 @@ once: an alarm whose work failed fires again.
 
 While Cloudflare rolls a Worker out, a Worker and an object of two versions
 call each other. So deploy what reads a new call or a new reply first, and
-what writes it next. A reply the Worker cannot read is `Uncalled::Unread`: the
+what writes it next. A reply the Worker cannot read is `CallError::Unread`: the
 object did the work, so asking again may do it twice. A failure the Worker does
-not know is `Uncalled::Unknown`: the object did not do the work.
+not know is `CallError::Unknown`: the object did not do the work.
 
 ### A bot's session in an object
 

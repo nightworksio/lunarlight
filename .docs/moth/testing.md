@@ -57,7 +57,7 @@ answer.status(200)?.json_at("/tags", &json!(["a b", "c&d"]))?;
 - `answer()` polls the application once, as a test of fakes needs.
   `send()` is the future, for a test whose runtime drives a port.
 - A part that cannot be written is told when the request is sent, as an
-  `Unasked`: a path that is no target, a header that is none, a value
+  `AskError`: a path that is no target, a header that is none, a value
   that is no JSON, or an application that waits.
 
 A form's fields, sent to a handler that takes a `Form`:
