@@ -14,7 +14,7 @@ use lunarlight_moth::host_line;
 use lunarlight_redact::Redactor;
 
 /// How many lines wait to be written before one more is lost.
-const MOST: usize = 4096;
+const MOST_LINES: usize = 4096;
 
 /// How many bytes of them wait before one more is lost: 2 KiB for each of as
 /// many as may, since what a line says may be a hundred times that.
@@ -79,7 +79,7 @@ impl Queued {
     ///
     /// As [`Queued::stderr`].
     pub fn new(form: LogForm, out: impl Write + Send + 'static) -> io::Result<Self> {
-        Self::holding(form, out, (MOST, MOST_BYTES), ENDING)
+        Self::holding(form, out, (MOST_LINES, MOST_BYTES), ENDING)
     }
 
     /// The same, holding at most so many lines and so many bytes, and waiting

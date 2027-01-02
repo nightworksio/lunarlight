@@ -10,14 +10,14 @@ use lunarlight_native::clients::PerClient;
 /// How many connections a process serves at a time, unless it is told: half
 /// of the 1,024 files a process may usually have open, which leaves the
 /// other half to its database, its files and the connections it makes.
-const MOST: NonZeroU32 = match NonZeroU32::new(512) {
+const MOST_CONNECTIONS: NonZeroU32 = match NonZeroU32::new(512) {
     Some(most) => most,
     None => NonZeroU32::MIN,
 };
 
 /// How many of those a stream or a WebSocket may hold, unless it is told:
 /// half of them.
-const HELD: u32 = MOST.get() / 2;
+const HELD: u32 = MOST_CONNECTIONS.get() / 2;
 
 /// How long a client has to send a request's head, unless it is told.
 const HEAD: Duration = Duration::from_secs(30);
@@ -224,7 +224,7 @@ impl Connections {
     #[must_use]
     pub const fn new() -> Self {
         Self {
-            most: MOST,
+            most: MOST_CONNECTIONS,
             full: FULL,
             held: HELD,
             per_client: None,

@@ -36,7 +36,7 @@ const SETTLED: Duration = Duration::from_secs(1);
 
 /// The most bytes read of a certificate's file or a key's: a chain of a few
 /// certificates is some kilobytes.
-const MOST: u64 = 1_048_576;
+const MOST_FILE_BYTES: u64 = 1_048_576;
 
 /// The TLS a process ends itself, with rustls over aws-lc, as the kit's
 /// clients speak it: what [`Server::tls`](crate::Server::tls), a native host's
@@ -218,7 +218,7 @@ impl Paths {
     }
 }
 
-/// The text of the file at `path`, of [`MOST`] bytes at most: a longer one is
+/// The text of the file at `path`, of [`MOST_FILE_BYTES`] bytes at most: a longer one is
 /// refused once as many are read.
 async fn text(path: &Path) -> Result<String, TlsError> {
     let unread = |why: &dyn fmt::Display| TlsError::Certificate {
@@ -227,11 +227,11 @@ async fn text(path: &Path) -> Result<String, TlsError> {
     let file = File::open(path).await.map_err(|error| unread(&error))?;
     let mut text = String::new();
     let read = file
-        .take(MOST.saturating_add(1))
+        .take(MOST_FILE_BYTES.saturating_add(1))
         .read_to_string(&mut text)
         .await
         .map_err(|error| unread(&error))?;
-    if u64::try_from(read).is_ok_and(|read| read <= MOST) {
+    if u64::try_from(read).is_ok_and(|read| read <= MOST_FILE_BYTES) {
         Ok(text)
     } else {
         Err(unread(&"it is longer than a certificate or a key is"))
