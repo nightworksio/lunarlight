@@ -8,14 +8,14 @@ use crate::Component;
 use crate::bindings::exports::nightworksio::lunarlight::problem::{
     Again, Backoff, Declared, Failure, Guest, Problem, Refusal, SaidOnce, Written,
 };
-use crate::crossing::{Answer, DEEPEST, Request, answered, quiet, unread};
+use crate::crossing::{Answer, MOST_DEPTH, Request, answered, quiet, unread};
 
 refused!(Failure, Refusal);
 
 /// `chain` as the bridge reads a problem: its first, each of the rest the
 /// cause of the one before it, and its code with the index it is in.
 fn written(chain: &[Problem]) -> Result<Value, Failed> {
-    if chain.len() > DEEPEST {
+    if chain.len() > MOST_DEPTH {
         return Err(Failed::new(
             Failed::REQUEST,
             "a chain is of more problems than are read",

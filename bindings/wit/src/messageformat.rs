@@ -14,7 +14,9 @@ use crate::bindings::exports::nightworksio::lunarlight::messageformat::{
     Question, Refusal, Resolved, Sample, SelectCall, Syntax, Unreadable, ValueOption, Writing,
     WrittenValue,
 };
-use crate::crossing::{Answer, DEEPEST, Request, answered, counted, kind, length, quiet, unread};
+use crate::crossing::{
+    Answer, MOST_DEPTH, Request, answered, counted, kind, length, quiet, unread,
+};
 
 impl From<Failed> for Failure {
     fn from(failure: Failed) -> Self {
@@ -95,7 +97,7 @@ fn nested(options: &[ValueOption]) -> Result<Json, Failed> {
                 holder.saturating_add(1)
             }
         };
-        if depth > DEEPEST {
+        if depth > MOST_DEPTH {
             return Err(refused("the options are deeper than they are read"));
         }
         depths.push(depth);
