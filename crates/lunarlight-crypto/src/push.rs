@@ -175,6 +175,7 @@ impl Subscription {
 /// How a body is coded in `aes128gcm`, beside its key: the size of each
 /// record and the id of the key, both written in its header.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Coding<'a> {
     /// The bytes of each record, the last of which may be shorter.
     pub record_size: u32,
@@ -323,6 +324,7 @@ pub fn record_text(opened: &[u8], last: bool) -> Option<&[u8]> {
 /// [`Coding`], so that every implementation of
 /// [`PushSealer`](crate::PushSealer) reads the same header the same way.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Coded<'a> {
     /// The salt its keys are derived under.
     pub salt: [u8; SALT_LENGTH],
