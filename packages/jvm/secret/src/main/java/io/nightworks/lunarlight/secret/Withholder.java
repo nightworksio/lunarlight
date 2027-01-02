@@ -668,7 +668,7 @@ public final class Withholder {
      */
     private String withoutAsked(String word) {
         int at = word.indexOf('?');
-        if (at < 0) {
+        if (at == NONE) {
             return word;
         }
         String front = word.substring(0, at);
