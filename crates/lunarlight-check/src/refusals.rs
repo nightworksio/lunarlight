@@ -239,13 +239,6 @@ pub(crate) fn run_manifest<'m>(file: &'m str, reason: &'m dyn Says) -> Message<'
         .public("reason", reason.said())
 }
 
-/// The kit is what the command carries, and the reason what is wrong with its manifest.
-pub(crate) fn run_kit_manifest(reason: &dyn Says) -> Message<'_> {
-    let english = format!("the kit's manifest: {reason}");
-    Message::new("check.run.kit_manifest", english)
-        .public("reason", reason.said())
-}
-
 /// It is said where the command broke off.
 pub(crate) const fn run_stopped() -> Message<'static> {
     Message::plain("check.run.stopped", "the checks stopped before they were done")
