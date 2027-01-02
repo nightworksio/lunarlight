@@ -151,7 +151,7 @@ that carries a component that asks: `cassette`, `egress`,
 names the port, the call of it, and what the call is given:
 
 ```text
-{ "port": "seen", "call": "insert", "id": "stripe:…", "until": "2026-01-01T00:05:00Z" }
+{ "port": "seen", "call": "insert", "id": "stripe:…", "until": { "milliseconds": 1767225900000 } }
 ```
 
 The host asks its port, and hands what it answered to `Task::answer`
@@ -176,6 +176,11 @@ a host that can be called back hands over a function that reads it, and
 one that cannot tells the bridge the time before it calls in. The ports
 of `crypto` are answered by its pure implementation, which answers at
 once, so nothing the bridge checks or signs with asks the host.
+
+An instant crosses as whole milliseconds since the Unix epoch, in JSON as
+`{ "milliseconds": 1800000000000 }`, so that no count of seconds is read
+as one. A length of time is in whole seconds, unless its name says another
+unit.
 
 ## Vectors
 

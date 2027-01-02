@@ -149,7 +149,7 @@
 //! names the port, the call of it, and what the call is given:
 //!
 //! ```text
-//! { "port": "seen", "call": "insert", "id": "stripe:…", "until": "2026-01-01T00:05:00Z" }
+//! { "port": "seen", "call": "insert", "id": "stripe:…", "until": { "milliseconds": 1767225900000 } }
 //! ```
 //!
 //! The host asks its port, and hands what it answered to [`Task::answer`]
