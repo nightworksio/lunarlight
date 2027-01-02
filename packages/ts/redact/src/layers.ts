@@ -469,7 +469,7 @@ const FOLD = String.raw`[ \t]*[\r\n][ \t\r\n]*`;
  * {@link FOLD} before it or none.
  */
 function signsAt(text: string, at: number, most: number): string {
-    const signs = new RegExp(`(?:(?:${FOLD})?[^ \\t\\r\\n]|[ \\t]){0,${String(most)}}`, 'y');
+    const signs = new RegExp(String.raw`(?:(?:${FOLD})?[^ \t\r\n]|[ \t]){0,${String(most)}}`, 'y');
     signs.lastIndex = at;
     return String(signs.exec(text));
 }
@@ -643,14 +643,17 @@ function hasZeros(text: string, start: number): boolean {
     return everyOther.includes('\0'.repeat(LATIN));
 }
 
-/** What the units `text` holds from `start` on say, each of two bytes that `unit` puts together. */
+/**
+ * What the units `text` holds from `start` on say, each of two bytes that `unit` puts together. A
+ * character of `text` is a byte, and two units that are the halves of a pair are one once joined.
+ */
 function units(
     text: string,
     start: number,
     unit: (first: number, second: number) => number,
 ): string {
     const pairs = Array.from(text.slice(start).matchAll(/../gs), ([pair]) =>
-        unit(pair.charCodeAt(0), pair.charCodeAt(1)),
+        unit(Number(pair.codePointAt(0)), Number(pair.codePointAt(1))),
     );
-    return binary(utf8(pairs.map((code) => String.fromCharCode(code)).join('')));
+    return binary(utf8(pairs.map((code) => String.fromCodePoint(code)).join('')));
 }
