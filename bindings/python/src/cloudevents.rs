@@ -4,7 +4,7 @@
 use lunarlight_bridge::cloudevents as bridge;
 use pyo3::prelude::*;
 
-use crate::failure::guarded_over;
+use crate::failure::{guarded, guarded_over};
 
 /// Adds the functions of `cloudevents` to `module`.
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
