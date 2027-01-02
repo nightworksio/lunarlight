@@ -4,7 +4,7 @@ use std::fmt;
 use std::future::Future;
 
 use js_sys::{Function, Object, Reflect};
-use lunarlight_egress::{Egress, NoResolver, Policy, Timeout, Unkept, timer_millis, unopened};
+use lunarlight_egress::{Egress, HostedError, NoResolver, Policy, Timeout, timer_millis, unopened};
 use lunarlight_http::UnansweredKind;
 use lunarlight_port::{Raced, first};
 use lunarlight_socket::{
@@ -42,9 +42,12 @@ pub struct Workers {
 ///
 /// # Errors
 ///
-/// When the policy asks what a Worker cannot keep, as [`Unkept`] says. The
+/// When the policy asks what a Worker cannot keep, as [`HostedError`] says. The
 /// standard policy does, because it has names checked.
-pub fn client(policy: Policy, connect: Function) -> Result<Egress<Workers, NoResolver>, Unkept> {
+pub fn client(
+    policy: Policy,
+    connect: Function,
+) -> Result<Egress<Workers, NoResolver>, HostedError> {
     let workers = Workers {
         connect: SendWrapper::new(connect),
         within: policy.connect,

@@ -15,7 +15,7 @@
 use std::net::{IpAddr, Ipv4Addr};
 use std::time::Duration;
 
-use lunarlight_egress::{Outward, Policy, Timeout, Unkept};
+use lunarlight_egress::{HostedError, Outward, Policy, Timeout};
 use lunarlight_http::{Http, HttpError, Method, Request, Response, StreamedHttp, UnansweredKind};
 use lunarlight_secret::SecretText;
 
@@ -37,13 +37,13 @@ struct Hosted<'s, C> {
     reads: HeaderBytes,
 }
 
-impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> HttpPeer for Hosted<'_, C> {
+impl<H: Http, C: Fn(Policy) -> Result<H, HostedError>> HttpPeer for Hosted<'_, C> {
     type Client = H;
-    type Unmade = Unkept;
+    type Unmade = HostedError;
 
-    fn client(&self, policy: Policy) -> Result<Option<H>, Unkept> {
+    fn client(&self, policy: Policy) -> Result<Option<H>, HostedError> {
         match (self.client)(policy) {
-            Err(Unkept::Deadline) => Ok(None),
+            Err(HostedError::Deadline) => Ok(None),
             made => made.map(Some),
         }
     }
@@ -63,7 +63,7 @@ impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> HttpPeer for Hosted<'_, C> {
 /// says, and answers what failed, a line for each, or
 /// [`CONFORMS`](super::CONFORMS).
 pub async fn egress_conformance<H: Http>(
-    client: impl Fn(Policy) -> Result<H, Unkept>,
+    client: impl Fn(Policy) -> Result<H, HostedError>,
     service: &str,
     reads: HeaderBytes,
 ) -> String {
@@ -76,8 +76,12 @@ pub async fn egress_conformance<H: Http>(
         .outward(Outward::NamesUnchecked)
         .special_use_looked_up();
     let mut wrong: Vec<String> = [
-        ("the standard policy", Policy::STANDARD, Unkept::Names),
-        ("special-use names looked up", looked_up, Unkept::SpecialUse),
+        ("the standard policy", Policy::STANDARD, HostedError::Names),
+        (
+            "special-use names looked up",
+            looked_up,
+            HostedError::SpecialUse,
+        ),
     ]
     .into_iter()
     .filter(|(_, policy, unkept)| (hosted.client)(policy.clone()).err() != Some(*unkept))
@@ -119,7 +123,7 @@ pub async fn egress_conformance<H: Http>(
 /// the piece that passes the most that is read, and is given up on where its
 /// service stops halfway.
 pub async fn streamed_conformance<H: StreamedHttp>(
-    client: impl Fn(Policy) -> Result<H, Unkept>,
+    client: impl Fn(Policy) -> Result<H, HostedError>,
     service: &str,
     reads: HeaderBytes,
 ) -> String {
@@ -143,7 +147,7 @@ impl<H: StreamedHttp> Http for Gathered<H> {
 /// What a whole body does not show of `client`'s streamed ones, a line for
 /// each that is wrong.
 async fn arriving<H: StreamedHttp>(
-    client: &impl Fn(Policy) -> Result<H, Unkept>,
+    client: &impl Fn(Policy) -> Result<H, HostedError>,
     service: &str,
 ) -> Vec<String> {
     let policy = Policy::STANDARD

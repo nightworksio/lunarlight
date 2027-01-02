@@ -30,7 +30,7 @@ use lunarlight_socket::{
 
 use super::Egress;
 use crate::failed::unopened;
-use crate::outward::{self, Inward, Names};
+use crate::outward::{self, InwardError, Names};
 use crate::policy::{Outward, Policy, SpecialUse};
 use crate::resolver::Resolver;
 
@@ -49,10 +49,10 @@ impl<C, R: Resolver> Egress<C, R> {
     ///
     /// # Errors
     ///
-    /// Where the policy does not let it be made, as [`Inward`] says.
-    pub async fn dialing(&self, mut dial: Dial) -> Result<Dial, Inward> {
+    /// Where the policy does not let it be made, as [`InwardError`] says.
+    pub async fn dialing(&self, mut dial: Dial) -> Result<Dial, InwardError> {
         if let Some(refusal) = dial.misdirects() {
-            return Err(Inward::Misdirected(refusal));
+            return Err(InwardError::Misdirected(refusal));
         }
         // Before anything is looked up: a host that is not listed is not
         // asked about.
@@ -130,9 +130,9 @@ impl<C, R: Timer> Egress<C, R> {
 
 /// That nothing was sent to `place`, for the reason `why`: a misdirected
 /// secret's refusal is kept for the caller that asks the error for it.
-pub(super) fn unsent(place: &SecretText, why: Inward) -> SocketError {
+pub(super) fn unsent(place: &SecretText, why: InwardError) -> SocketError {
     match why {
-        Inward::Misdirected(refusal) => SocketError::misdirecting(place, refusal),
+        InwardError::Misdirected(refusal) => SocketError::misdirecting(place, refusal),
         why => SocketError::new(why.unanswered(), place, why),
     }
 }
@@ -159,8 +159,8 @@ impl<C, R: Resolver> Egress<C, R> {
     ///
     /// # Errors
     ///
-    /// Where the policy does not let it be sent, as [`Inward`] says.
-    pub async fn opening(&self, handshake: Handshake) -> Result<Handshake, Inward> {
+    /// Where the policy does not let it be sent, as [`InwardError`] says.
+    pub async fn opening(&self, handshake: Handshake) -> Result<Handshake, InwardError> {
         let url = handshake.web().map_err(unplaced)?;
         let request = Request {
             headers: handshake.headers.clone(),
@@ -178,7 +178,7 @@ impl<C, R: Resolver> Egress<C, R> {
         .at_web(&judged.url)
         .map_err(unplaced)?;
         if handshake.exposes_secret() {
-            return Err(Inward::Cleartext);
+            return Err(InwardError::Cleartext);
         }
         Ok(handshake)
     }
@@ -187,10 +187,10 @@ impl<C, R: Resolver> Egress<C, R> {
 /// Why a handshake is refused whose URL no socket is opened to: one that
 /// names a user is refused as a request's URL is, and any other names no
 /// host a socket reaches.
-const fn unplaced(why: NotASocket) -> Inward {
+const fn unplaced(why: NotASocket) -> InwardError {
     match why {
-        NotASocket::User => Inward::Addressed,
-        _ => Inward::Nameless,
+        NotASocket::User => InwardError::Addressed,
+        _ => InwardError::Nameless,
     }
 }
 

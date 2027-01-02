@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use lunarlight_egress::{Egress, Origins, Outward, Policy, Timed, Timeout, Unkept};
+use lunarlight_egress::{Egress, HostedError, Origins, Outward, Policy, Timed, Timeout};
 use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
 use lunarlight_testkit::{FakeResolver, ScriptedHttp, StoppedClock, StoppedTimer};
 
@@ -133,7 +133,10 @@ fn a_hosted_client_keeps_a_deadline_where_it_has_a_timer() {
     let answer = timer.ran(egress.send(get(FIRST))).unwrap();
     assert_eq!(http.finish(), Ok(()));
     assert_eq!(answer.unwrap_err().reason(), SAID);
-    assert_eq!(Egress::hosted(&http, hosted).err(), Some(Unkept::Deadline));
+    assert_eq!(
+        Egress::hosted(&http, hosted).err(),
+        Some(HostedError::Deadline)
+    );
 }
 
 /// How much a client's own future holds while it waits, as one that speaks

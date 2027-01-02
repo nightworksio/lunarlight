@@ -49,12 +49,12 @@ refusal!(
     /// A dial the policy does not let be made: why, and never the address
     /// its host stands for.
     Inward = "Lunarlight\\Egress\\Inward" extends runtime_exception "\\RuntimeException",
-    told outward::Inward, reason InwardKind, with {
+    told outward::InwardError, reason InwardKind, with {
         /// The bound secret the dial would have taken where it may not go,
         /// and the host, or `null` for every other reason.
         pub fn misdirected(&self) -> Option<Misdirected> {
             match &self.refusal {
-                Some(outward::Inward::Misdirected(refused)) => {
+                Some(outward::InwardError::Misdirected(refused)) => {
                     Some(Misdirected::of(refused.clone()))
                 }
                 _ => None,
@@ -66,7 +66,7 @@ refusal!(
 impl Inward {
     /// The crate's refusal `why`, to be thrown, with `previous` before it:
     /// what a lookup threw.
-    pub(super) fn after(why: outward::Inward, previous: Option<Zval>) -> PhpException {
+    pub(super) fn after(why: outward::InwardError, previous: Option<Zval>) -> PhpException {
         let unknown = why.kind();
         Self::made(why)
             .map(|made| Made { previous, ..made }.thrown())

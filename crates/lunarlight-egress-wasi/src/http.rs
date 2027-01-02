@@ -3,7 +3,7 @@
 use std::future::ready;
 use std::time::Duration;
 
-use lunarlight_egress::{Egress, Failed, NoResolver, Policy, Timeout, Unkept};
+use lunarlight_egress::{Egress, Failed, HostedError, NoResolver, Policy, Timeout};
 use lunarlight_http::{
     BodyPieces, Headers, Http, HttpError, Method, Request, Response, ShownHeaders, Streamed,
     StreamedHttp, UnansweredKind,
@@ -43,9 +43,9 @@ pub struct WasiHttp {
 ///
 /// # Errors
 ///
-/// When the policy asks what the host cannot keep, as [`Unkept`] says. The
+/// When the policy asks what the host cannot keep, as [`HostedError`] says. The
 /// standard policy does, because it has names checked.
-pub fn client(policy: Policy) -> Result<Egress<WasiHttp, NoResolver>, Unkept> {
+pub fn client(policy: Policy) -> Result<Egress<WasiHttp, NoResolver>, HostedError> {
     let http = WasiHttp {
         connect: policy.connect.get(),
         idle: policy.idle.get(),

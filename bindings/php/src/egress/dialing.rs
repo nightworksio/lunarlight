@@ -106,7 +106,7 @@ pub(super) fn dialing(
         failed: RefCell::new(None),
     });
     let egress = Egress::new((), Names(handed.at()), policy);
-    let judged = at_once(egress.dialing(dial), outward::Inward::Nowhere);
+    let judged = at_once(egress.dialing(dial), outward::InwardError::Nowhere);
     if let Some(failed) = handed.value().failed.take() {
         return Err(failed);
     }

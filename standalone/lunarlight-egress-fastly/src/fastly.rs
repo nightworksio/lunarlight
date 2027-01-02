@@ -9,7 +9,7 @@ use fastly::backend::BackendCreationError;
 use fastly::http::request::SendErrorCause;
 use fastly::http::{HeaderName, HeaderValue};
 use fastly::{Backend, Body};
-use lunarlight_egress::{Egress, Failed, NoResolver, Policy, Timeout, Unkept};
+use lunarlight_egress::{Egress, Failed, HostedError, NoResolver, Policy, Timeout};
 use lunarlight_http::{
     BodyPieces, Headers, Http, HttpError, Method, Request, Response, ShownHeaders, Streamed,
     StreamedHttp, UnansweredKind,
@@ -42,9 +42,9 @@ pub struct FastlyHttp {
 ///
 /// # Errors
 ///
-/// When the policy asks what Fastly cannot keep, as [`Unkept`] says. The
+/// When the policy asks what Fastly cannot keep, as [`HostedError`] says. The
 /// standard policy does, because it has names checked.
-pub fn client(policy: Policy) -> Result<Egress<FastlyHttp, NoResolver>, Unkept> {
+pub fn client(policy: Policy) -> Result<Egress<FastlyHttp, NoResolver>, HostedError> {
     let http = FastlyHttp {
         limits: Limits::of(&policy),
         total: policy.total.map(Timeout::get),

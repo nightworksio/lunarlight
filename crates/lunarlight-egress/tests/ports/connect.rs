@@ -4,7 +4,7 @@ use std::pin::pin;
 use std::task::Poll;
 use std::time::Duration;
 
-use lunarlight_egress::outward::Inward;
+use lunarlight_egress::outward::InwardError;
 use lunarlight_egress::{Egress, Hosts, Outward, Policy};
 use lunarlight_http::{UnansweredKind, UnconnectedKind};
 use lunarlight_port::poll_once;
@@ -38,7 +38,7 @@ fn password() -> SecretText {
 }
 
 /// What `policy` makes of `dial`, with names looked up through `resolver`.
-fn judged(policy: Policy, resolver: &FakeResolver, dial: Dial) -> Result<Dial, Inward> {
+fn judged(policy: Policy, resolver: &FakeResolver, dial: Dial) -> Result<Dial, InwardError> {
     answered(Egress::new((), resolver, policy).dialing(dial)).unwrap()
 }
 
@@ -75,18 +75,18 @@ fn a_dial_is_judged_by_the_rules_a_request_is() {
     let local = Dial::plain("printer.local", 25).unwrap();
     assert_eq!(
         judged(Policy::STANDARD, &resolver, local.clone()),
-        Err(Inward::SpecialUse("local"))
+        Err(InwardError::SpecialUse("local"))
     );
     let here = Dial::plain("localhost", 25).unwrap();
     let looked_up = Policy::STANDARD.special_use_looked_up();
     assert!(matches!(
         judged(looked_up, &resolver, here),
-        Err(Inward::Internal(_))
+        Err(InwardError::Internal(_))
     ));
     let listed = Policy::STANDARD.only(Hosts::new(["other.out-there"]).unwrap());
     assert_eq!(
         judged(listed, &resolver, plain()),
-        Err(Inward::Unlisted(MAIL.to_owned()))
+        Err(InwardError::Unlisted(MAIL.to_owned()))
     );
     assert_eq!(resolver.asked(), Vec::<String>::new(), "nobody was asked");
     let unresolved = FakeResolver::default().failing(MAIL, "no answer");
@@ -110,7 +110,7 @@ fn a_dial_of_a_special_use_name_is_refused_where_names_go_unchecked() {
     for dial in [printer(), held(printer(), &[OUT_V4])] {
         assert_eq!(
             judged(policy.clone(), &resolver, dial),
-            Err(Inward::SpecialUse("local"))
+            Err(InwardError::SpecialUse("local"))
         );
     }
     assert_eq!(resolver.asked(), Vec::<String>::new());
@@ -122,11 +122,11 @@ fn a_dial_held_to_addresses_already_is_judged_by_them() {
     let kept = judged(Policy::STANDARD, &resolver, held(plain(), &[OUT_V4]));
     assert_eq!(kept, Ok(held(plain(), &[OUT_V4])));
     let inward = judged(Policy::STANDARD, &resolver, held(plain(), &["192.168.0.1"]));
-    assert!(matches!(inward, Err(Inward::Internal(_))));
+    assert!(matches!(inward, Err(InwardError::Internal(_))));
     let other = held(Dial::plain(OUT_V4, 25).unwrap(), &[OUT_V6]);
     assert_eq!(
         judged(Policy::STANDARD, &resolver, other),
-        Err(Inward::Nowhere)
+        Err(InwardError::Nowhere)
     );
     let unchecked = Policy::STANDARD.outward(Outward::NamesUnchecked);
     let kept = judged(unchecked.clone(), &resolver, held(plain(), &[OUT_V4]));
@@ -187,7 +187,7 @@ fn opened(
     policy: Policy,
     resolver: &FakeResolver,
     handshake: Handshake,
-) -> Result<Handshake, Inward> {
+) -> Result<Handshake, InwardError> {
     answered(Egress::new((), resolver, policy).opening(handshake)).unwrap()
 }
 
@@ -216,19 +216,19 @@ fn a_handshake_is_judged_as_a_request_to_its_web_url_and_spelled_back() {
         "ws://api.out-there/"
     );
     for (url, why) in [
-        ("https://api.out-there/", Inward::Nameless),
-        ("wss://user@api.out-there/", Inward::Addressed),
-        ("wss://localhost./", Inward::SpecialUse("localhost")),
+        ("https://api.out-there/", InwardError::Nameless),
+        ("wss://user@api.out-there/", InwardError::Addressed),
+        ("wss://localhost./", InwardError::SpecialUse("localhost")),
         // A browser reads each of these as a URL of `api.out-there`, and
         // no adapter opens a socket to it: each is refused as the adapters
         // read it, so nothing is judged that is not opened.
         (
             "wss://api.out-there\\@elsewhere.example/",
-            Inward::Addressed,
+            InwardError::Addressed,
         ),
-        ("wss:///api.out-there/", Inward::Nameless),
-        ("wss://api.out-there/a b", Inward::Nameless),
-        ("wss://api.out-there:/", Inward::Nameless),
+        ("wss:///api.out-there/", InwardError::Nameless),
+        ("wss://api.out-there/a b", InwardError::Nameless),
+        ("wss://api.out-there:/", InwardError::Nameless),
     ] {
         let refused = opened(Policy::STANDARD, &resolver, Handshake::new(url));
         assert_eq!(refused, Err(why), "{url}");
@@ -242,7 +242,7 @@ fn a_socket_that_is_not_secured_carries_no_secret_unless_it_allows_cleartext() {
         .header("authorization", SecretText::secret(Secret::new("tok")));
     assert_eq!(
         opened(Policy::STANDARD, &resolver, signed.clone()),
-        Err(Inward::Cleartext)
+        Err(InwardError::Cleartext)
     );
     assert!(opened(Policy::STANDARD, &resolver, signed.cleartext_allowed()).is_ok());
     let secured = Handshake::new("wss://api.out-there/")
@@ -283,8 +283,8 @@ fn bound(hosts: &[&str]) -> Secret<String> {
 
 /// The kind, the secret and the host of a refusal for a bound secret, which
 /// shows no value.
-fn misdirected(refused: Option<Inward>) -> (&'static str, String, String) {
-    let Some(Inward::Misdirected(refused)) = refused else {
+fn misdirected(refused: Option<InwardError>) -> (&'static str, String, String) {
+    let Some(InwardError::Misdirected(refused)) = refused else {
         panic!("not refused for its secret: {refused:?}");
     };
     assert!(!format!("{refused} {refused:?}").contains("tok-4f9a"));
@@ -416,7 +416,7 @@ fn a_dial_to_the_hosts_own_address_is_refused_and_never_made() {
     ] {
         assert_eq!(
             judged(policy, &resolver, written.clone()),
-            Err(Inward::Own(ip(OUT_V4)))
+            Err(InwardError::Own(ip(OUT_V4)))
         );
     }
     let kept = held(plain(), &[OUT_V4]);
@@ -426,7 +426,7 @@ fn a_dial_to_the_hosts_own_address_is_refused_and_never_made() {
             &resolver,
             kept
         ),
-        Err(Inward::Own(ip(OUT_V4)))
+        Err(InwardError::Own(ip(OUT_V4)))
     );
     // Where nothing is looked up, a name is not known to lead here.
     assert_eq!(

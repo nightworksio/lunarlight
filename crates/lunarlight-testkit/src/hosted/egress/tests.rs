@@ -89,7 +89,7 @@ impl Http for Refusing {
 
 /// What the suite says of a host that refuses each policy it cannot keep as
 /// `refused` says, and every request.
-fn refusing(refused: impl Fn(&Policy) -> Option<Unkept>) -> String {
+fn refusing(refused: impl Fn(&Policy) -> Option<HostedError>) -> String {
     let client = |policy: Policy| refused(&policy).map_or(Ok(Refusing), Err);
     let Poll::Ready(said) = poll_once(egress_conformance(client, SERVICE, HeaderBytes::Latin1))
     else {
@@ -99,11 +99,11 @@ fn refusing(refused: impl Fn(&Policy) -> Option<Unkept>) -> String {
 }
 
 /// What a host that checks no name refuses of a policy.
-fn unchecking(policy: &Policy) -> Option<Unkept> {
+fn unchecking(policy: &Policy) -> Option<HostedError> {
     match policy.outward {
-        Outward::Only => Some(Unkept::Names),
+        Outward::Only => Some(HostedError::Names),
         Outward::NamesUnchecked if *policy != Policy::STANDARD.outward(policy.outward) => {
-            Some(Unkept::SpecialUse)
+            Some(HostedError::SpecialUse)
         }
         _ => None,
     }
@@ -118,17 +118,17 @@ fn a_host_that_refuses_what_it_cannot_keep_is_told_nothing_of_it() {
 
 #[test]
 fn a_host_that_has_no_timer_is_held_to_every_case_but_the_deadline_s() {
-    let without = |unkept: Unkept| {
+    let without = |unkept: HostedError| {
         refusing(|policy| {
             let deadline = policy.deadline.map(|_| unkept);
             deadline.or_else(|| unchecking(policy))
         })
     };
     let case = "a request is given up on at its deadline";
-    assert!(!without(Unkept::Deadline).contains(case));
-    let proxied = without(Unkept::Proxy);
+    assert!(!without(HostedError::Deadline).contains(case));
+    let proxied = without(HostedError::Proxy);
     assert!(
-        proxied.contains(&format!("- {case}: {}", Unkept::Proxy)),
+        proxied.contains(&format!("- {case}: {}", HostedError::Proxy)),
         "{proxied}"
     );
 }
@@ -138,12 +138,12 @@ fn a_client_that_cannot_be_made_is_told() {
     let said = refusing(|policy| {
         let internal = policy.outward == Outward::InternalAllowed;
         internal
-            .then_some(Unkept::Roots)
+            .then_some(HostedError::Roots)
             .or_else(|| unchecking(policy))
     });
     let held = format!(
         "a request held to an address: {}, not refused",
-        Unkept::Roots
+        HostedError::Roots
     );
     assert_eq!(said.lines().last(), Some(held.as_str()), "{said}");
 }
@@ -156,7 +156,7 @@ impl StreamedHttp for Unlike {
 
 /// What the suite of streamed bodies says of a client that answers as
 /// `made` does.
-fn streamed<H: StreamedHttp>(made: impl Fn(Policy) -> Result<H, Unkept>) -> Vec<String> {
+fn streamed<H: StreamedHttp>(made: impl Fn(Policy) -> Result<H, HostedError>) -> Vec<String> {
     let said = poll_once(streamed_conformance(made, SERVICE, HeaderBytes::Latin1));
     let Poll::Ready(said) = said else {
         panic!("the suite waited for a host that answers at once");
@@ -258,10 +258,10 @@ fn a_stream_that_never_begins_handed_over_nothing_and_says_how_it_ended() {
 fn a_streamed_client_that_cannot_be_made_is_an_answer() {
     let said = streamed(|policy| {
         if policy.idle == BRIEF && policy.total.is_some() {
-            Err(Unkept::Roots)
+            Err(HostedError::Roots)
         } else {
             Ok(Unlike)
         }
     });
-    assert_eq!(said.last(), Some(&Unkept::Roots.to_string()));
+    assert_eq!(said.last(), Some(&HostedError::Roots.to_string()));
 }

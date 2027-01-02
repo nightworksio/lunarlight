@@ -145,7 +145,7 @@ mod runner {
     use std::time::Duration;
 
     use lunarlight_clock::Timer as _;
-    use lunarlight_egress::outward::{Inward, internal_ranges};
+    use lunarlight_egress::outward::{InwardError, internal_ranges};
     use lunarlight_egress::{
         Admits, Egress, Hosts, Login, OneLabel, Outward, Pin, Policy, Proxy, SpecialUse, Timeout,
         Tunnels,
@@ -451,10 +451,10 @@ mod runner {
 
     /// Why the policy refuses a connection, as a vector writes it, which
     /// shows no value and names the secret `bound` names.
-    fn refused(why: &Inward, bound: Option<&Binding>) -> Json {
+    fn refused(why: &InwardError, bound: Option<&Binding>) -> Json {
         assert!(!format!("{why} {why:?}").contains("tok-4f9a"), "{why}");
         match why {
-            Inward::Misdirected(refused) => {
+            InwardError::Misdirected(refused) => {
                 let named = bound.map(|bound| bound.name.as_str());
                 assert_eq!(refused.secret(), named, "{why}");
                 json!({ "error": why.kind(), "reason": refused.kind() })
@@ -490,7 +490,7 @@ mod runner {
                 json!({ "ok": { "host": dial.host(), "addresses": shown(dial.addresses) } })
             }
             Err(why) => {
-                let early = matches!(why, Inward::Misdirected(_));
+                let early = matches!(why, InwardError::Misdirected(_));
                 assert!(!early || names.asked().is_empty(), "{:?}", names.asked());
                 refused(&why, given.bound.as_ref())
             }
@@ -517,7 +517,7 @@ mod runner {
                 "addresses": shown(sent.addresses),
             } }),
             Err(why) => {
-                let early = matches!(why, Inward::Misdirected(_));
+                let early = matches!(why, InwardError::Misdirected(_));
                 assert!(!early || names.asked().is_empty(), "{:?}", names.asked());
                 refused(&why, given.bound.as_ref())
             }

@@ -9,7 +9,7 @@ fn calling(url: &str) -> Request {
 
 #[test]
 fn each_refusal_says_why_and_whether_asking_again_may_help() {
-    let failed = Inward::Unresolved(Unresolved::new("no answer"));
+    let failed = InwardError::Unresolved(Unresolved::new("no answer"));
     assert_eq!(failed.unanswered(), UnansweredKind::Unconnected);
     assert_eq!(failed.kind(), "unresolved");
     assert_eq!(
@@ -22,42 +22,42 @@ fn each_refusal_says_why_and_whether_asking_again_may_help() {
     );
     for (why, kind, said) in [
         (
-            Inward::Nameless,
+            InwardError::Nameless,
             "nameless",
             "it is not a web address with a host",
         ),
         (
-            Inward::Addressed,
+            InwardError::Addressed,
             "addressed",
             "it names a user, and a credential goes in a header",
         ),
         (
-            Inward::Nowhere,
+            InwardError::Nowhere,
             "nowhere",
             "its host stands for no address that may be reached",
         ),
         (
-            Inward::Internal(IpAddr::from([10, 0, 0, 5])),
+            InwardError::Internal(IpAddr::from([10, 0, 0, 5])),
             "internal",
             "its host stands for an address that is not on the internet",
         ),
         (
-            Inward::SpecialUse("local"),
+            InwardError::SpecialUse("local"),
             "special_use",
             "its host is a special-use name, which leads nowhere on the internet",
         ),
         (
-            Inward::OneLabel,
+            InwardError::OneLabel,
             "one_label",
             "its host is a name of one label, which no host on the internet has",
         ),
         (
-            Inward::Unlisted("cdn.example".to_owned()),
+            InwardError::Unlisted("cdn.example".to_owned()),
             "unlisted",
             "its host is not one the policy lists",
         ),
         (
-            Inward::Own(IpAddr::from([192, 88, 99, 10])),
+            InwardError::Own(IpAddr::from([192, 88, 99, 10])),
             "own",
             "its host stands for an address of this host's own",
         ),
@@ -78,7 +78,7 @@ fn a_misdirected_secret_is_said_in_the_secret_s_own_message() {
         lunarlight_secret::Secret::named("API_KEY", "tok-4f9a");
     let key = key.only_to(["api.example"]).unwrap();
     let refused = key.misdirected(Some("evil.example"), true).unwrap();
-    let why = Inward::Misdirected(refused.clone());
+    let why = InwardError::Misdirected(refused.clone());
     let own = lunarlight_said::Says::said(&refused).json();
     assert_eq!(why.to_string(), refused.to_string());
     assert_eq!(
@@ -93,13 +93,13 @@ fn a_request_judged_as_written_is_refused_for_an_internal_host_and_held_to_nothi
     for url in ["http://127.1/", "http://0xa9fea9fe/", "http://[::1]/"] {
         let refused = written(calling(url), &OneLabel::NONE);
         assert!(
-            matches!(refused, Err(Inward::Internal(_))),
+            matches!(refused, Err(InwardError::Internal(_))),
             "{url}: {refused:?}"
         );
     }
     assert_eq!(
         written(calling("ftp://api.out-there/"), &OneLabel::NONE),
-        Err(Inward::Nameless)
+        Err(InwardError::Nameless)
     );
     for (url, spelled) in [
         ("https://192.88.99.10/x", "https://192.88.99.10/x"),
@@ -135,7 +135,7 @@ fn a_special_use_name_is_refused_as_written() {
     ] {
         assert_eq!(
             written(calling(url), &OneLabel::NONE),
-            Err(Inward::SpecialUse(listed)),
+            Err(InwardError::SpecialUse(listed)),
             "{url}"
         );
     }
@@ -145,7 +145,7 @@ fn a_special_use_name_is_refused_as_written() {
 /// taken, and only those names are.
 #[test]
 fn the_names_of_this_machine_are_its_address_wherever_names_are_looked_up() {
-    let here = Err(Inward::Internal(IpAddr::V4(Ipv4Addr::LOCALHOST)));
+    let here = Err(InwardError::Internal(IpAddr::V4(Ipv4Addr::LOCALHOST)));
     for name in [
         "localhost",
         "LocalHost",
@@ -156,7 +156,7 @@ fn the_names_of_this_machine_are_its_address_wherever_names_are_looked_up() {
         assert_eq!(named(name, SpecialUse::LookedUp), here, "{name}");
         assert_eq!(
             named(name, SpecialUse::Refused),
-            Err(Inward::SpecialUse("localhost")),
+            Err(InwardError::SpecialUse("localhost")),
             "{name}"
         );
     }
@@ -182,16 +182,16 @@ fn an_address_of_the_hosts_own_is_refused_however_it_is_reached() {
     assert_eq!(elsewhere(&policy, "api.out-there", None), Ok(()));
     assert_eq!(
         elsewhere(&policy, "api.out-there", Some(&[other, own])),
-        Err(Inward::Own(own))
+        Err(InwardError::Own(own))
     );
     assert_eq!(
         elsewhere(&policy, "192.88.99.10", None),
-        Err(Inward::Own(own))
+        Err(InwardError::Own(own))
     );
     let mapped = "[::ffff:c058:630a]";
     assert!(matches!(
         elsewhere(&policy, mapped, None),
-        Err(Inward::Own(_))
+        Err(InwardError::Own(_))
     ));
     assert_eq!(
         elsewhere(&Policy::STANDARD, "192.88.99.10", Some(&[own])),
@@ -206,7 +206,7 @@ fn an_address_of_the_hosts_own_is_refused_however_it_is_reached() {
 fn a_name_of_one_label_is_refused_unless_it_is_named() {
     for name in ["db", "db.", "notlocalhost", "localhost-a"] {
         for special in SpecialUse::ALL {
-            assert_eq!(named(name, special), Err(Inward::OneLabel), "{name}");
+            assert_eq!(named(name, special), Err(InwardError::OneLabel), "{name}");
         }
     }
     let let_in = OneLabel::new(["db", "localhost"]).unwrap();
@@ -215,11 +215,11 @@ fn a_name_of_one_label_is_refused_unless_it_is_named() {
     }
     assert_eq!(
         written(calling("http://redis/"), &let_in),
-        Err(Inward::OneLabel)
+        Err(InwardError::OneLabel)
     );
     assert_eq!(
         written(calling("http://app.localhost/"), &let_in),
-        Err(Inward::SpecialUse("localhost"))
+        Err(InwardError::SpecialUse("localhost"))
     );
 }
 
@@ -228,21 +228,27 @@ fn a_refusal_printed_for_debugging_withholds_what_its_message_withholds() {
     let internal: IpAddr = "10.1.2.3".parse().unwrap();
     let own: IpAddr = "192.168.7.7".parse().unwrap();
     for (inward, shown) in [
-        (Inward::Internal(internal), "Internal([REDACTED])"),
-        (Inward::Own(own), "Own([REDACTED])"),
+        (InwardError::Internal(internal), "Internal([REDACTED])"),
+        (InwardError::Own(own), "Own([REDACTED])"),
         (
-            Inward::Unlisted("db.corp.example".to_owned()),
+            InwardError::Unlisted("db.corp.example".to_owned()),
             "Unlisted([REDACTED])",
         ),
-        (Inward::Nameless, "Nameless"),
-        (Inward::Addressed, "Addressed"),
-        (Inward::Nowhere, "Nowhere"),
-        (Inward::OneLabel, "OneLabel"),
-        (Inward::Cleartext, "Cleartext"),
-        (Inward::SpecialUse("internal"), "SpecialUse(\"internal\")"),
+        (InwardError::Nameless, "Nameless"),
+        (InwardError::Addressed, "Addressed"),
+        (InwardError::Nowhere, "Nowhere"),
+        (InwardError::OneLabel, "OneLabel"),
+        (InwardError::Cleartext, "Cleartext"),
+        (
+            InwardError::SpecialUse("internal"),
+            "SpecialUse(\"internal\")",
+        ),
     ] {
         assert_eq!(format!("{inward:?}"), shown);
     }
-    let failed = format!("{:?}", Inward::Unresolved(Unresolved::new("no answer")));
+    let failed = format!(
+        "{:?}",
+        InwardError::Unresolved(Unresolved::new("no answer"))
+    );
     assert!(failed.starts_with("Unresolved("), "{failed}");
 }

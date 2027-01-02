@@ -97,7 +97,7 @@ fn a_destination_s_origin_is_the_one_every_origin_is_compared_by() {
         assert!(
             matches!(
                 Destination::of(&SecretText::plain(refused)),
-                Err(Inward::Nameless)
+                Err(InwardError::Nameless)
             ),
             "{refused}"
         );
@@ -123,7 +123,7 @@ fn a_host_with_an_empty_label_names_no_host() {
         assert!(
             matches!(
                 Destination::of(&SecretText::plain(refused)),
-                Err(Inward::Nameless)
+                Err(InwardError::Nameless)
             ),
             "{refused}"
         );

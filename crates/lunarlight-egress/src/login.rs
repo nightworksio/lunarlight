@@ -28,7 +28,7 @@ const PROXY_AUTHORIZATION: &str = "proxy-authorization";
 /// are is one whose application chose that.
 ///
 /// ```
-/// use lunarlight_egress::{Admits, Login, Refused, Tunnels};
+/// use lunarlight_egress::{Admits, Login, TunnelError, Tunnels};
 /// use lunarlight_secret::Secret;
 ///
 /// let user = Secret::new("Aladdin".to_owned());
@@ -38,7 +38,7 @@ const PROXY_AUTHORIZATION: &str = "proxy-authorization";
 ///
 /// let asked = "CONNECT api.example:443 HTTP/1.1\r\nHost: api.example\r\n";
 /// let unknown = tunnels.read(format!("{asked}\r\n").as_bytes());
-/// assert_eq!(unknown, Err(Refused::Login));
+/// assert_eq!(unknown, Err(TunnelError::Login));
 ///
 /// let login = "Proxy-Authorization: Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ==\r\n";
 /// let known = tunnels.read(format!("{asked}{login}\r\n").as_bytes());
@@ -108,20 +108,20 @@ impl Login {
     ///
     /// # Errors
     ///
-    /// [`NotALogin`] where no client could send it, or where it asks for too
+    /// [`LoginError`] where no client could send it, or where it asks for too
     /// little: an empty user or password is a setting that was not filled
     /// in, and would let in whoever leaves it empty too.
-    pub fn new(user: Secret<String>, password: Secret<String>) -> Result<Self, NotALogin> {
+    pub fn new(user: Secret<String>, password: Secret<String>) -> Result<Self, LoginError> {
         let controlled =
             |text: &Secret<String>| text.expose().chars().any(|c| c.is_ascii_control());
         if user.expose().is_empty() {
-            Err(NotALogin::NoUser)
+            Err(LoginError::NoUser)
         } else if password.expose().is_empty() {
-            Err(NotALogin::NoPassword)
+            Err(LoginError::NoPassword)
         } else if user.expose().contains(':') {
-            Err(NotALogin::Colon)
+            Err(LoginError::Colon)
         } else if controlled(&user) || controlled(&password) {
-            Err(NotALogin::Control)
+            Err(LoginError::Control)
         } else {
             Ok(Self { user, password })
         }
@@ -139,7 +139,7 @@ impl Login {
 /// Why a user and a password are no [`Login`]. It holds nothing of either.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum NotALogin {
+pub enum LoginError {
     /// The user is empty.
     NoUser,
     /// The password is empty.
@@ -152,7 +152,7 @@ pub enum NotALogin {
     Control,
 }
 
-impl NotALogin {
+impl LoginError {
     /// The kind of the error, in `snake_case`: the word a caller matches
     /// on, whatever the message is worded as.
     #[must_use]
@@ -181,9 +181,9 @@ impl NotALogin {
     }
 }
 
-lunarlight_said::says!(NotALogin);
+lunarlight_said::says!(LoginError);
 
-impl std::error::Error for NotALogin {}
+impl std::error::Error for LoginError {}
 
 #[cfg(test)]
 mod tests;

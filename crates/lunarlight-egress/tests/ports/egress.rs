@@ -4,7 +4,7 @@ use std::pin::pin;
 use std::task::Poll;
 use std::time::Duration;
 
-use lunarlight_egress::{Egress, Hosts, NoResolver, Outward, Pin, Policy, Unkept};
+use lunarlight_egress::{Egress, HostedError, Hosts, NoResolver, Outward, Pin, Policy};
 use lunarlight_http::{Headers, Http, Method, Request, Response, UnansweredKind, UnconnectedKind};
 use lunarlight_port::poll_once;
 use lunarlight_secret::{Secret, SecretText};
@@ -538,7 +538,7 @@ fn the_names_of_this_machine_are_refused_unasked_where_special_use_names_are_loo
 fn a_hosted_client_refuses_to_look_special_use_names_up_where_names_go_unchecked() {
     let looked_up = Policy::STANDARD.special_use_looked_up();
     let refused = Egress::hosted((), looked_up.clone().outward(Outward::NamesUnchecked)).err();
-    assert_eq!(refused, Some(Unkept::SpecialUse));
+    assert_eq!(refused, Some(HostedError::SpecialUse));
     assert!(Egress::hosted((), looked_up.outward(Outward::InternalAllowed)).is_ok());
 }
 
