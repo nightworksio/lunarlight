@@ -40,7 +40,7 @@ source = "bc7ec46f4d109235"
 
 [kind.too_long]
 message = "de tekst is te lang om als URL te worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "1e4bf198399bca16"
 
 [explained.what]
@@ -75,5 +75,5 @@ source = "ef7a6b931754a005"
 
 [explained.todo.too_long]
 message = "Maak de URL korter: een lange tekst hoort in de body van een verzoek, niet in de URL."
-state = "draft"
+state = "reviewed"
 source = "8f9b5330549fd20a"
