@@ -251,7 +251,7 @@ impl<'d, 't> Index<'d, 't> {
         if self.places.len() >= self.limits.most_schemas() {
             let past = Kind::TooLarge {
                 what: Bound::Schemas,
-                limit: self.limits.most_schemas(),
+                most: self.limits.most_schemas(),
             };
             return Err(self.error(past, document, &pointer, None));
         }
