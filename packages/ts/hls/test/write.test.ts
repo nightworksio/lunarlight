@@ -84,7 +84,7 @@ test('a rewrite is held to the bytes it was read within', () => {
         '#EXTM3U\n#EXTINF:1,\naa\n#EXTINF:1,\naa\n',
     );
     const tight = thrown(() => read(text, within(length + 1)).rewrite(() => 'aa'));
-    expect([tight.kind, tight.limit, tight.line, tight.at]).toEqual([
+    expect([tight.kind, tight.most, tight.line, tight.at]).toEqual([
         'too_large',
         length + 1,
         5,

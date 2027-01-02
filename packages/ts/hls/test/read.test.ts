@@ -474,7 +474,7 @@ test('a playlist is read within its limits', () => {
     const short = thrown(() =>
         read(text, new Options({ limits: exact.bytes(utf8(text).length - 1) })),
     );
-    expect([short.kind, short.limit, short.at, short.message]).toEqual([
+    expect([short.kind, short.most, short.at, short.message]).toEqual([
         'too_large',
         23,
         23,
@@ -483,7 +483,7 @@ test('a playlist is read within its limits', () => {
     const few = thrown(() =>
         read(text, new Options({ limits: new Limits().bytes(100).lines(2).expanded(0) })),
     );
-    expect([few.kind, few.limit, few.line, few.at]).toEqual(['too_many_lines', 2, 3, 19]);
+    expect([few.kind, few.most, few.line, few.at]).toEqual(['too_many_lines', 2, 3, 19]);
     const large = new Uint8Array([...utf8('#EXTM3U\n# '), 0xff]);
     expect(refused(large, new Options({ limits: new Limits().bytes(5) }))).toEqual([
         'too_large',
@@ -498,7 +498,7 @@ test('what variables add is held to its limit', () => {
     const enough = new Options({ limits: new Limits().expanded(8) });
     expect(read(text, enough).addresses[0]?.reference).toBe('12341234');
     const error = thrown(() => read(text, new Options({ limits: new Limits().expanded(7) })));
-    expect([error.kind, error.limit, error.line, error.at]).toEqual(['too_expanded', 7, 4, 55]);
+    expect([error.kind, error.most, error.line, error.at]).toEqual(['too_expanded', 7, 4, 55]);
 });
 
 test('a playlist never shows what it says', () => {

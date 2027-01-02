@@ -89,7 +89,7 @@ test('each kind says what it means and its limit, and never what the playlist sa
     for (const [kind, limit, words] of limited) {
         expect(says(kind as 'too_large', limit)).toBe(words);
         const error = new PlaylistError(kind as 'too_large', bytes, 8, limit);
-        expect([error.name, error.kind, error.limit, error.at, error.line, error.message]).toEqual([
+        expect([error.name, error.kind, error.most, error.at, error.line, error.message]).toEqual([
             'PlaylistError',
             kind,
             limit,
@@ -104,7 +104,7 @@ test('each kind says what it means and its limit, and never what the playlist sa
             id: 'lines.on_line',
             arguments: { line: error.line, fault: { id: `hls.kind.${kind}`, arguments: {} } },
         });
-        expect([error.limit, error.message]).toEqual([undefined, `line 2: ${says(kind)}`]);
+        expect([error.most, error.message]).toEqual([undefined, `line 2: ${says(kind)}`]);
     }
     expect(KINDS).toHaveLength(23);
 });

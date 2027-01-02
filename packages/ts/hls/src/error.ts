@@ -36,7 +36,7 @@ export type Kind =
  * What each kind says, with the limit it passed where it has one, in the order the Rust crate
  * declares them.
  */
-const SAID: Readonly<Record<Kind, (limit: number) => Message>> = {
+const SAID: Readonly<Record<Kind, (most: number) => Message>> = {
     too_large: messages.kindTooLarge,
     too_many_lines: messages.kindTooManyLines,
     too_expanded: messages.kindTooExpanded,
@@ -66,8 +66,8 @@ const SAID: Readonly<Record<Kind, (limit: number) => Message>> = {
 export const KINDS: readonly Kind[] = Object.keys(SAID) as Kind[];
 
 /** What `kind` says without where, with `limit` the limit it passed, where it has one. */
-export function says(kind: Kind, limit = 0): string {
-    return SAID[kind](limit).english;
+export function says(kind: Kind, most = 0): string {
+    return SAID[kind](most).english;
 }
 
 /**
@@ -81,15 +81,15 @@ export function says(kind: Kind, limit = 0): string {
 export class PlaylistError extends Refusal<Kind> implements Says {
     override readonly name = 'PlaylistError';
     /** The limit passed, for `too_large`, `too_many_lines` and `too_expanded`. */
-    readonly limit: number | undefined;
+    readonly most: number | undefined;
     /** What it says, in no language. */
     readonly said: Said;
 
     /** @internal */
-    constructor(kind: Kind, bytes: Uint8Array, at: number, limit?: number) {
-        const fault = SAID[kind](limit ?? 0);
+    constructor(kind: Kind, bytes: Uint8Array, at: number, most?: number) {
+        const fault = SAID[kind](most ?? 0);
         super(kind, fault.english, bytes, at, 'newline');
-        this.limit = limit;
+        this.most = most;
         this.said = onLine(this.line, fault).said;
     }
 }

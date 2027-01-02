@@ -6,36 +6,36 @@
 import * as said from '@nightworksio/lunarlight-said';
 
 /** A playlist is a text file in the form HLS that lists the parts of a stream of video or sound. */
-export function kindTooLarge(limit: number | bigint): said.Message {
+export function kindTooLarge(most: number | bigint): said.Message {
     const given = [
-        said.publicly('limit', said.whole(limit)),
+        said.publicly('most', said.whole(most)),
     ];
-    if (String(limit) === '1') {
-        return new said.Message('hls.kind.too_large', `the playlist is longer than ${limit} byte`, given);
+    if (String(most) === '1') {
+        return new said.Message('hls.kind.too_large', `the playlist is longer than ${most} byte`, given);
     }
-    return new said.Message('hls.kind.too_large', `the playlist is longer than ${limit} bytes`, given);
+    return new said.Message('hls.kind.too_large', `the playlist is longer than ${most} bytes`, given);
 }
 
 /** A playlist is a text file in the form HLS that lists the parts of a stream of video or sound. */
-export function kindTooManyLines(limit: number | bigint): said.Message {
+export function kindTooManyLines(most: number | bigint): said.Message {
     const given = [
-        said.publicly('limit', said.whole(limit)),
+        said.publicly('most', said.whole(most)),
     ];
-    if (String(limit) === '1') {
-        return new said.Message('hls.kind.too_many_lines', `the playlist has more than ${limit} line`, given);
+    if (String(most) === '1') {
+        return new said.Message('hls.kind.too_many_lines', `the playlist has more than ${most} line`, given);
     }
-    return new said.Message('hls.kind.too_many_lines', `the playlist has more than ${limit} lines`, given);
+    return new said.Message('hls.kind.too_many_lines', `the playlist has more than ${most} lines`, given);
 }
 
 /** A playlist is a text file in the form HLS that lists the parts of a stream of video or sound. A variable is a name in the playlist that stands for a text. */
-export function kindTooExpanded(limit: number | bigint): said.Message {
+export function kindTooExpanded(most: number | bigint): said.Message {
     const given = [
-        said.publicly('limit', said.whole(limit)),
+        said.publicly('most', said.whole(most)),
     ];
-    if (String(limit) === '1') {
-        return new said.Message('hls.kind.too_expanded', `the playlist's variables add more than ${limit} byte to it`, given);
+    if (String(most) === '1') {
+        return new said.Message('hls.kind.too_expanded', `the playlist's variables add more than ${most} byte to it`, given);
     }
-    return new said.Message('hls.kind.too_expanded', `the playlist's variables add more than ${limit} bytes to it`, given);
+    return new said.Message('hls.kind.too_expanded', `the playlist's variables add more than ${most} bytes to it`, given);
 }
 
 /** A playlist is a text file in the form HLS that lists the parts of a stream of video or sound. UTF-8 is the name of an encoding. */
