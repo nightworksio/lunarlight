@@ -491,7 +491,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // the marker key taken as a Secret or a text, and any other shape refused. Raised near 2,500 for
     // a known value read escaped, and near 8,700 for a value followed past its line: a string, a
     // here-document, a list, an anchor and a command glued to it, as a shell and YAML read them.
-    redact: 33_500,
+    // Raised near 500 for a gate that reads UTF-16, quoted-printable and what is broken over lines.
+    redact: 34_300,
     // A message with its arguments, the JSON it leaves as, and how English writes a number, a length
     // of time, a size and a list; a text in quotes and a count with its unit are `shared`'.
     // Raised for what was said with each text in it held, and with no value. Raised for a length
