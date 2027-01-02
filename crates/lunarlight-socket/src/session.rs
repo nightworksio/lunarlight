@@ -269,6 +269,9 @@ impl Session {
     /// Says that the connection took `count` bytes of what is
     /// [`unwritten`](Self::unwritten). A frame is wiped once it is all written.
     ///
+    /// A `count` past the end of that frame is its end: the connection was
+    /// handed no byte of the next, which is written from its first.
+    ///
     /// # Errors
     ///
     /// Where it took none, as then it takes nothing more.
