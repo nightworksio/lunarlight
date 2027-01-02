@@ -5,7 +5,7 @@
 //! check holds the events that are read back to them one for one, so what
 //! is written and what is asked of it cannot come apart.
 
-use super::{LONGEST_KEY, Scalar, spell};
+use super::{MOST_KEY_CHARS, Scalar, spell};
 use crate::{Kind, Options};
 
 /// A value an edit writes: a scalar, or a sequence or a mapping of values.
@@ -165,13 +165,13 @@ pub(super) fn pieces<'v>(path: &[&'v str], value: &Tree<'v>) -> Vec<Piece<'v>> {
 /// Refuses `pieces` where one of them is written as what no reader takes,
 /// which would be refused as a fault of the caller's text once it is read
 /// back: a key that is written, in a collection in brackets where `flow`
-/// says so, in more than [`LONGEST_KEY`] characters, as [`Kind::LongKey`],
+/// says so, in more than [`MOST_KEY_CHARS`] characters, as [`Kind::LongKey`],
 /// and as [`Kind::Tag`] a tag that is none, or any where `options` take no
 /// tags.
 pub(super) fn sound(pieces: &[Piece<'_>], flow: bool, options: &Options) -> Result<(), Kind> {
     let long = |name: &str| {
         let written = spell::key(name, flow, options.quoting);
-        written.chars().count() > LONGEST_KEY
+        written.chars().count() > MOST_KEY_CHARS
     };
     for piece in pieces {
         match piece {

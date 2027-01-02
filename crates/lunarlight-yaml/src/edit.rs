@@ -393,7 +393,7 @@ fn inner<'v>(pieces: &[Piece<'v>]) -> Vec<Piece<'v>> {
 /// The most characters a key an edit writes is written in, its quotes among
 /// them. A reader takes a key on one line for one only where it is no
 /// longer, as YAML lets it, and reads a longer one as no YAML.
-pub(crate) const LONGEST_KEY: usize = 1024;
+pub(crate) const MOST_KEY_CHARS: usize = 1024;
 
 /// How far a mapping made on the way is indented within the one it is in,
 /// where the text has no block mapping within another to say.

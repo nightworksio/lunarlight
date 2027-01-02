@@ -612,8 +612,8 @@ fn a_key_longer_than_a_reader_takes_on_its_line_is_refused_before_it_is_written(
         put(text, path, Scalar::Integer(1), options).map_err(|error| error.reason())
     };
     let core = Options::new();
-    let longest = "k".repeat(LONGEST_KEY);
-    let longer = "k".repeat(LONGEST_KEY + 1);
+    let longest = "k".repeat(MOST_KEY_CHARS);
+    let longer = "k".repeat(MOST_KEY_CHARS + 1);
     // As long as a reader takes on its line, the key is written and read
     // back; one character more, and the edit is refused.
     assert_eq!(
@@ -630,20 +630,20 @@ fn a_key_longer_than_a_reader_takes_on_its_line_is_refused_before_it_is_written(
         Err(Kind::LongKey)
     );
     // Its quotes count: an indicator first makes the key quoted.
-    let quoted = format!("-{}", "k".repeat(LONGEST_KEY - 3));
+    let quoted = format!("-{}", "k".repeat(MOST_KEY_CHARS - 3));
     assert_eq!(
         put_at("a: 1\n", &[quoted.as_str()], &core),
         Ok(format!("a: 1\n'{quoted}': 1\n"))
     );
-    let past = format!("-{}", "k".repeat(LONGEST_KEY - 2));
+    let past = format!("-{}", "k".repeat(MOST_KEY_CHARS - 2));
     assert_eq!(
         put_at("a: 1\n", &[past.as_str()], &core),
         Err(Kind::LongKey)
     );
     // So do the quotes a key is given for the readers the options name: a
     // number to YAML 1.1 is text to the core schema.
-    let number = format!("1{}", "_1".repeat((LONGEST_KEY - 2) / 2));
-    assert_eq!(number.len(), LONGEST_KEY - 1);
+    let number = format!("1{}", "_1".repeat((MOST_KEY_CHARS - 2) / 2));
+    assert_eq!(number.len(), MOST_KEY_CHARS - 1);
     assert!(put_at("a: 1\n", &[number.as_str()], &core).is_ok());
     let yaml11 = Options::new().quoting(Quoting::Yaml11);
     assert_eq!(

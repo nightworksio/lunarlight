@@ -50,7 +50,7 @@ fn a_value_shows_its_kind_and_not_what_it_says() {
 #[test]
 fn a_key_is_held_to_its_length_as_it_is_written_where_it_goes() {
     let options = Options::new();
-    let plain = format!("a,{}", "k".repeat(LONGEST_KEY - 2));
+    let plain = format!("a,{}", "k".repeat(MOST_KEY_CHARS - 2));
     let keys = |name| pieces(&[name], &Scalar::Null.into());
     assert_eq!(sound(&keys(&plain), false, &options), Ok(()));
     assert_eq!(sound(&keys(&plain), true, &options), Err(Kind::LongKey));
