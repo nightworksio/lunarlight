@@ -44,10 +44,6 @@ impl Shown for Step {
             Self::Break(unanswered) => format!("a socket that is {}", unanswered.name()),
         }
     }
-
-    fn ends(&self) -> bool {
-        matches!(self, Self::Silence | Self::Receive(Received::Closed(_), _))
-    }
 }
 
 /// A [`WebSocket`] that answers as a test scripted, in order, and keeps what

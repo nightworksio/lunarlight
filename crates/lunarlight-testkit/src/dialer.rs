@@ -43,10 +43,6 @@ impl Shown for Step {
             Self::Closed => "a connection the other side closed".to_owned(),
         }
     }
-
-    fn ends(&self) -> bool {
-        matches!(self, Self::Closed | Self::Answer(_, Arrival::Never))
-    }
 }
 
 /// A [`Stream`] that answers as a test scripted, in order, and keeps what

@@ -76,19 +76,15 @@ pub(crate) trait Shown {
     /// The step in a few words, its secrets as they were written in the
     /// script, which a test writes as plain text.
     fn shown(&self) -> String;
-
-    /// Whether the conversation ends with it once it is read into: a silence,
-    /// or the other side's close.
-    fn ends(&self) -> bool;
 }
 
 impl<S: Shown> Steps<S> {
-    /// The steps not taken, as they are shown. The end of the conversation,
-    /// read into, is not a step left.
+    /// The steps not taken, as they are shown. None is left once the end of
+    /// the conversation was read into, a silence or the other side's close:
+    /// nothing takes that step, so it stays the next one.
     pub(crate) fn unused(&self) -> Vec<String> {
-        let ended = |step: &&S| self.ended && step.ends();
-        let left = self.left.iter().take_while(|step| !ended(step));
-        left.map(Shown::shown).collect()
+        let left = (!self.ended).then_some(&self.left);
+        left.into_iter().flatten().map(Shown::shown).collect()
     }
 }
 
