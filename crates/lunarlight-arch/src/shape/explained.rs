@@ -87,6 +87,7 @@ pub(super) fn findings(
         package,
         row,
         items,
+        ..
     } in crates
     {
         let short = package.name.strip_prefix(prefix).unwrap_or(&package.name);
