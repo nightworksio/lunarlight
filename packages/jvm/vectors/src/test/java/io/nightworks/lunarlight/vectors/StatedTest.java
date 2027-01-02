@@ -180,6 +180,7 @@ class StatedTest {
             tracer.begin("second", SpanKind.INTERNAL).close();
             assertEquals(1, tracer.pending());
             assertEquals(1, tracer.counts().dropped());
+            assertFalse(tracer.due(), "none has waited yet");
             clock.now = clock.now.plusSeconds(3);
             assertTrue(tracer.due());
             String body = new String(tracer.take().body(), StandardCharsets.UTF_8);
