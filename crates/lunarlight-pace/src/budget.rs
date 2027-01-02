@@ -18,6 +18,7 @@ use crate::messages;
 /// assert_eq!(budget.requests, Some(200));
 /// ```
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Budget {
     /// How many requests may be let through. A request counts once it is
     /// let through, whether or not anything answers it: one that went out
