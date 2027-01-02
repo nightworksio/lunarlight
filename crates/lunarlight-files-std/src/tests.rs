@@ -112,12 +112,12 @@ pub(crate) fn other_names_are_listed(
 ) {
     std::fs::write(directory.join("a"), "x").unwrap();
     let files = StdFiles::new(directory);
-    let passing = files.clone().with_no_text(NoText::PassedOver);
+    let passing = files.clone().no_text(NoText::PassedOver);
     let named = [Entry::new("a", EntryKind::File)];
     assert_eq!(list(&passing, 2).unwrap().unwrap(), named);
     // What is passed over was read, and is held to the bound.
     assert_eq!(list(&passing, 1), Err(FilesError::too_many(Place::Root, 1)));
-    let telling = files.with_no_text(NoText::Told);
+    let telling = files.no_text(NoText::Told);
     let shown = Entry::no_text("caf\u{fffd}", EntryKind::File);
     let [first] = named;
     assert_eq!(list(&telling, 2).unwrap().unwrap(), [first, shown]);
