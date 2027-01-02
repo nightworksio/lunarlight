@@ -21,6 +21,7 @@ use lunarlight_forge::MOST_FILE_PATH;
 /// Its `Debug` counts the keys and shows none: a session is kept under its
 /// own token as often as not, so a key is no safer to print than a value.
 #[derive(Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Listing {
     /// Each key longer than the prefix that holds a value, and its value.
     pub pairs: Vec<Pair>,
