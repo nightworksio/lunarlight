@@ -303,7 +303,7 @@ fn signed_in(
     held: &Ports,
     address: &str,
     password: &str,
-) -> Result<Started, SignInRefusal> {
+) -> Result<Started, SignInError> {
     let sessions = Sessions::new();
     let none = HeaderMap::new();
     let ports = ports(book, held);
@@ -390,7 +390,7 @@ fn a_password_reset_while_another_request_is_judged_is_the_one_that_is_kept() {
         &current,
         &theirs,
     );
-    assert_eq!(run(changed).unwrap_err(), SignInRefusal::Credentials);
+    assert_eq!(run(changed).unwrap_err(), SignInError::Credentials);
     assert!(kept());
     // Nor does a link that was asked for under it.
     book.change("u0", |account| account.hash = Some(hashed(CHEAP, GOOD)));
@@ -398,7 +398,7 @@ fn a_password_reset_while_another_request_is_judged_is_the_one_that_is_kept() {
     let resetting = Beside::keeping(&book, &reset);
     let with = ports(&resetting, &held);
     let set = run(passwords.reset(&with, &told, &sessions, &token, &theirs));
-    assert_eq!(set, Err(SignInRefusal::NoToken));
+    assert_eq!(set, Err(SignInError::NoToken));
     assert!(kept());
     assert_eq!(told.sent(), Vec::<Notice>::new(), "nothing was changed");
     // Nor does the hash a sign-in makes again of the old one.
@@ -466,7 +466,7 @@ fn an_address_that_has_an_account_answers_the_same_and_its_holder_is_told() {
     assert!(signed_in(&passwords(), &book, &held, ADA, GOOD).is_ok());
     assert_eq!(
         signed_in(&passwords(), &book, &held, ADA, "another password").unwrap_err(),
-        SignInRefusal::Credentials
+        SignInError::Credentials
     );
     assert_eq!(sender.sent(), [Notice::Taken { to: ADA.into() }]);
 }
@@ -489,7 +489,7 @@ fn a_password_is_hashed_whether_its_address_has_an_account_or_not() {
         let sender = Recorded::new();
         assert_eq!(
             run(unmade.register(&ports(&book, &held), &sender, address, &secret(GOOD), None)),
-            Err(SignInRefusal::Setting {
+            Err(SignInError::Setting {
                 what: "password's hashing"
             })
         );
@@ -515,7 +515,7 @@ fn an_address_is_one_to_254_bytes_once_it_is_trimmed() {
         let expected = if taken {
             Ok(())
         } else {
-            Err(SignInRefusal::Address)
+            Err(SignInError::Address)
         };
         assert_eq!(
             run(passwords().register(&ports(&book, &held), &sender, address, &secret(GOOD), None)),
@@ -538,13 +538,13 @@ fn an_address_is_one_to_254_bytes_once_it_is_trimmed() {
 fn a_password_is_held_to_its_fewest_characters_and_its_most_bytes() {
     let bounded = passwords().lengths(8, 16);
     let cases = [
-        ("1234567", Err(SignInRefusal::PasswordShort)),
+        ("1234567", Err(SignInError::PasswordShort)),
         ("12345678", Ok(())),
         // Seven characters of two bytes each are seven, and eight are eight.
-        ("ééééééé", Err(SignInRefusal::PasswordShort)),
+        ("ééééééé", Err(SignInError::PasswordShort)),
         ("éééééééé", Ok(())),
         ("1234567890123456", Ok(())),
-        ("12345678901234567", Err(SignInRefusal::PasswordLong)),
+        ("12345678901234567", Err(SignInError::PasswordLong)),
     ];
     for (password, expected) in cases {
         let (book, held) = fresh();
@@ -566,10 +566,10 @@ fn a_password_is_eight_characters_to_1024_bytes_unless_the_application_says() {
     assert_eq!((FEWEST_PASSWORD_CHARS, MOST_PASSWORD_BYTES), (8, 1024));
     assert_eq!(Passwords::default(), Passwords::new());
     for (length, expected) in [
-        (7, Err(SignInRefusal::PasswordShort)),
+        (7, Err(SignInError::PasswordShort)),
         (8, Ok(())),
         (1024, Ok(())),
-        (1025, Err(SignInRefusal::PasswordLong)),
+        (1025, Err(SignInError::PasswordLong)),
     ] {
         let (book, held) = fresh();
         let sender = Recorded::new();
@@ -606,7 +606,7 @@ fn a_hash_that_cannot_be_made_is_refused_by_what_stops_it() {
             &secret(&"p".repeat(73)),
             None
         )),
-        Err(SignInRefusal::PasswordLong)
+        Err(SignInError::PasswordLong)
     );
     // A cost below the floor is the application's to mend.
     let floored = Passwords::new().hashing(CHEAP);
@@ -618,7 +618,7 @@ fn a_hash_that_cannot_be_made_is_refused_by_what_stops_it() {
             &secret(GOOD),
             None
         )),
-        Err(SignInRefusal::Setting {
+        Err(SignInError::Setting {
             what: "password's hashing"
         })
     );
@@ -635,7 +635,7 @@ fn a_hash_that_cannot_be_made_is_refused_by_what_stops_it() {
             &secret(GOOD),
             None
         )),
-        Err(SignInRefusal::Unrandom)
+        Err(SignInError::Unrandom)
     );
     assert_eq!(book.len(), 1);
 }
@@ -648,15 +648,15 @@ fn accounts_that_do_not_answer_are_their_own_refusal() {
     book.unread.store(true, SeqCst);
     assert_eq!(
         signed_in(&passwords(), &book, &held, ADA, GOOD).unwrap_err(),
-        SignInRefusal::Accounts
+        SignInError::Accounts
     );
     assert_eq!(
         run(passwords().forgot(&ports(&book, &held), &sender, ADA, None)),
-        Err(SignInRefusal::Accounts)
+        Err(SignInError::Accounts)
     );
     assert_eq!(
         run(passwords().verification(&ports(&book, &held), &sender, "u0")),
-        Err(SignInRefusal::Accounts)
+        Err(SignInError::Accounts)
     );
     book.unread.store(false, SeqCst);
     book.unwritten.store(true, SeqCst);
@@ -668,7 +668,7 @@ fn accounts_that_do_not_answer_are_their_own_refusal() {
             &secret(GOOD),
             None
         )),
-        Err(SignInRefusal::Accounts)
+        Err(SignInError::Accounts)
     );
     assert_eq!(sender.sent(), Vec::<Notice>::new());
     assert_eq!(Unkept.to_string(), "the accounts did not answer");

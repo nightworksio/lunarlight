@@ -34,7 +34,7 @@ fn a_record_is_put_where_nothing_is_and_never_over_another() {
     run(put(&kv, &key, "{}".to_owned())).unwrap();
     assert_eq!(
         run(put(&kv, &key, "{}".to_owned())),
-        Err(SignInRefusal::Unrandom)
+        Err(SignInError::Unrandom)
     );
     assert_eq!(run(read(&kv, &key)).unwrap().unwrap().value, b"{}");
     assert!(
@@ -68,7 +68,7 @@ fn a_record_is_removed_whatever_it_holds_and_none_is_nothing_to_remove() {
 fn a_store_that_does_not_answer_is_refused_by_its_side() {
     let kv = FakeKv::default();
     let key = Place::new("auth", "session").of_token("t");
-    let unavailable = SignInRefusal::Store {
+    let unavailable = SignInError::Store {
         failed: lunarlight_store::FailedKind::Unavailable,
     };
     kv.fail_next(StoreError::unavailable("down"));

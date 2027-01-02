@@ -6,7 +6,7 @@ use lunarlight_locale::Tag;
 use crate::account::{Account, Accounts, Unkept, unkept};
 use crate::notice::Notice;
 use crate::outbox::Outbox;
-use crate::refused::SignInRefusal;
+use crate::refused::SignInError;
 
 /// Where a person is sent a notice, and the language it is worded in.
 ///
@@ -123,11 +123,11 @@ impl<A: Accounts> Contacts for AccountContacts<A> {
 ///
 /// # Errors
 ///
-/// [`SignInRefusal::Accounts`] where they did not answer.
+/// [`SignInError::Accounts`] where they did not answer.
 pub(crate) async fn reached<A: Contacts + ?Sized>(
     contacts: &A,
     subject: &str,
-) -> Result<Option<Contact>, SignInRefusal> {
+) -> Result<Option<Contact>, SignInError> {
     contacts.contact(subject).await.map_err(unkept)
 }
 

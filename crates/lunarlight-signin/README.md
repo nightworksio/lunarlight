@@ -128,7 +128,7 @@ assert_eq!(session.ok_or("a session is kept")?.subject(), "account-7");
 - `AccessKey::granted`: the scopes a route asks of a key. One that
   lacks a scope is `403`, with the challenge of RFC 6750 that names what
   is asked for.
-- `SignInRefusal`: every refusal, its own kind with its own status,
+- `SignInError`: every refusal, its own kind with its own status,
   its sentence, the component's reason for the log, its challenge where
   a bearer token was asked for, its `Retry-After` where waiting helps,
   and what to tell the person.
@@ -331,7 +331,7 @@ form without.
 
 A cookie holds 4,096 bytes with its name and its attributes, and a browser
 lets go of a longer one with no word of it. One that would be longer is
-refused as `SignInRefusal::Overfull`, and nobody is told that they are
+refused as `SignInError::Overfull`, and nobody is told that they are
 signed in.
 
 To replace the key, name the old one with `CookieKeys::sealed_before` for

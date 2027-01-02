@@ -27,7 +27,7 @@ const MAIL: &str = "ada@example.test";
 const STEP: u64 = 60_000_000;
 
 /// A store that failed or was too busy, as a refusal.
-const DOWN: SignInRefusal = SignInRefusal::Store {
+const DOWN: SignInError = SignInError::Store {
     failed: FailedKind::Unavailable,
 };
 
@@ -119,7 +119,7 @@ impl Desk {
         typed(code.expose())
     }
 
-    fn begin(&self, browser: &HeaderMap, subject: &str) -> Result<SignInStep, SignInRefusal> {
+    fn begin(&self, browser: &HeaderMap, subject: &str) -> Result<SignInStep, SignInError> {
         let proving = run(self.sessions.proving(&*self.held.kv, subject))?;
         run(self.factor.begin(&self.ports(), browser, &proving.held()))
     }
@@ -136,16 +136,16 @@ impl Desk {
         &self,
         browser: &HeaderMap,
         code: &Secret<String>,
-    ) -> Result<FactorHeld, SignInRefusal> {
+    ) -> Result<FactorHeld, SignInError> {
         run(self.factor.answer(&self.ports(), browser, code))
     }
 
-    fn recover(&self, browser: &HeaderMap, code: &str) -> Result<FactorHeld, SignInRefusal> {
+    fn recover(&self, browser: &HeaderMap, code: &str) -> Result<FactorHeld, SignInError> {
         let code = typed(code);
         run(self.factor.recover(&self.ports(), browser, &code))
     }
 
-    fn waiting(&self, browser: &HeaderMap) -> Result<String, SignInRefusal> {
+    fn waiting(&self, browser: &HeaderMap) -> Result<String, SignInError> {
         let (kv, clock) = (&*self.held.kv, &self.held.clock);
         run(self.factor.waiting(kv, clock, browser))
     }
@@ -204,10 +204,7 @@ fn a_half_sign_in_is_no_session_and_opens_nothing_but_its_step() {
     assert_eq!(loaded(&desk.held, &browser), Ok(None));
     // Its token handed over as a session's id names none either.
     let as_session = headers(&[("cookie", format!("__Host-session={id}").as_str())]);
-    assert_eq!(
-        loaded(&desk.held, &as_session),
-        Err(SignInRefusal::NoSession)
-    );
+    assert_eq!(loaded(&desk.held, &as_session), Err(SignInError::NoSession));
     assert_eq!(desk.waiting(&browser).as_deref(), Ok(ADA));
 }
 
@@ -231,7 +228,7 @@ fn a_code_that_holds_begins_a_session_under_an_id_of_its_own() {
     let held = desk.answer(&browser, &desk.code(&totp, 0)).unwrap();
     assert_eq!(held.started().session().subject(), ADA);
     assert_eq!(held.recovery_left(), RECOVERY_CODES);
-    assert_eq!(loaded(&desk.held, &old), Err(SignInRefusal::NoSession));
+    assert_eq!(loaded(&desk.held, &old), Err(SignInError::NoSession));
     let new = carrying(held.started().cookie());
     assert_eq!(loaded(&desk.held, &new).unwrap().unwrap().subject(), ADA);
     let ids = [half.cookie(), held.started().cookie()].map(|one| one.value().expose().clone());
@@ -253,10 +250,10 @@ fn a_code_that_holds_begins_a_session_under_an_id_of_its_own() {
     );
     assert_eq!(written(held.cleared()), set[1]);
     // The half sign-in is answered, and answers nothing again.
-    assert_eq!(desk.waiting(&browser), Err(SignInRefusal::NoFlow));
+    assert_eq!(desk.waiting(&browser), Err(SignInError::NoFlow));
     desk.held.later(30);
     let again = desk.answer(&browser, &desk.code(&totp, 0));
-    assert_eq!(again.unwrap_err(), SignInRefusal::NoFlow);
+    assert_eq!(again.unwrap_err(), SignInError::NoFlow);
 }
 
 #[test]
@@ -266,13 +263,13 @@ fn a_code_is_taken_once_and_none_of_a_step_before_it_after() {
     let first = typed(totp.code(STEP).unwrap().expose());
     let browser = desk.half();
     let refused = desk.answer(&browser, &first).unwrap_err();
-    assert_eq!(refused, SignInRefusal::SecondFactor);
+    assert_eq!(refused, SignInError::SecondFactor);
     let (now, next) = (desk.code(&totp, 0), desk.code(&totp, 1));
     desk.answer(&browser, &next).unwrap();
     let browser = desk.half();
     for spent in [&next, &now] {
         let refused = desk.answer(&browser, spent).unwrap_err();
-        assert_eq!(refused, SignInRefusal::SecondFactor);
+        assert_eq!(refused, SignInError::SecondFactor);
     }
     desk.held.later(60);
     assert!(desk.answer(&browser, &desk.code(&totp, 0)).is_ok());
@@ -284,10 +281,10 @@ fn a_wrong_code_leaves_the_half_sign_in_to_be_answered_again() {
     let browser = desk.half();
     for wrong in ["", "12345", "not a code", codes[0].as_str()] {
         let refused = desk.answer(&browser, &typed(wrong)).unwrap_err();
-        assert_eq!(refused, SignInRefusal::SecondFactor, "{wrong}");
+        assert_eq!(refused, SignInError::SecondFactor, "{wrong}");
     }
     let refused = desk.recover(&browser, desk.code(&totp, 0).expose());
-    assert_eq!(refused.unwrap_err(), SignInRefusal::SecondFactor);
+    assert_eq!(refused.unwrap_err(), SignInError::SecondFactor);
     // As an app shows it, in two groups.
     let code = desk.code(&totp, 0).expose().clone();
     let grouped = typed(&format!("{} {}", &code[..3], &code[3..]));
@@ -302,9 +299,9 @@ fn a_half_sign_in_ends_soon() {
     assert_eq!(desk.waiting(&browser).as_deref(), Ok(ADA));
     desk.held.later(1);
     let late = desk.answer(&browser, &desk.code(&totp, 0));
-    assert_eq!(late.unwrap_err(), SignInRefusal::FlowExpired);
-    assert_eq!(desk.waiting(&browser), Err(SignInRefusal::NoFlow));
-    assert_eq!(desk.waiting(&HeaderMap::new()), Err(SignInRefusal::NoFlow));
+    assert_eq!(late.unwrap_err(), SignInError::FlowExpired);
+    assert_eq!(desk.waiting(&browser), Err(SignInError::NoFlow));
+    assert_eq!(desk.waiting(&HeaderMap::new()), Err(SignInError::NoFlow));
 }
 
 #[test]
@@ -315,9 +312,9 @@ fn a_half_sign_in_is_ended_with_its_subject_s_sessions() {
     let same = desk.half();
     run(desk.sessions.end_all(&*desk.held.kv, &desk.held.clock, ADA)).unwrap();
     for browser in [&before, &same] {
-        assert_eq!(desk.waiting(browser), Err(SignInRefusal::NoFlow));
+        assert_eq!(desk.waiting(browser), Err(SignInError::NoFlow));
         let refused = desk.answer(browser, &desk.code(&totp, 0)).unwrap_err();
-        assert_eq!(refused, SignInRefusal::NoFlow);
+        assert_eq!(refused, SignInError::NoFlow);
     }
     // One begun after they were is not, though the second is the same.
     let after = desk.half();
@@ -350,7 +347,7 @@ fn a_session_whose_password_was_reset_while_its_code_was_judged_is_ended() {
     let (browser, code) = (desk.half(), typed(&codes[0]));
     let held = run(desk.factor.recover(&ports, &browser, &code)).unwrap();
     let found = loaded(&desk.held, &carrying(held.started().cookie()));
-    assert_eq!(found, Err(SignInRefusal::NoSession));
+    assert_eq!(found, Err(SignInError::NoSession));
 }
 
 #[test]
@@ -359,10 +356,10 @@ fn tries_are_counted_by_account_and_recovery_codes_apart() {
     // Each from a browser of its own.
     for _ in 0..5 {
         let refused = desk.answer(&desk.half(), &typed("no")).unwrap_err();
-        assert_eq!(refused, SignInRefusal::SecondFactor);
+        assert_eq!(refused, SignInError::SecondFactor);
     }
     let browser = desk.half();
-    let throttled = SignInRefusal::Throttled {
+    let throttled = SignInError::Throttled {
         wait: Some(Duration::from_mins(5)),
     };
     let right = desk.answer(&browser, &desk.code(&totp, 0));
@@ -371,7 +368,7 @@ fn tries_are_counted_by_account_and_recovery_codes_apart() {
     assert_eq!(held.recovery_left(), 9);
     for _ in 0..4 {
         let refused = desk.recover(&desk.half(), "no").unwrap_err();
-        assert_eq!(refused, SignInRefusal::SecondFactor);
+        assert_eq!(refused, SignInError::SecondFactor);
     }
     let refused = desk.recover(&desk.half(), &codes[1]).unwrap_err();
     assert_eq!(refused, throttled);
@@ -384,12 +381,12 @@ fn tries_are_counted_by_account_and_recovery_codes_apart() {
     assert!(desk.answer(&browser, &typed("no")).is_err());
     assert_eq!(
         desk.answer(&browser, &typed("no")).unwrap_err(),
-        SignInRefusal::Throttled { wait }
+        SignInError::Throttled { wait }
     );
     assert!(desk.recover(&browser, "no").is_err());
     assert_eq!(
         desk.recover(&browser, "no").unwrap_err(),
-        SignInRefusal::Throttled { wait }
+        SignInError::Throttled { wait }
     );
 }
 
@@ -406,10 +403,10 @@ fn a_hundred_wrong_codes_in_a_row_turn_the_app_off_until_a_recovery_code_holds()
     assert!(desk.recover(&browser, "no").is_err());
     assert!(!desk.kept().unwrap().app_off());
     let refused = desk.answer(&browser, &typed("no")).unwrap_err();
-    assert_eq!(refused, SignInRefusal::SecondFactor);
+    assert_eq!(refused, SignInError::SecondFactor);
     assert!(desk.kept().unwrap().app_off());
     let right = desk.answer(&browser, &desk.code(&totp, 0));
-    assert_eq!(right.unwrap_err(), SignInRefusal::Throttled { wait: None });
+    assert_eq!(right.unwrap_err(), SignInError::Throttled { wait: None });
     desk.recover(&browser, &codes[0]).unwrap();
     assert!(!desk.kept().unwrap().app_off());
     assert!(desk.answer(&desk.half(), &desk.code(&totp, 0)).is_ok());
@@ -435,7 +432,7 @@ fn a_recovery_code_signs_in_once() {
     assert_eq!(desk.kept().unwrap().recovery_left(), 9);
     let browser = desk.half();
     let again = desk.recover(&browser, &codes[3]).unwrap_err();
-    assert_eq!(again, SignInRefusal::SecondFactor);
+    assert_eq!(again, SignInError::SecondFactor);
     assert!(desk.recover(&browser, &codes[4].to_uppercase()).is_ok());
     // The app is the account's second factor still.
     let held = desk.answer(&desk.half(), &desk.code(&totp, 0)).unwrap();
@@ -449,7 +446,7 @@ fn of_requests_that_carry_one_code_one_is_let_in() {
     let code = desk.code(&totp, 0);
     assert!(desk.answer(&one, &code).is_ok());
     let refused = desk.answer(&other, &code).unwrap_err();
-    assert_eq!(refused, SignInRefusal::SecondFactor);
+    assert_eq!(refused, SignInError::SecondFactor);
 }
 
 #[test]
@@ -472,9 +469,9 @@ fn a_half_sign_in_of_an_account_whose_factor_was_turned_off_is_begun_again() {
     let owner = desk.session(ADA);
     run(desk.factor.turn_off(&desk.ports(), owner.session())).unwrap();
     let refused = desk.answer(&browser, &desk.code(&totp, 0)).unwrap_err();
-    assert_eq!(refused, SignInRefusal::NoFlow);
+    assert_eq!(refused, SignInError::NoFlow);
     let refused = desk.recover(&browser, &codes[0]).unwrap_err();
-    assert_eq!(refused, SignInRefusal::NoFlow);
+    assert_eq!(refused, SignInError::NoFlow);
     let step = desk.begin(&HeaderMap::new(), ADA).unwrap();
     assert!(matches!(step, SignInStep::SignedIn(_)));
 }
@@ -491,7 +488,7 @@ fn no_other_sign_in_passes_a_second_factor_by() {
     };
     let refused = start(&desk.sessions, ADA).unwrap_err();
     let what = "sign-in, which asks for no second factor";
-    assert_eq!(refused, SignInRefusal::Setting { what });
+    assert_eq!(refused, SignInError::Setting { what });
     assert_eq!(sessions_kept(&desk), before, "and no session is ended");
     assert!(start(&desk.sessions, "account-8").is_ok());
     // Sessions kept elsewhere are of another application.
@@ -510,7 +507,7 @@ fn a_sign_in_of_two_factors_elsewhere_is_let_past_where_the_application_says() {
     // with them.
     run(desk.sessions.end_all(&*desk.held.kv, &desk.held.clock, ADA)).unwrap();
     let found = loaded(&desk.held, &carrying(waive().cookie()));
-    assert_eq!(found, Err(SignInRefusal::NoSession));
+    assert_eq!(found, Err(SignInError::NoSession));
 }
 
 #[test]
@@ -533,7 +530,7 @@ fn a_first_factor_judged_before_a_reset_begins_nothing_that_stands_after_it() {
         panic!("Ada alone has a second factor");
     };
     let waiting = desk.waiting(&carrying(half.cookie()));
-    assert_eq!(waiting, Err(SignInRefusal::NoFlow));
+    assert_eq!(waiting, Err(SignInError::NoFlow));
     let found = loaded(&desk.held, &carrying(started.cookie()));
-    assert_eq!(found, Err(SignInRefusal::NoSession));
+    assert_eq!(found, Err(SignInError::NoSession));
 }

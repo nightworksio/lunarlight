@@ -6,7 +6,7 @@ use lunarlight_secret::Secret;
 use lunarlight_token::Hash;
 
 use crate::drawn::drawn_hex;
-use crate::refused::SignInRefusal;
+use crate::refused::SignInError;
 
 /// How many recovery codes an account is given at a time.
 pub const RECOVERY_CODES: usize = 10;
@@ -46,10 +46,10 @@ impl Recovery {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Unrandom`] where nothing could be drawn.
+    /// [`SignInError::Unrandom`] where nothing could be drawn.
     pub(super) fn drawn<R: Random + ?Sized>(
         random: &R,
-    ) -> Result<(RecoveryCodes, Self), SignInRefusal> {
+    ) -> Result<(RecoveryCodes, Self), SignInError> {
         let mut shown = Vec::new();
         let mut kept = Vec::new();
         for _ in 0..RECOVERY_CODES {
@@ -162,6 +162,6 @@ mod tests {
     #[test]
     fn no_codes_are_given_where_not_all_could_be_drawn() {
         let short = FakeRandom::of(vec![7; 139]);
-        assert_eq!(Recovery::drawn(&short).err(), Some(SignInRefusal::Unrandom));
+        assert_eq!(Recovery::drawn(&short).err(), Some(SignInError::Unrandom));
     }
 }

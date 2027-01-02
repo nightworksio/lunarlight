@@ -5,7 +5,7 @@ use std::convert::Infallible;
 use std::sync::Arc;
 
 use lunarlight_moth::{Extract, Holds, Incoming, Need, Wiring};
-use lunarlight_signin::{Csrf, SignInRefusal};
+use lunarlight_signin::{Csrf, SignInError};
 
 use crate::refused::AuthRefusal;
 use crate::session::Session;
@@ -177,7 +177,7 @@ fn checked<C: Holds<Csrf>>(
     )?;
     if Session::need().is_unasked(extensions) && !incoming.method().is_safe() {
         incoming.logger().error(UNNAMED);
-        return Err(SignInRefusal::CsrfToken.into());
+        return Err(SignInError::CsrfToken.into());
     }
     Ok(())
 }

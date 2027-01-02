@@ -7,22 +7,19 @@
 
 use lunarlight_oauth::BearerChallenge;
 
-use crate::refused::SignInRefusal;
+use crate::refused::SignInError;
 
 /// That `held`, the scopes of a key, have every one of `needs`.
 ///
 /// # Errors
 ///
-/// [`SignInRefusal::Scope`] where one is lacking.
-pub(crate) fn granted(
-    held: &[String],
-    needs: &'static [&'static str],
-) -> Result<(), SignInRefusal> {
+/// [`SignInError::Scope`] where one is lacking.
+pub(crate) fn granted(held: &[String], needs: &'static [&'static str]) -> Result<(), SignInError> {
     let has = |scope: &&str| held.iter().any(|one| one == scope);
     if needs.iter().all(has) {
         Ok(())
     } else {
-        Err(SignInRefusal::Scope { needs })
+        Err(SignInError::Scope { needs })
     }
 }
 
@@ -45,8 +42,8 @@ mod tests {
         assert_eq!(granted(&held, &["notes:write", "notes:read"]), Ok(()));
         assert_eq!(granted(&held, &[]), Ok(()));
         let needs: &'static [&'static str] = &["notes:read", "notes:delete"];
-        assert_eq!(granted(&held, needs), Err(SignInRefusal::Scope { needs }));
-        assert_eq!(granted(&[], needs), Err(SignInRefusal::Scope { needs }));
+        assert_eq!(granted(&held, needs), Err(SignInError::Scope { needs }));
+        assert_eq!(granted(&[], needs), Err(SignInError::Scope { needs }));
         // A scope is a word, and no pattern: one that begins another is
         // not the other.
         assert!(granted(&held, &["notes"]).is_err());

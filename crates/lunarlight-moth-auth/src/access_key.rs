@@ -11,7 +11,7 @@ use http::Extensions;
 use http::request::Parts;
 use lunarlight_clock::Clock;
 use lunarlight_moth::{Admission, Extract, Incoming, Need, Wiring, mark_admitted};
-use lunarlight_signin::{AccessKeys, SignInRefusal, is_scope};
+use lunarlight_signin::{AccessKeys, SignInError, is_scope};
 use lunarlight_store::{Current, Kv};
 
 use crate::app::Ports;
@@ -76,12 +76,12 @@ impl<S: Scopes> AccessKey<S> {
     /// it, as for an application that admits no access key.
     pub fn admitted(extensions: &Extensions) -> Result<Self, AuthRefusal> {
         let Some(Keyed(found)) = extensions.get::<Keyed>() else {
-            return Err(AuthRefusal(SignInRefusal::Setting { what: UNADMITTED }));
+            return Err(AuthRefusal(SignInError::Setting { what: UNADMITTED }));
         };
         let key = found.clone().map_err(|refused| match refused {
             // The admission does not know the route, whose scopes tell
             // whoever sent no key what to ask one with.
-            SignInRefusal::NoBearer { .. } => SignInRefusal::NoBearer { needs: S::SCOPES },
+            SignInError::NoBearer { .. } => SignInError::NoBearer { needs: S::SCOPES },
             refused => refused,
         })?;
         key.granted(S::SCOPES)?;
@@ -164,7 +164,7 @@ impl<S: Scopes> Asker for AccessKey<S> {
 /// What a request's access key was found to be, put beside the request by
 /// its admission.
 #[derive(Debug, Clone)]
-struct Keyed(Result<lunarlight_signin::AccessKey, SignInRefusal>);
+struct Keyed(Result<lunarlight_signin::AccessKey, SignInError>);
 
 /// The admission of access keys, of one type whatever its ports, as the
 /// admission of bearer tokens is.

@@ -11,7 +11,7 @@ use lunarlight_session::SessionKey;
 use lunarlight_store::{FailedKind, Kv, Stamped, Versionstamp};
 use lunarlight_token::Hash;
 
-use crate::refused::{SignInRefusal, stored};
+use crate::refused::{SignInError, stored};
 
 /// How many times a record is read again to remove it or to write it,
 /// where another request wrote it in between: a session touched by a
@@ -20,7 +20,7 @@ pub(crate) const MOST_TRIES: usize = 3;
 
 /// What a record that other requests wrote each of the [`MOST_TRIES`] is refused
 /// as: the store answers, and will take the write once they are done.
-pub(crate) const CONTENDED: SignInRefusal = SignInRefusal::Store {
+pub(crate) const CONTENDED: SignInError = SignInError::Store {
     failed: FailedKind::Unavailable,
 };
 
@@ -94,28 +94,28 @@ impl Place {
 ///
 /// # Errors
 ///
-/// [`SignInRefusal::Store`] where the store did not answer, and
-/// [`SignInRefusal::Unrandom`] where the key was taken.
+/// [`SignInError::Store`] where the store did not answer, and
+/// [`SignInError::Unrandom`] where the key was taken.
 pub(crate) async fn put<K: Kv + ?Sized>(
     kv: &K,
     key: &[String],
     value: String,
-) -> Result<Versionstamp, SignInRefusal> {
+) -> Result<Versionstamp, SignInError> {
     kv.set_if(key, value.into_bytes(), None)
         .await
         .map_err(|error| stored(&error))?
-        .ok_or(SignInRefusal::Unrandom)
+        .ok_or(SignInError::Unrandom)
 }
 
 /// The record at `key` and its versionstamp, where there is one.
 ///
 /// # Errors
 ///
-/// [`SignInRefusal::Store`] where the store did not answer.
+/// [`SignInError::Store`] where the store did not answer.
 pub(crate) async fn read<K: Kv + ?Sized>(
     kv: &K,
     key: &[String],
-) -> Result<Option<Stamped>, SignInRefusal> {
+) -> Result<Option<Stamped>, SignInError> {
     kv.get(key).await.map_err(|error| stored(&error))
 }
 
@@ -126,12 +126,12 @@ pub(crate) async fn read<K: Kv + ?Sized>(
 ///
 /// # Errors
 ///
-/// [`SignInRefusal::Store`] where the store did not answer.
+/// [`SignInError::Store`] where the store did not answer.
 #[cfg(any(feature = "oauth", feature = "passkey", feature = "password"))]
 pub(crate) async fn take<K: Kv + ?Sized>(
     kv: &K,
     key: &[String],
-) -> Result<Option<Vec<u8>>, SignInRefusal> {
+) -> Result<Option<Vec<u8>>, SignInError> {
     let Some(stamped) = read(kv, key).await? else {
         return Ok(None);
     };
@@ -144,8 +144,8 @@ pub(crate) async fn take<K: Kv + ?Sized>(
 ///
 /// # Errors
 ///
-/// [`SignInRefusal::Store`] where the store did not answer.
-pub(crate) async fn remove<K: Kv + ?Sized>(kv: &K, key: &[String]) -> Result<(), SignInRefusal> {
+/// [`SignInError::Store`] where the store did not answer.
+pub(crate) async fn remove<K: Kv + ?Sized>(kv: &K, key: &[String]) -> Result<(), SignInError> {
     // One written again by another request each time it was read is left:
     // what is there is one write newer, and opens as little as what was
     // read. Where somebody is told that it is gone, or it opens something
@@ -159,12 +159,12 @@ pub(crate) async fn remove<K: Kv + ?Sized>(kv: &K, key: &[String]) -> Result<(),
 ///
 /// # Errors
 ///
-/// [`SignInRefusal::Store`] where the store did not answer.
+/// [`SignInError::Store`] where the store did not answer.
 pub(crate) async fn removed_as<K: Kv + ?Sized>(
     kv: &K,
     key: &[String],
     stamp: Versionstamp,
-) -> Result<bool, SignInRefusal> {
+) -> Result<bool, SignInError> {
     kv.delete_if(key, stamp)
         .await
         .map_err(|error| stored(&error))
@@ -175,9 +175,9 @@ pub(crate) async fn removed_as<K: Kv + ?Sized>(
 ///
 /// # Errors
 ///
-/// [`SignInRefusal::Store`] where the store did not answer, or another
+/// [`SignInError::Store`] where the store did not answer, or another
 /// request wrote the record each time it was read.
-pub(crate) async fn gone<K: Kv + ?Sized>(kv: &K, key: &[String]) -> Result<(), SignInRefusal> {
+pub(crate) async fn gone<K: Kv + ?Sized>(kv: &K, key: &[String]) -> Result<(), SignInError> {
     if removed(kv, key).await? {
         Ok(())
     } else {
@@ -187,7 +187,7 @@ pub(crate) async fn gone<K: Kv + ?Sized>(kv: &K, key: &[String]) -> Result<(), S
 
 /// Whether nothing is kept at `key` any more, removed by this request or
 /// there no longer.
-async fn removed<K: Kv + ?Sized>(kv: &K, key: &[String]) -> Result<bool, SignInRefusal> {
+async fn removed<K: Kv + ?Sized>(kv: &K, key: &[String]) -> Result<bool, SignInError> {
     for _ in 0..MOST_TRIES {
         let Some(stamped) = read(kv, key).await? else {
             return Ok(true);
@@ -203,13 +203,13 @@ async fn removed<K: Kv + ?Sized>(kv: &K, key: &[String]) -> Result<bool, SignInR
 ///
 /// # Errors
 ///
-/// [`SignInRefusal::Store`] where the store did not answer, or another
+/// [`SignInError::Store`] where the store did not answer, or another
 /// request wrote the record each time it was read.
 pub(crate) async fn put_over<K: Kv + ?Sized>(
     kv: &K,
     key: &[String],
     value: &str,
-) -> Result<(), SignInRefusal> {
+) -> Result<(), SignInError> {
     for _ in 0..MOST_TRIES {
         let stamp = read(kv, key).await?.map(|stamped| stamped.versionstamp);
         if written(kv, key, value, stamp).await? {
@@ -224,13 +224,13 @@ pub(crate) async fn put_over<K: Kv + ?Sized>(
 ///
 /// # Errors
 ///
-/// [`SignInRefusal::Store`] where the store did not answer.
+/// [`SignInError::Store`] where the store did not answer.
 pub(crate) async fn written<K: Kv + ?Sized>(
     kv: &K,
     key: &[String],
     value: &str,
     stamp: Option<Versionstamp>,
-) -> Result<bool, SignInRefusal> {
+) -> Result<bool, SignInError> {
     kv.set_if(key, value.as_bytes().to_vec(), stamp)
         .await
         .map(|stamp| stamp.is_some())

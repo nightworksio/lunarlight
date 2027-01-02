@@ -8,7 +8,7 @@
 use lunarlight_locale::{Tag, fallbacks};
 use lunarlight_secret::Secret;
 
-use crate::refused::SignInRefusal;
+use crate::refused::SignInError;
 
 /// Where the link goes in a mail's text and in its HTML part.
 pub const LINK_MARK: &str = "{link}";
@@ -33,9 +33,9 @@ impl LinkMail {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where `text` holds no [`LINK_MARK`]: a
+    /// [`SignInError::Setting`] where `text` holds no [`LINK_MARK`]: a
     /// mail that carries no link signs nobody in.
-    pub fn new(subject: &str, text: &str) -> Result<Self, SignInRefusal> {
+    pub fn new(subject: &str, text: &str) -> Result<Self, SignInError> {
         Ok(Self {
             subject: subject.to_owned(),
             text: marked(text)?,
@@ -52,8 +52,8 @@ impl LinkMail {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where `html` holds no [`LINK_MARK`].
-    pub fn html(self, html: &str) -> Result<Self, SignInRefusal> {
+    /// [`SignInError::Setting`] where `html` holds no [`LINK_MARK`].
+    pub fn html(self, html: &str) -> Result<Self, SignInError> {
         Ok(Self {
             html: Some(marked(html)?),
             ..self
@@ -113,11 +113,11 @@ impl Mails {
 }
 
 /// `part`, where it holds a place for the link.
-fn marked(part: &str) -> Result<String, SignInRefusal> {
+fn marked(part: &str) -> Result<String, SignInError> {
     if part.contains(LINK_MARK) {
         Ok(part.to_owned())
     } else {
-        Err(SignInRefusal::Setting { what: MAIL })
+        Err(SignInError::Setting { what: MAIL })
     }
 }
 
@@ -229,7 +229,7 @@ mod tests {
 
     #[test]
     fn a_part_with_no_place_for_the_link_is_the_applications_fault() {
-        let unmarked = Err(SignInRefusal::Setting {
+        let unmarked = Err(SignInError::Setting {
             what: "link's mail",
         });
         assert_eq!(LinkMail::new("Sign in", "Follow the link."), unmarked);

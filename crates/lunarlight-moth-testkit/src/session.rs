@@ -7,7 +7,7 @@ use http::{HeaderMap, HeaderValue};
 use lunarlight_clock::Clock;
 use lunarlight_moth::Actor;
 use lunarlight_rand::Random;
-use lunarlight_signin::{Session, Sessions, SignInRefusal, Started};
+use lunarlight_signin::{Session, Sessions, SignInError, Started};
 use lunarlight_store::{Current, Kv};
 
 /// A session begun for a test, so that the test's requests are made as
@@ -71,7 +71,7 @@ impl TestSession {
         random: &R,
         clock: &C,
         subject: &str,
-    ) -> Result<Self, SignInRefusal>
+    ) -> Result<Self, SignInError>
     where
         K: Kv + Current + ?Sized,
         R: Random + ?Sized,

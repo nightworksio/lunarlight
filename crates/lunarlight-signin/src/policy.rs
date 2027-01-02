@@ -14,7 +14,7 @@
 use std::fmt;
 use std::marker::PhantomData;
 
-use crate::refused::SignInRefusal;
+use crate::refused::SignInError;
 
 /// What a policy rules of one who asks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -48,13 +48,13 @@ impl Ruling {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Forbidden`] where it is [`Denied`](Self::Denied),
-    /// and [`SignInRefusal::NotFound`] where it is [`Hidden`](Self::Hidden).
-    pub fn held(self, ability: &'static str) -> Result<(), SignInRefusal> {
+    /// [`SignInError::Forbidden`] where it is [`Denied`](Self::Denied),
+    /// and [`SignInError::NotFound`] where it is [`Hidden`](Self::Hidden).
+    pub fn held(self, ability: &'static str) -> Result<(), SignInError> {
         match self {
             Self::Allowed => Ok(()),
-            Self::Denied => Err(SignInRefusal::Forbidden { ability }),
-            Self::Hidden => Err(SignInRefusal::NotFound {
+            Self::Denied => Err(SignInError::Forbidden { ability }),
+            Self::Hidden => Err(SignInError::NotFound {
                 hidden: Some(ability),
             }),
         }
@@ -110,9 +110,9 @@ impl<P: Policy> Allowed<P> {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Forbidden`] or [`SignInRefusal::NotFound`] where
+    /// [`SignInError::Forbidden`] or [`SignInError::NotFound`] where
     /// [`Policy::first`] rules `subject` out whatever the thing is.
-    pub fn of(subject: P::Subject) -> Result<Self, SignInRefusal> {
+    pub fn of(subject: P::Subject) -> Result<Self, SignInError> {
         let first = P::first(&subject);
         if let Some(ruling) = first {
             ruling.held(P::ABILITY)?;
@@ -128,9 +128,9 @@ impl<P: Policy> Allowed<P> {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Forbidden`] where the policy denies it, and
-    /// [`SignInRefusal::NotFound`] where it hides the thing.
-    pub fn on(&self, resource: &P::Resource) -> Result<(), SignInRefusal> {
+    /// [`SignInError::Forbidden`] where the policy denies it, and
+    /// [`SignInError::NotFound`] where it hides the thing.
+    pub fn on(&self, resource: &P::Resource) -> Result<(), SignInError> {
         if self.always {
             return Ok(());
         }
@@ -143,13 +143,13 @@ impl<P: Policy> Allowed<P> {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::NotFound`] where there is none, and otherwise as
+    /// [`SignInError::NotFound`] where there is none, and otherwise as
     /// [`on`](Self::on) says.
-    pub fn found(&self, resource: Option<P::Resource>) -> Result<P::Resource, SignInRefusal>
+    pub fn found(&self, resource: Option<P::Resource>) -> Result<P::Resource, SignInError>
     where
         P::Resource: Sized,
     {
-        let resource = resource.ok_or(SignInRefusal::NotFound { hidden: None })?;
+        let resource = resource.ok_or(SignInError::NotFound { hidden: None })?;
         self.on(&resource)?;
         Ok(resource)
     }

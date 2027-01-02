@@ -52,13 +52,13 @@ fn finished(
     provider: &ReplayableProvider,
     http: &ScriptedHttp,
     callback: &Callback,
-) -> Result<SignedIn, SignInRefusal> {
+) -> Result<SignedIn, SignInError> {
     let (verifier, keys) = (crypto(), published());
     run(provider.finish(&sealer(), http, &verifier, &ports.clock, callback, &keys))
 }
 
 /// What `callback` is refused as with the provider asked nothing.
-fn refused(ports: &Ports, provider: &ReplayableProvider, callback: &Callback) -> SignInRefusal {
+fn refused(ports: &Ports, provider: &ReplayableProvider, callback: &Callback) -> SignInError {
     let unasked = ScriptedHttp::default();
     let refused = finished(ports, provider, &unasked, callback).unwrap_err();
     assert_eq!(unasked.sent().len(), 0);
@@ -129,9 +129,9 @@ fn a_sign_in_begun_in_one_browser_is_finished_in_no_other() {
     // Somebody has another person's browser follow the answer to their own
     // sign-in: it carries no cookie of a sign-in, or that of its own.
     let without = back(&theirs, &HeaderMap::new());
-    assert_eq!(refused(&ports, &provider, &without), SignInRefusal::NoFlow);
+    assert_eq!(refused(&ports, &provider, &without), SignInError::NoFlow);
     let another = back(&theirs, &carrying(mine.cookie()));
-    assert_eq!(refused(&ports, &provider, &another), SignInRefusal::State);
+    assert_eq!(refused(&ports, &provider, &another), SignInError::State);
     // And two cookies are nobody's.
     let pair = |redirect: &Redirect| {
         let value = redirect.cookie().value().expose().clone();
@@ -139,7 +139,7 @@ fn a_sign_in_begun_in_one_browser_is_finished_in_no_other() {
     };
     let both = headers(&[("cookie", &pair(&mine)), ("cookie", &pair(&theirs))]);
     let both = back(&theirs, &both);
-    assert_eq!(refused(&ports, &provider, &both), SignInRefusal::NoFlow);
+    assert_eq!(refused(&ports, &provider, &both), SignInError::NoFlow);
 }
 
 #[test]
@@ -151,7 +151,7 @@ fn an_id_token_of_another_sign_in_is_refused() {
     let wrong = TokenError::WrongNonce;
     assert_eq!(
         refused.unwrap_err(),
-        SignInRefusal::IdToken { refused: wrong }
+        SignInError::IdToken { refused: wrong }
     );
 }
 
@@ -169,7 +169,7 @@ fn a_sign_in_lasts_as_long_as_the_provider_says_and_no_longer() {
     ports.later(1);
     assert_eq!(
         refused(&ports, &quick, &returned(&begun)),
-        SignInRefusal::FlowExpired
+        SignInError::FlowExpired
     );
 }
 
@@ -186,7 +186,7 @@ fn an_answer_sent_again_asks_the_provider_again_which_refuses_its_code() {
     assert!(finished(&ports, &provider, &http, &returned(&begun)).is_ok());
     let again = finished(&ports, &provider, &http, &returned(&begun));
     let (reason, code) = (oauth::Reason::Refused, Some("invalid_grant".to_owned()));
-    assert_eq!(again.unwrap_err(), SignInRefusal::Exchange { reason, code });
+    assert_eq!(again.unwrap_err(), SignInError::Exchange { reason, code });
     http.finish().unwrap();
 }
 
@@ -236,7 +236,7 @@ fn a_sign_in_begun_at_one_provider_is_none_at_another() {
             assert!(finished(&ports, &provider, &http, &callback).is_ok());
         } else {
             let refused = refused(&ports, &provider, &callback);
-            assert_eq!(refused, SignInRefusal::NoFlow, "{id} {token}");
+            assert_eq!(refused, SignInError::NoFlow, "{id} {token}");
         }
     }
     // Nor is it one under another name, where an application tells two apart
@@ -245,7 +245,7 @@ fn a_sign_in_begun_at_one_provider_is_none_at_another() {
     let named = ReplayableProvider::new(named, keys(1));
     let moved = format!("__Host-other={}", begun.cookie().value().expose());
     let moved = back(&begun, &headers(&[("cookie", &moved)]));
-    assert_eq!(refused(&ports, &named, &moved), SignInRefusal::NoFlow);
+    assert_eq!(refused(&ports, &named, &moved), SignInError::NoFlow);
 }
 
 #[test]
@@ -253,14 +253,14 @@ fn a_replaced_key_ends_the_sign_ins_under_way_unless_it_is_named() {
     let ports = Ports::seeded(1);
     let callback = returned(&begun(&ports, &replayable()));
     let after = ReplayableProvider::new(provider(), keys(2));
-    assert_eq!(refused(&ports, &after, &callback), SignInRefusal::NoFlow);
+    assert_eq!(refused(&ports, &after, &callback), SignInError::NoFlow);
     let both = keys(2).sealed_before(shared(1)).unwrap();
     let meanwhile = ReplayableProvider::new(provider(), both);
     let http = ScriptedHttp::default().failing(Method::Post, TOKEN, UnansweredKind::Refused);
     // Its flow is read, and its code sent.
     assert_eq!(
         finished(&ports, &meanwhile, &http, &callback).unwrap_err(),
-        SignInRefusal::Unreachable
+        SignInError::Unreachable
     );
 }
 
@@ -269,10 +269,10 @@ fn a_sign_in_is_begun_with_random_bytes_alone() {
     let ports = Ports::seeded(1);
     let drawn = replayable();
     let undrawn = run(drawn.begin(&sealer(), &Undrawn, &ports.clock));
-    assert_eq!(undrawn.unwrap_err(), SignInRefusal::Unrandom);
+    assert_eq!(undrawn.unwrap_err(), SignInError::Unrandom);
     let unsealed = RustCrypto::new(Undrawn);
     let unsealed = run(drawn.begin(&unsealed, &ports.random, &ports.clock));
-    assert_eq!(unsealed.unwrap_err(), SignInRefusal::Unrandom);
+    assert_eq!(unsealed.unwrap_err(), SignInError::Unrandom);
 }
 
 #[test]

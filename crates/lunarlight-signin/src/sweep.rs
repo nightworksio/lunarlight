@@ -22,7 +22,7 @@ use crate::kept::{self, Place};
 use crate::kind;
 use crate::limited;
 use crate::link::Link;
-use crate::refused::{SignInRefusal, stored};
+use crate::refused::{SignInError, stored};
 use crate::session::Sessions;
 
 /// How long past its time a record is left: an hour, so that a sweep on a
@@ -59,7 +59,7 @@ impl Sessions {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Store`] where the store did not answer. What was
+    /// [`SignInError::Store`] where the store did not answer. What was
     /// removed by then stays so, and the page may be swept again.
     pub async fn sweep<K, C>(
         &self,
@@ -67,7 +67,7 @@ impl Sessions {
         clock: &C,
         after: Option<Cursor>,
         size: PageSize,
-    ) -> Result<Swept, SignInRefusal>
+    ) -> Result<Swept, SignInError>
     where
         K: Kv + Current + ?Sized,
         C: Clock + ?Sized,
@@ -96,7 +96,7 @@ impl Sessions {
         kv: &K,
         clock: &C,
         key: &[String],
-    ) -> Result<Option<bool>, SignInRefusal>
+    ) -> Result<Option<bool>, SignInError>
     where
         K: Kv + Current + ?Sized,
         C: Clock + ?Sized,
@@ -171,7 +171,7 @@ async fn removed_where<K: Kv + Current + ?Sized>(
     kv: &K,
     key: &[String],
     past: impl Fn(&[u8]) -> bool + Send,
-) -> Result<bool, SignInRefusal> {
+) -> Result<bool, SignInError> {
     let Some(Stamped {
         value,
         versionstamp,

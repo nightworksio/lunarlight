@@ -21,7 +21,7 @@ use lunarlight_store::{Current, Kv};
 
 use crate::cookie::{Jar, Presented};
 use crate::link::Link;
-use crate::refused::SignInRefusal;
+use crate::refused::SignInError;
 
 #[cfg(feature = "oauth")]
 mod carried;
@@ -50,7 +50,7 @@ impl Flow {
         let link = Link::new(kind, FLOW_LASTS);
         Self {
             jar: Jar::fixed(cookie),
-            link: link.refusing(SignInRefusal::NoFlow, SignInRefusal::FlowExpired),
+            link: link.refusing(SignInError::NoFlow, SignInError::FlowExpired),
         }
     }
 
@@ -58,9 +58,9 @@ impl Flow {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] of the flow's cookie where `name` is no
+    /// [`SignInError::Setting`] of the flow's cookie where `name` is no
     /// token.
-    pub(crate) fn cookie(self, name: &str) -> Result<Self, SignInRefusal> {
+    pub(crate) fn cookie(self, name: &str) -> Result<Self, SignInError> {
         Ok(Self {
             jar: Jar::named(name, "flow's cookie")?,
             ..self
@@ -90,8 +90,8 @@ impl Flow {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Unrandom`] where no token could be drawn, and
-    /// [`SignInRefusal::Store`] where the store did not answer.
+    /// [`SignInError::Unrandom`] where no token could be drawn, and
+    /// [`SignInError::Store`] where the store did not answer.
     pub(crate) async fn begin<K, R, C>(
         &self,
         kv: &K,
@@ -99,7 +99,7 @@ impl Flow {
         clock: &C,
         members: Vec<(&str, New<'_>)>,
         lasts: Option<Duration>,
-    ) -> Result<SetCookie, SignInRefusal>
+    ) -> Result<SetCookie, SignInError>
     where
         K: Kv + Current + ?Sized,
         R: Random + ?Sized,
@@ -117,9 +117,9 @@ impl Flow {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::NoFlow`] where the headers name none, or one that is
-    /// not kept, taken already among them; [`SignInRefusal::FlowExpired`]
-    /// where its time is up; and [`SignInRefusal::Store`] where the store did
+    /// [`SignInError::NoFlow`] where the headers name none, or one that is
+    /// not kept, taken already among them; [`SignInError::FlowExpired`]
+    /// where its time is up; and [`SignInError::Store`] where the store did
     /// not answer.
     #[cfg(any(feature = "oauth", feature = "passkey"))]
     pub(crate) async fn take<K, C>(
@@ -127,7 +127,7 @@ impl Flow {
         kv: &K,
         clock: &C,
         headers: &HeaderMap,
-    ) -> Result<Secret<String>, SignInRefusal>
+    ) -> Result<Secret<String>, SignInError>
     where
         K: Kv + Current + ?Sized,
         C: Clock + ?Sized,
@@ -141,16 +141,16 @@ impl Flow {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`], which an empty value never is.
-    pub(crate) fn cleared(&self) -> Result<SetCookie, SignInRefusal> {
+    /// [`SignInError::Setting`], which an empty value never is.
+    pub(crate) fn cleared(&self) -> Result<SetCookie, SignInError> {
         self.jar.cleared("flow's cookie")
     }
 
     /// The key of the flow `headers` name by its cookie.
-    fn named(&self, headers: &HeaderMap) -> Result<Vec<String>, SignInRefusal> {
+    fn named(&self, headers: &HeaderMap) -> Result<Vec<String>, SignInError> {
         match self.jar.presented(headers) {
             Presented::One(id) => Ok(self.link.key(id.expose())),
-            Presented::Absent | Presented::Many => Err(SignInRefusal::NoFlow),
+            Presented::Absent | Presented::Many => Err(SignInError::NoFlow),
         }
     }
 }

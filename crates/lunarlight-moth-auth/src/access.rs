@@ -23,7 +23,7 @@ use lunarlight_oauth::{
     ProtectedResource,
 };
 use lunarlight_said::Sentence;
-use lunarlight_signin::{Bearers, SignInRefusal};
+use lunarlight_signin::{Bearers, SignInError};
 
 use crate::messages;
 use crate::policy::Asker;
@@ -458,7 +458,7 @@ impl AccessAdmission {
         headers: &HeaderMap,
     ) -> Result<Arc<lunarlight_oauth::AccessToken>, AccessError> {
         let presented = Bearers::presented(headers).map_err(|refused| match refused {
-            SignInRefusal::NoBearer { .. } => AccessError::Absent,
+            SignInError::NoBearer { .. } => AccessError::Absent,
             _ => AccessError::Unread,
         })?;
         let (http, clock) = (&*self.http, &*self.clock);

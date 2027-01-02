@@ -85,7 +85,7 @@ fn every_request_is_admitted_with_what_its_cookie_names() {
         run(admission.admit(&mut head));
         Session::admitted(&head.extensions)
     };
-    let none = Err(AuthRefusal(SignInRefusal::NoSession));
+    let none = Err(AuthRefusal(SignInError::NoSession));
     assert_eq!(admitted(HeaderMap::new()), none);
     let planted = HeaderValue::from_static("__Host-session=planted");
     let planted = HeaderMap::from_iter([(http::header::COOKIE, planted)]);
@@ -101,7 +101,7 @@ fn every_request_is_admitted_with_what_its_cookie_names() {
     assert_eq!(admitted(browser(&started)).unwrap_err().kind(), "store");
     assert_eq!(
         Session::admitted(&Extensions::new()),
-        Err(AuthRefusal(SignInRefusal::Setting {
+        Err(AuthRefusal(SignInError::Setting {
             what: "admission of sessions"
         }))
     );
@@ -114,7 +114,7 @@ fn the_session_extractor_refuses_with_what_its_cookie_was_refused_for() {
             session.subject().to_owned()
         })
         .unwrap();
-    let answer = |admitted: Option<Result<lunarlight_signin::Session, SignInRefusal>>| {
+    let answer = |admitted: Option<Result<lunarlight_signin::Session, SignInError>>| {
         let mut request = getting("/", HeaderMap::new());
         if let Some(admitted) = admitted {
             request.extensions_mut().insert(Admitted(admitted));
@@ -124,7 +124,7 @@ fn the_session_extractor_refuses_with_what_its_cookie_was_refused_for() {
     let started = Ports::seeded(1).started(&Sessions::new(), "account-7");
     assert_eq!(answer(Some(Ok(started.session().clone()))), StatusCode::OK);
     assert_eq!(
-        answer(Some(Err(SignInRefusal::NoSession))),
+        answer(Some(Err(SignInError::NoSession))),
         StatusCode::UNAUTHORIZED
     );
     assert_eq!(
@@ -132,7 +132,7 @@ fn the_session_extractor_refuses_with_what_its_cookie_was_refused_for() {
         StatusCode::INTERNAL_SERVER_ERROR,
         "an application that admits no session"
     );
-    let down = SignInRefusal::Store {
+    let down = SignInError::Store {
         failed: lunarlight_store::FailedKind::Unavailable,
     };
     assert_eq!(answer(Some(Err(down))), StatusCode::SERVICE_UNAVAILABLE);
