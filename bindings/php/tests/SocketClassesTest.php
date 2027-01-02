@@ -8,7 +8,6 @@ use Closure;
 use Lunarlight\Ip\Address;
 use Lunarlight\Problem\Code;
 use Lunarlight\Secret\Secret;
-use Lunarlight\Socket\Arrived;
 use Lunarlight\Socket\Close;
 use Lunarlight\Socket\Dial;
 use Lunarlight\Socket\Frame;
@@ -21,7 +20,6 @@ use Lunarlight\Socket\NotADialKind;
 use Lunarlight\Socket\NotASocket;
 use Lunarlight\Socket\NotASocketKind;
 use Lunarlight\Socket\Opcode;
-use Lunarlight\Socket\Place;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -402,15 +400,6 @@ final class SocketClassesTest extends TestCase
         }
         self::assertInstanceOf(NotADial::class, $dial);
         self::assertSame('port 0 is no port a connection is made to', $dial->explain($code)->detail());
-    }
-
-    public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
-    {
-        foreach (
-            [Arrived::class, Place::class, Dial::class, Frame::class, Close::class, FrameError::class,
-                NotASocket::class, NotADial::class] as $class
-        ) {
-        }
     }
 
     /** The kind of the refusal of a dial to port 0. */
