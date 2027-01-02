@@ -999,14 +999,10 @@ version = "0.0.0"
 source = { editable = "webauthn" }
 dependencies = [
     { name = "lunarlight-native" },
-    { name = "lunarlight-secret" },
 ]
 
 [package.metadata]
-requires-dist = [
-    { name = "lunarlight-native", directory = "../../bindings/python" },
-    { name = "lunarlight-secret", editable = "secret" },
-]
+requires-dist = [{ name = "lunarlight-native", directory = "../../bindings/python" }]
 
 [[package]]
 name = "lunarlight-webhook"

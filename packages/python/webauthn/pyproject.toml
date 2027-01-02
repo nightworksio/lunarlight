@@ -11,7 +11,7 @@ requires-python = ">=3.11"
 license = "MIT OR Apache-2.0"
 authors = [{ name = "NightWorksIO" }]
 classifiers = ["Programming Language :: Python :: 3", "Typing :: Typed"]
-dependencies = ["lunarlight-native==0.0.0", "lunarlight-secret==0.0.0"]
+dependencies = ["lunarlight-native==0.0.0"]
 
 [project.urls]
 Repository = "https://github.com/nightworksio/lunarlight"

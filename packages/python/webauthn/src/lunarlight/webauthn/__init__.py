@@ -23,12 +23,11 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 from typing import Any, Final, NamedTuple
 
 import lunarlight_native
-from lunarlight.secret import instant
-from lunarlight_native import Failed, Refusal, Refusing, _native, shown
+from lunarlight_native import Failed, Refusal, Refusing, _native, instant_written, shown
 
 __all__ = [
     "VERSION",
@@ -47,8 +46,6 @@ VERSION: Final = "0.0.0"
 
 lunarlight_native.require("webauthn", VERSION)
 
-_EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
-
 
 class WebauthnError(Refusal, ValueError):
     """What the engine refuses, by its ``kind``: a setting of the
@@ -64,12 +61,6 @@ def _refusal(said: Failed) -> WebauthnError:
 
 
 _refusing: Final = Refusing({}, default=_refusal)
-
-
-def _milliseconds(now: datetime) -> int:
-    """``now``, refused without an offset from UTC, as its milliseconds since
-    1970."""
-    return (instant(now) - _EPOCH) // timedelta(milliseconds=1)
 
 
 def _extensions(listed: list[int] | None) -> bytes | None:
@@ -144,7 +135,7 @@ class RelyingParty:
         that no authenticator registers twice."""
         request = {
             "configuration": self._configuration,
-            "now": _milliseconds(now),
+            "now": instant_written(now),
             "user": {"id": list(user.id), "name": user.name, "display_name": user.display_name},
             "excluded": list(excluded),
         }
@@ -155,7 +146,7 @@ class RelyingParty:
         """An authentication begun at ``now``, its challenge drawn from
         ``random``, with the passkeys of the records ``allowed``, or any
         passkey the browser holds where it names none."""
-        request = {"configuration": self._configuration, "now": _milliseconds(now), "allowed": list(allowed)}
+        request = {"configuration": self._configuration, "now": instant_written(now), "allowed": list(allowed)}
         with _refusing:
             return _begun(_native.webauthn_begin_authentication(json.dumps(request), random))
 
@@ -166,7 +157,7 @@ class RelyingParty:
             "configuration": self._configuration,
             "ceremony": ceremony,
             "response": response,
-            "now": _milliseconds(now),
+            "now": instant_written(now),
         }
         with _refusing:
             registered = json.loads(_native.webauthn_finish_registration(json.dumps(request)))
@@ -181,7 +172,7 @@ class RelyingParty:
             "ceremony": ceremony,
             "response": response,
             "record": record,
-            "now": _milliseconds(now),
+            "now": instant_written(now),
         }
         with _refusing:
             signed_in = json.loads(_native.webauthn_finish_authentication(json.dumps(request)))
