@@ -10,7 +10,7 @@ from collections.abc import Callable, Iterable, Sequence
 from datetime import datetime
 from typing import Any, Final, NamedTuple, NoReturn, final
 
-from lunarlight_native import shown
+from lunarlight_native import instant, shown
 
 from ._bound import Bound, Carried, Misdirected, misdirected
 
@@ -43,19 +43,6 @@ def redaction(name: str | None) -> str:
     :meth:`Secret.redacted` answers, for a caller that writes a redaction by
     a name it holds no secret of."""
     return REDACTED if name is None else f"{NAMED}{name}]"
-
-
-def instant(moment: datetime) -> datetime:
-    """``moment``, refused with a ``ValueError`` where it has no offset from
-    UTC, as every package reads an instant: which instant it is cannot be
-    told. A zone that names no offset for it leaves it as naive as no zone
-    does, so the offset is what is asked, not the zone. What is no
-    ``datetime`` is refused with a ``TypeError``."""
-    if not isinstance(moment, datetime):
-        raise TypeError("an instant is a datetime")
-    if moment.utcoffset() is None:
-        raise ValueError("a moment without a time zone is no instant")
-    return moment
 
 
 def _held(value: bytes) -> Callable[[], bytes]:

@@ -55,6 +55,7 @@ from __future__ import annotations
 from typing import Final
 
 import lunarlight_native
+from lunarlight_native import instant
 
 from ._bound import Bound, BoundError, Carried, HostFault, Misdirected, MisdirectedKind
 from ._headers import SecretHeader
@@ -70,7 +71,6 @@ from ._secret import (
     Secret,
     SecretText,
     Segment,
-    instant,
     redaction,
     without_secrets,
 )
