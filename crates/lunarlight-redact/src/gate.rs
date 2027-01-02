@@ -55,9 +55,10 @@ pub const MOST_LAYERS: usize = 3;
 /// would cost twice as much for each: where one text needs both, a secret in it may be
 /// missed.
 ///
-/// A secret of fewer than six signs stands across the lines of a text by chance, so in
-/// one that is not decoded each break is taken alike for it: as nothing, or as nothing
-/// with the blanks beside it.
+/// A secret of fewer than six signs stands across the lines of a text by chance. So in a
+/// text that is not decoded it is looked for with a break at a blank of its own, and
+/// within a word only with each break taken alike: that a text passes proves less for
+/// such a secret, as it may be there folded.
 ///
 /// Its `Debug` says how many secrets it holds, and none of them.
 #[derive(Clone)]
@@ -107,6 +108,9 @@ impl Gate {
 
     /// Whether `text` holds a secret, however it is written in it.
     ///
+    /// That it holds none proves less for a secret of fewer than six signs, as [`Gate`]
+    /// says.
+    ///
     /// Its caller bounds the text: the time it takes grows with the length, and a text
     /// made for it has up to some nine hundred times its bytes read, where an ordinary
     /// one has a few times. Up to sixteen times its length is held meanwhile.
@@ -116,10 +120,10 @@ impl Gate {
             shortest.is_some_and(|shortest| {
                 let mut read = Read::new(text.len());
                 // A few signs stand across the lines of a text by chance, and no one
-                // who records the text can take them out. So a short secret is looked
-                // for with each break read alike.
-                self.holds(&(pass.lines)(text).joined, |secret| secret.short)
-                    || self.holds(text, |secret| !secret.short)
+                // who records the text can take them out. So within a word of a short
+                // secret each break is read alike.
+                self.holds(&(pass.lines)(text).joined, |secret, _, _| secret.short)
+                    || self.holds(text, Sought::broken_at_blanks)
                     || self.within(text, shortest, MOST_LAYERS, pass, &mut read)
             })
         })
@@ -147,7 +151,9 @@ impl Gate {
             }
             // Before its escapes are joined: a break is free in what stands between two
             // signs, and what is decoded may look like an escape that is broken.
-            if self.holds(&reading, |_| true) || self.within(&reading, shortest, left, pass, read) {
+            if self.holds(&reading, |_, _, _| true)
+                || self.within(&reading, shortest, left, pass, read)
+            {
                 return true;
             }
             read.keep(reading, left);
@@ -155,13 +161,13 @@ impl Gate {
         false
     }
 
-    /// Whether `text` holds a secret that is `looked_for` in it, as it is or folded.
+    /// Whether `text` holds a secret, as it is or folded, where it `may` stand.
     ///
     /// What a document folds is the same in the signs of a text, without its
     /// blanks and breaks, wherever a line is broken and however far the next is
     /// indented. So a secret is looked for by its signs, and what stands between
     /// them is compared where they are found.
-    fn holds(&self, text: &[u8], looked_for: fn(&Sought) -> bool) -> bool {
+    fn holds(&self, text: &[u8], may: May) -> bool {
         looked(text.len());
         let signs = signs(text);
         let between = LazyCell::new(|| Between::new(text));
@@ -171,22 +177,18 @@ impl Gate {
             .into_iter()
             .flatten()
             .any(|found| {
+                let (at, end) = (found.start(), found.end());
                 let secret = self.sought.get(found.pattern().as_usize());
-                let Some(secret) = secret.filter(|secret| looked_for(secret)) else {
-                    return false;
-                };
-                let at = found.start();
-                let again = wrong > at && wrong < found.end();
-                if again
-                    && !secret.fits(&between, at, wrong.saturating_sub(at), |gap, own| {
-                        gap == own
-                    })
-                {
-                    return false;
-                }
-                let found = secret.wrong_in(&between, at);
-                wrong = found.unwrap_or_default();
-                found.is_none()
+                secret.is_some_and(|secret| {
+                    let again = wrong > at && wrong < end;
+                    let place = wrong.saturating_sub(at);
+                    if again && !secret.fits(&between, at, place, |gap, own| gap == own) {
+                        return false;
+                    }
+                    let found = secret.wrong_in(&between, at);
+                    wrong = found.unwrap_or(at);
+                    found.is_none() && may(secret, &between, at)
+                })
             })
     }
 
@@ -335,8 +337,8 @@ type Reads = fn(&[u8]) -> Escaped<'_>;
 /// What reads each escape, by the sign it starts with.
 type Escapes = &'static [(u8, Reads)];
 
-/// Of how many signs a secret is that is looked for across any fold of a text that is
-/// not decoded.
+/// Of how many signs a secret is that may be folded anywhere in a text that is not
+/// decoded.
 const LONG: usize = 6;
 
 /// How many characters of `value` are signs. No encoding writes one in less than a
@@ -358,6 +360,9 @@ struct Sought {
     within: Vec<usize>,
     short: bool,
 }
+
+/// Whether a secret whose signs a text has from a place on may be meant there.
+type May = fn(&Sought, &Between<'_>, usize) -> bool;
 
 /// Whether a gap of a text is one of the secret's own, where neither has a break.
 type Alike = fn(&[u8], &[u8]) -> bool;
@@ -385,6 +390,17 @@ impl Sought {
         let gap = gap.copied().unwrap_or_default();
         let own = self.gaps.get(place).map(Vec::as_slice).unwrap_or_default();
         is_broken(gap) || is_broken(own) || alike(gap, own)
+    }
+
+    /// Whether the secret is long, or the text, which has its signs from `at` on, has a
+    /// break in them only where the secret has a blank of its own.
+    fn broken_at_blanks(&self, between: &Between<'_>, at: usize) -> bool {
+        let last = self.gaps.len().saturating_sub(1);
+        let broken = |place: usize| {
+            let gap = between.gaps.get(at.saturating_add(place));
+            gap.is_some_and(|gap| is_broken(gap))
+        };
+        !self.short || (1..last).all(|place| self.within.contains(&place) || !broken(place))
     }
 
     /// Nothing where the signs of the secret, which a text has from `at` on, are the
