@@ -715,7 +715,7 @@ fn over_breaks(text: &[u8], one: Reads) -> Escaped<'_> {
     let mut signs = Vec::with_capacity(MOST_SIGNS);
     let mut rests = Vec::with_capacity(MOST_SIGNS);
     let mut rest = text;
-    while signs.len() < MOST_SIGNS {
+    for _ in 0..MOST_SIGNS {
         let gap = rest.iter().take_while(|byte| is_gap(**byte)).count();
         looked(gap);
         let (gap, past) = rest.split_at(gap);
