@@ -49,8 +49,8 @@ impl Random for Drawn {
         let random = handed.as_ref().and_then(|handed| handed.random.as_ref());
         let count = i64::try_from(bytes.len()).unwrap_or(i64::MAX);
         let answered = match random.and_then(Zval::object) {
-            Some(random) => calling::method(random, "getBytes", vec![&count]).ok(),
-            None => failure::call("random_bytes", vec![&count]).ok(),
+            Some(random) => calling::method(random, "getBytes", &[&count]).ok(),
+            None => failure::call("random_bytes", &[&count]).ok(),
         };
         if let (Some(handed), Some(thrown)) = (&handed, ExecutorGlobals::take_exception()) {
             handed.thrown.borrow_mut().get_or_insert(thrown);

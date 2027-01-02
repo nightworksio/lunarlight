@@ -226,9 +226,9 @@ settles_through_engine!(Tracer);
 fn draw(random: Option<&Zval>) -> Result<Vec<u8>, PhpException> {
     let most = MOST_DRAWN;
     let Some(random) = random.filter(|random| !random.is_null()) else {
-        return failure::call("random_bytes", vec![&most]).and_then(|bytes| drawn(&bytes));
+        return failure::call("random_bytes", &[&most]).and_then(|bytes| drawn(&bytes));
     };
-    let bytes = calling::method(failure::randomizer(random)?, "getBytes", vec![&most])?;
+    let bytes = calling::method(failure::randomizer(random)?, "getBytes", &[&most])?;
     drawn(&bytes)
 }
 

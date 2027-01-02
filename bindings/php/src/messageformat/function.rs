@@ -232,9 +232,9 @@ impl<'a> Hosted<'a> {
         let variable: Vec<&str> = call.variable.iter().map(String::as_str).collect();
         asked.insert("variable", variable)?;
         let answered = match selector(self.function) {
-            Some(object) => calling::method(object, "format", vec![&asked]),
+            Some(object) => calling::method(object, "format", &[&asked]),
             None => calling::callable(self.function)
-                .and_then(|callable| calling::call(&callable, vec![&asked])),
+                .and_then(|callable| calling::call(&callable, &[&asked])),
         };
         match called(answered)? {
             Ok(resolved) => Ok(Ok(super::answer::resolved(&resolved)?)),
@@ -254,7 +254,7 @@ impl<'a> Hosted<'a> {
             .ok_or_else(|| type_error("a function that selects is a MessageFunction"))?;
         let (value, keys) = (input(value)?, keys.to_vec());
         let locale = locale.as_str();
-        let answered = calling::method(object, "select", vec![&value, &keys, &locale]);
+        let answered = calling::method(object, "select", &[&value, &keys, &locale]);
         match called(answered)? {
             Ok(selected) => Ok(Ok(super::answer::selection(&selected)?)),
             Err(kind) => Ok(Err(kind)),

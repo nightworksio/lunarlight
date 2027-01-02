@@ -88,7 +88,7 @@ extern "C" fn said(call: &mut ExecuteData, answered: &mut Zval) {
 /// None in practice: `json_decode()` is PHP's own, and the JSON is valid.
 fn array(said: &Said<'_>) -> Result<Zval, PhpException> {
     let decode = calling::named("json_decode")?;
-    Ok(calling::call(&decode, vec![&said.json(), &true])?)
+    Ok(calling::call(&decode, &[&said.json(), &true])?)
 }
 
 /// The exceptions that say what a crate's error said, by its message's id.
