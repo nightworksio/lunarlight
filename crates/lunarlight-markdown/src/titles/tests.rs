@@ -392,11 +392,14 @@ fn a_label_that_is_one_only_without_blanks_is_refused() {
         ("[", "\\\\[", 3),
     ] {
         let inner = label.rfind('[').map_or(0, |last| last + before.len() - at);
-        assert!(titled(&text(before, label, LABEL - inner)), "{label:?}");
-        let refused = text(before, label, LABEL + 1 - inner);
+        assert!(
+            titled(&text(before, label, MOST_LABEL_BYTES - inner)),
+            "{label:?}"
+        );
+        let refused = text(before, label, MOST_LABEL_BYTES + 1 - inner);
         assert_eq!(unclear(&refused, &gfm()), at, "{label:?}");
     }
-    let long = "e".repeat(LABEL + 1);
+    let long = "e".repeat(MOST_LABEL_BYTES + 1);
     for text in [
         // It holds no blank that may be left out.
         format!("[a](b \"c \nd\") [{long}]"),

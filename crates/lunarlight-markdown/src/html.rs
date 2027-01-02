@@ -149,11 +149,11 @@ const BLOCKS: [&str; 15] = [
 const FENCE: usize = 3;
 /// The most digits Markdown reads in a list item's number: a longer
 /// number and its dot are text.
-const DIGITS: usize = 9;
-/// The largest number a list item is written with, of [`DIGITS`] digits.
+const MOST_NUMBER_DIGITS: usize = 9;
+/// The largest number a list item is written with, of [`MOST_NUMBER_DIGITS`] digits.
 /// Markdown takes only a list's first number, and counts on from it, so a
 /// list numbered past it is still a list, though it shows other numbers.
-const LARGEST: u64 = 999_999_999;
+const MOST_NUMBER: u64 = 999_999_999;
 
 fn read(html: &str, limits: Limits, writer: Writer) -> Result<String, Error> {
     if html.len() > limits.most_bytes() {
@@ -848,7 +848,7 @@ impl Writer {
         let mut marker = "- ".to_owned();
         let mut interrupts = false;
         if let Some(next) = list.next.as_mut() {
-            let number = (*next).min(LARGEST);
+            let number = (*next).min(MOST_NUMBER);
             marker = format!("{number}. ");
             // Only a list numbered from 1 may start on the line after a
             // paragraph's: any other number reads as more of it.

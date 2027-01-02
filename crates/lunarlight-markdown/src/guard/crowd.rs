@@ -55,7 +55,7 @@ const TRAILING: [char; 13] = [
 ];
 
 /// The most tags of an MDX document open at once.
-const TAGS: usize = 2048;
+const MOST_TAGS: usize = 2048;
 
 /// The most of what grows with a text's size, as `bytes` says for a size.
 /// A caller that allows less than the size allowed by default allows no
@@ -164,7 +164,7 @@ fn open(text: &str) -> Result<(), Error> {
             [b'<', _] => open.saturating_add(1),
             _ => open,
         };
-        if open > TAGS {
+        if open > MOST_TAGS {
             return Err(Error::new(Kind::TooManyMarks, text, at));
         }
     }
