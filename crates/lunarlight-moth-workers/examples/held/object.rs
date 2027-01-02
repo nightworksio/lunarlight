@@ -8,7 +8,7 @@ use std::time::Duration;
 use http::StatusCode;
 use lunarlight_json::{New, Node};
 use lunarlight_moth::{App, Hold, Param, Parameter};
-use lunarlight_moth_workers::{Alarm, Calls, Env, Object, Uncalled, Woken, Worker, Working};
+use lunarlight_moth_workers::{Alarm, CallError, Calls, Env, Object, Woken, Worker, Working};
 use lunarlight_queue::{Failure, Message, Unfit};
 use lunarlight_store::{Answer, Sql as _, Statement, Value};
 
@@ -177,7 +177,7 @@ pub fn routed<C: Send + Sync + 'static>(app: App<C>, env: &Env) -> Result<App<C>
             let told = tallies.call(&format!("tally-{name}"), &call).await;
             Ok::<_, StatusCode>(match told {
                 Ok(Told(told)) => told,
-                Err(Uncalled::Failed(failure)) => {
+                Err(CallError::Failed(failure)) => {
                     format!("{} {:?}", failure.kind(), failure.named())
                 }
                 Err(uncalled) => format!("{} {uncalled}", uncalled.kind()),

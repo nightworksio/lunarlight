@@ -23,7 +23,7 @@ use wasm_bindgen_futures::JsFuture;
 use worker::web_sys::WebSocket;
 use worker::worker_sys::{DurableObjectState, DurableObjectStorage};
 
-use crate::pure::alarm::{Unset, set_for};
+use crate::pure::alarm::{AlarmError, set_for};
 #[cfg(feature = "gateway")]
 use crate::pure::gateway::Live;
 use crate::pure::unsent::Unsent;
@@ -259,10 +259,10 @@ impl Object {
     ///
     /// # Errors
     ///
-    /// [`Unset`] where the storage did not keep it, or the instant is past the
+    /// [`AlarmError`] where the storage did not keep it, or the instant is past the
     /// last there is.
-    pub async fn wake_at(&self, at: SystemTime) -> Result<(), Unset> {
-        let at = set_for(at, now()).ok_or(Unset::Untimed)?;
+    pub async fn wake_at(&self, at: SystemTime) -> Result<(), AlarmError> {
+        let at = set_for(at, now()).ok_or(AlarmError::Untimed)?;
         let at = Date::new(&JsValue::from(at));
         let setting = self.storage()?.set_alarm(at, Dictionary::new());
         done(setting).await.map(drop)
@@ -274,8 +274,8 @@ impl Object {
     /// # Errors
     ///
     /// As [`wake_at`](Self::wake_at).
-    pub async fn wake_after(&self, wait: Duration) -> Result<(), Unset> {
-        let at = now().checked_add(wait).ok_or(Unset::Untimed)?;
+    pub async fn wake_after(&self, wait: Duration) -> Result<(), AlarmError> {
+        let at = now().checked_add(wait).ok_or(AlarmError::Untimed)?;
         self.wake_at(at).await
     }
 
@@ -288,8 +288,8 @@ impl Object {
     ///
     /// As [`wake_at`](Self::wake_at), and where the storage did not say when
     /// it is set for.
-    pub async fn wake_within(&self, wait: Duration) -> Result<(), Unset> {
-        let at = now().checked_add(wait).ok_or(Unset::Untimed)?;
+    pub async fn wake_within(&self, wait: Duration) -> Result<(), AlarmError> {
+        let at = now().checked_add(wait).ok_or(AlarmError::Untimed)?;
         match self.wakes_at().await? {
             Some(set) if set <= at => Ok(()),
             _ => self.wake_at(at).await,
@@ -301,8 +301,8 @@ impl Object {
     ///
     /// # Errors
     ///
-    /// [`Unset`] where the storage did not say.
-    pub async fn wakes_at(&self) -> Result<Option<SystemTime>, Unset> {
+    /// [`AlarmError`] where the storage did not say.
+    pub async fn wakes_at(&self) -> Result<Option<SystemTime>, AlarmError> {
         let at = done(self.storage()?.get_alarm(Dictionary::new())).await?;
         Ok(at.as_f64().and_then(instant))
     }
@@ -312,16 +312,16 @@ impl Object {
     ///
     /// # Errors
     ///
-    /// [`Unset`] where the storage did not clear it.
-    pub async fn wake_never(&self) -> Result<(), Unset> {
+    /// [`AlarmError`] where the storage did not clear it.
+    pub async fn wake_never(&self) -> Result<(), AlarmError> {
         done(self.storage()?.delete_alarm(Dictionary::new()))
             .await
             .map(drop)
     }
 
     /// The object's storage, which keeps its alarm.
-    fn storage(&self) -> Result<DurableObjectStorage, Unset> {
-        self.reached().map_err(Unset::Storage)
+    fn storage(&self) -> Result<DurableObjectStorage, AlarmError> {
+        self.reached().map_err(AlarmError::Storage)
     }
 
     /// The object's storage, or what the runtime said where it cannot be
@@ -342,8 +342,8 @@ impl Object {
 
 /// What the storage answered `asked` of the alarm, a promise of it or what
 /// was thrown.
-async fn done(asked: Result<Promise, JsValue>) -> Result<JsValue, Unset> {
-    answered(asked).await.map_err(Unset::Storage)
+async fn done(asked: Result<Promise, JsValue>) -> Result<JsValue, AlarmError> {
+    answered(asked).await.map_err(AlarmError::Storage)
 }
 
 /// What the storage answered `asked`, a promise of it, or the words of

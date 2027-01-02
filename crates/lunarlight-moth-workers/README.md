@@ -458,7 +458,7 @@ call: an implementation of `Calls` names what is asked, what it is
 answered and what the object does. `Env::calls` is the Worker's end and
 `Worker::calls` the object's, so both are held to the one type. A call and
 its reply cross as JSON, as a queue's messages do. One is made once, and
-`Uncalled` says on which side it stopped.
+`CallError` says on which side it stopped.
 
 While Cloudflare rolls a Worker out, a Worker and an object of two versions
 call each other: `Calls` says how a call, a reply and a failure change so

@@ -2,10 +2,10 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use super::{Cumulative, Unwritable};
+use super::{Cumulative, PointsError};
 
 /// The detail names the metric, and never an attribute's value.
-impl Explain for Unwritable {
+impl Explain for PointsError {
     fn explain(&self, code: Code) -> Problem {
         let (what, todo) = match self {
             Self::Cumulative { .. } => (
@@ -63,7 +63,7 @@ mod tests {
     fn a_metric_that_is_not_written_says_what_to_change() {
         for (error, what, means, todo) in [
             (
-                Unwritable::Cumulative {
+                PointsError::Cumulative {
                     metric: "visits".to_owned(),
                 },
                 "A metric counts cumulative points, which Analytics Engine would sum.",
@@ -71,7 +71,7 @@ mod tests {
                 "Count delta points in the meter that is written to Analytics Engine.",
             ),
             (
-                Unwritable::IndexTooLong {
+                PointsError::IndexTooLong {
                     metric: "visits".to_owned(),
                 },
                 "A metric's name is longer than an index of Analytics Engine.",
@@ -79,7 +79,7 @@ mod tests {
                 "Give the metric a shorter name.",
             ),
             (
-                Unwritable::TooManyBlobs {
+                PointsError::TooManyBlobs {
                     metric: "visits".to_owned(),
                 },
                 "A point of a metric has more attributes than a data point holds.",
@@ -87,7 +87,7 @@ mod tests {
                 "Measure with fewer attributes.",
             ),
             (
-                Unwritable::BlobsTooLong {
+                PointsError::BlobsTooLong {
                     metric: "visits".to_owned(),
                 },
                 "The attributes of a metric's point are longer than a data point holds.",
@@ -95,7 +95,7 @@ mod tests {
                 "Measure with fewer or shorter attributes.",
             ),
             (
-                Unwritable::TooManyDoubles {
+                PointsError::TooManyDoubles {
                     metric: "visits".to_owned(),
                 },
                 "A point of a metric holds more numbers than a data point does.",
@@ -103,7 +103,7 @@ mod tests {
                 "Give the histogram fewer bounds.",
             ),
             (
-                Unwritable::Key {
+                PointsError::Key {
                     metric: "visits".to_owned(),
                 },
                 "An attribute of a metric has a name that could not be read back.",

@@ -119,7 +119,7 @@ pub(crate) fn decided(worked: Result<(), Failure>, woken: Woken) -> (Then, Optio
 /// Why an alarm was not set, moved, read or cleared.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Unset {
+pub enum AlarmError {
     /// The instant is past the last a `Date` of JavaScript's holds.
     Untimed,
     /// The object's storage did not keep it, as the runtime said, with every
@@ -127,7 +127,7 @@ pub enum Unset {
     Storage(Quoted),
 }
 
-impl Unset {
+impl AlarmError {
     /// The error's kind, in `snake_case`: `untimed` or `storage`.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
@@ -138,7 +138,7 @@ impl Unset {
     }
 }
 
-impl fmt::Display for Unset {
+impl fmt::Display for AlarmError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Untimed => f.write_str("the alarm's instant is past the last one there is"),
@@ -147,7 +147,7 @@ impl fmt::Display for Unset {
     }
 }
 
-impl std::error::Error for Unset {}
+impl std::error::Error for AlarmError {}
 
 #[cfg(test)]
 mod tests {
@@ -226,12 +226,12 @@ mod tests {
 
     #[test]
     fn an_alarm_not_set_says_why() {
-        let storage = Unset::Storage(Quoted::new("password=hunter2 refused"));
+        let storage = AlarmError::Storage(Quoted::new("password=hunter2 refused"));
         assert_eq!(
-            (storage.kind(), Unset::Untimed.kind()),
+            (storage.kind(), AlarmError::Untimed.kind()),
             ("storage", "untimed")
         );
         assert!(!storage.to_string().contains("hunter2"), "{storage}");
-        assert!(Unset::Untimed.to_string().contains("past the last"));
+        assert!(AlarmError::Untimed.to_string().contains("past the last"));
     }
 }

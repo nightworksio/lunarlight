@@ -3,14 +3,14 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use super::alarm::Unset;
-use super::called::Uncalled;
+use super::alarm::AlarmError;
+use super::called::CallError;
 use super::unbound::Unbound;
 use super::unsent::Unsent;
 
 /// What the application of the object answered is explained as its queue's
 /// failure is.
-impl Explain for Uncalled {
+impl Explain for CallError {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self {
             Self::Failed(failure) => return failure.explain(code),
@@ -39,7 +39,7 @@ impl Explain for Uncalled {
     }
 }
 
-impl Explain for Unset {
+impl Explain for AlarmError {
     fn explain(&self, code: Code) -> Problem {
         let (what, todo) = match self {
             Self::Untimed => (
@@ -106,25 +106,25 @@ mod tests {
     fn a_call_that_was_not_answered_says_what_may_have_been_done() {
         for (error, what, means, todo) in [
             (
-                Uncalled::Unreached(said()),
+                CallError::Unreached(said()),
                 "A call to an object was not answered.",
                 "Whether the object did what it was asked is not known.",
                 "Make the call again where the object can tell that it did it already.",
             ),
             (
-                Uncalled::Unknown(said()),
+                CallError::Unknown(said()),
                 "An object did not do what it was asked, for a reason this Worker does not know.",
                 "The call changed nothing.",
                 "Deploy the caller and the object from one version, and read the detail.",
             ),
             (
-                Uncalled::Refused(said()),
+                CallError::Refused(said()),
                 "An object refused a call.",
                 "The application of the object was not asked.",
                 "Deploy the caller and the object from one version, and let the object take the call.",
             ),
             (
-                Uncalled::Unread(said()),
+                CallError::Unread(said()),
                 "An object's answer to a call is none this Worker reads.",
                 "The object may have done what it was asked.",
                 "Deploy the caller and the object from one version, and look before the call is made again.",
@@ -144,13 +144,13 @@ mod tests {
     fn what_the_worker_s_runtime_refuses_says_what_to_do() {
         for (problem, what, means, todo) in [
             (
-                Unset::Untimed.explain(HOST),
+                AlarmError::Untimed.explain(HOST),
                 "An object's alarm is asked for past the last instant there is.",
                 "The object's alarm is as it was, and wakes it no sooner or later for this.",
                 "Set the alarm for an earlier instant.",
             ),
             (
-                Unset::Storage(said()).explain(HOST),
+                AlarmError::Storage(said()).explain(HOST),
                 "An object's alarm could not be reached.",
                 "The object's alarm is as it was, and wakes it no sooner or later for this.",
                 "Try again; if it goes on, look at what the detail says of the object's storage.",
@@ -181,7 +181,7 @@ mod tests {
     fn what_the_application_of_the_object_answered_is_explained_as_a_failure() {
         let failure = || Failure::never("the order is closed");
         assert_eq!(
-            Uncalled::Failed(failure()).explain(HOST),
+            CallError::Failed(failure()).explain(HOST),
             failure().explain(HOST)
         );
     }
