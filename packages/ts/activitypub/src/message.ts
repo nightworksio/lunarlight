@@ -436,11 +436,13 @@ function writeBare(bare: Bare): string {
             const fraction = trimmedEnd(String(magnitude % 1000).padStart(3, '0'), '0') || '0';
             return `${sign}${Math.floor(magnitude / 1000)}.${fraction}`;
         }
-        case 'string':
+        case 'string': {
             if (!/^[ -~]*$/.test(bare.value)) {
                 throw unwritable();
             }
-            return `"${bare.value.replaceAll(/["\\]/g, String.raw`\$&`)}"`;
+            const escaped = bare.value.replaceAll(/["\\]/g, String.raw`\$&`);
+            return `"${escaped}"`;
+        }
         case 'token':
             if (!/^[a-zA-Z*][a-zA-Z0-9!#$%&'*+\-.^_`|~:/]*$/.test(bare.value)) {
                 throw unwritable();
