@@ -82,7 +82,7 @@ const WORKING: SignedDuration = SignedDuration::from_secs(60);
 /// The most bytes of an answer that is kept unless [`Once::most`] says
 /// otherwise: with what is written before it, what the smallest of the
 /// stores a caller is likely to have, one of 64 KiB, takes as one value.
-const MOST: usize = 60_000;
+const MOST_ANSWER_BYTES: usize = 60_000;
 
 /// How long a key whose work broke off is still there for whoever waits for it.
 const BROKE: SignedDuration = SignedDuration::from_secs(60);
@@ -97,7 +97,7 @@ const NONE: &str = "-";
 /// How often a key is written before it is given up. A write that lost finds
 /// the key held when it is read again, so more than two are for a store
 /// that fails in between.
-const TRIES: usize = 3;
+const MOST_TRIES: usize = 3;
 
 /// What a key is held to: how long it is kept, how long its work is thought to
 /// take and the most bytes of an answer that are kept. [`Once`] holds every key
@@ -134,7 +134,7 @@ impl OnceBounds {
         Self {
             keeping: KEEPING,
             working: WORKING,
-            most: MOST,
+            most: MOST_ANSWER_BYTES,
             attempts: None,
             freeing: false,
         }
@@ -673,7 +673,7 @@ impl<K: Kv, C: Clock, R: Random> Once<K, C, R> {
             })
         };
         let mut failed = None;
-        for _ in 0..TRIES {
+        for _ in 0..MOST_TRIES {
             let found = self.kv.get(&at).await?;
             let now = self.clock.now();
             let (mut expected, mut broke) = (None, None);

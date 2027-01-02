@@ -59,13 +59,13 @@ const SPLIT_HEAD: usize = 13;
 
 /// How often a value is read again because it was replaced between the read
 /// of its head and the read of its pieces.
-const READS: usize = 8;
+const MOST_READS: usize = 8;
 
 /// The most bytes the parts a piece's key adds to the key of its value
 /// take, as [`key_bytes`](crate::key_bytes) counts them: sixteen digits
 /// of its generation and up to ten of its number, and a byte for each.
 /// A head's key adds less, one part of one byte.
-const PIECE_KEY_BYTES: usize = 17 + 11;
+const MOST_PIECE_KEY_BYTES: usize = 17 + 11;
 
 /// What a head says.
 enum Head<'a> {
@@ -212,7 +212,7 @@ impl<K: Kv, R: Random> Pieced<K, R> {
     async fn value(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
         let at = head(key);
         let mut missed = None;
-        for _ in 0..READS {
+        for _ in 0..MOST_READS {
             let Some(held) = self.kv.get(&at).await? else {
                 return Ok(None);
             };
@@ -480,7 +480,7 @@ impl<K: Kv, R: Random> Kv for Pieced<K, R> {
     /// Less than the store beneath keeps by the parts a piece's key adds,
     /// so every piece of a key it keeps is kept there.
     fn most_key(&self) -> usize {
-        self.kv.most_key().saturating_sub(PIECE_KEY_BYTES)
+        self.kv.most_key().saturating_sub(MOST_PIECE_KEY_BYTES)
     }
 
     /// As many pieces as it keeps, each full; or, where the store beneath holds
@@ -606,8 +606,8 @@ mod tests {
         let longest = piece(&key, u64::MAX, u32::MAX);
         assert_eq!(
             key_bytes(&longest),
-            key_bytes(&key).saturating_add(PIECE_KEY_BYTES)
+            key_bytes(&key).saturating_add(MOST_PIECE_KEY_BYTES)
         );
-        assert!(key_bytes(&head(&key)) < key_bytes(&key).saturating_add(PIECE_KEY_BYTES));
+        assert!(key_bytes(&head(&key)) < key_bytes(&key).saturating_add(MOST_PIECE_KEY_BYTES));
     }
 }
