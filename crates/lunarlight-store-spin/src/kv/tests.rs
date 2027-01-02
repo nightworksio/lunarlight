@@ -85,7 +85,7 @@ impl Memory {
         let other = match waiting.take() {
             Some((0, other)) => other,
             Some((calls, other)) => {
-                *waiting = Some((calls - 1, other));
+                *waiting = Some((calls.saturating_sub(1), other));
                 return;
             }
             None => return,
@@ -189,7 +189,7 @@ fn tidy(memory: &Memory) -> bool {
     let cell = rows.get("a~").unwrap();
     let value = cell::read(cell).unwrap();
     let value = value.map(|stamp| cell::value("a~", stamp));
-    rows.len() == 1 + usize::from(value.is_some())
+    rows.len() == usize::from(value.is_some()).saturating_add(1)
         && value.is_none_or(|value| rows.contains_key(&value))
 }
 
