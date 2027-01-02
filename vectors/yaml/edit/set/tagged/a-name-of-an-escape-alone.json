@@ -1,0 +1,20 @@
+{
+  "component": "yaml",
+  "case": "edit/set/tagged/a-name-of-an-escape-alone",
+  "input": {
+    "text": "a: 1\n",
+    "path": [
+      "a"
+    ],
+    "tags": true,
+    "value": {
+      "$tagged": [
+        "!!%61",
+        "b"
+      ]
+    }
+  },
+  "expect": {
+    "ok": "a: !!%61 b\n"
+  }
+}

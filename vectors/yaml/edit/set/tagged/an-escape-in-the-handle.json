@@ -1,0 +1,20 @@
+{
+  "component": "yaml",
+  "case": "edit/set/tagged/an-escape-in-the-handle",
+  "input": {
+    "text": "a: 1\n",
+    "path": [
+      "a"
+    ],
+    "tags": true,
+    "value": {
+      "$tagged": [
+        "!a%41!c",
+        "b"
+      ]
+    }
+  },
+  "expect": {
+    "error": "tag"
+  }
+}
