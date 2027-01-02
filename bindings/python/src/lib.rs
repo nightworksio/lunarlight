@@ -219,10 +219,12 @@ mod webhook;
 
 use pyo3::prelude::*;
 
+use failure::Result;
+
 /// The engines of Lunarlight, reached through its bridge: the module the
 /// packages of Python's own are a layer over.
 #[pymodule(name = "_native")]
-fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
+fn native(module: &Bound<'_, PyModule>) -> Result<()> {
     let failure = module.py().get_type::<failure::Failure>();
     failure::told(&failure)?;
     module.add("Failure", failure)?;

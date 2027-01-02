@@ -5,10 +5,10 @@
 use lunarlight_bridge::statement as bridge;
 use pyo3::prelude::*;
 
-use crate::failure::{answered, guarded, guarded_over};
+use crate::failure::{Result, answered, guarded, guarded_over};
 
 /// Adds the functions of `statement` to `module`.
-pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
+pub(crate) fn register(module: &Bound<'_, PyModule>) -> Result<()> {
     module.add_function(wrap_pyfunction!(statement_detect, module)?)?;
     module.add_function(wrap_pyfunction!(statement_formats, module)?)?;
     module.add_function(wrap_pyfunction!(statement_format, module)?)?;
@@ -19,33 +19,33 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
 
 /// The format `data` is in, by its name, or `None`.
 #[pyfunction]
-fn statement_detect(data: &[u8]) -> PyResult<Option<String>> {
+fn statement_detect(data: &[u8]) -> Result<Option<String>> {
     guarded_over(data.len(), || Ok(bridge::detect(data)))
 }
 
 /// The name of every format, in the order `statement_detect` tries them,
 /// as JSON.
 #[pyfunction]
-fn statement_formats() -> PyResult<String> {
+fn statement_formats() -> Result<String> {
     answered(bridge::formats)
 }
 
 /// The format `name` names, by the name it has in every language.
 #[pyfunction]
-fn statement_format(name: &str) -> PyResult<String> {
+fn statement_format(name: &str) -> Result<String> {
     guarded(|| bridge::format(name))
 }
 
 /// Checks the JSON `options` as `statement_read` checks them, without
 /// reading a file.
 #[pyfunction]
-fn statement_check_options(options: &str) -> PyResult<()> {
+fn statement_check_options(options: &str) -> Result<()> {
     guarded(|| bridge::check_options(options))
 }
 
 /// Every statement of `data`, read with the JSON `options`, and the
 /// self-check of each, as JSON.
 #[pyfunction]
-fn statement_read(data: &[u8], options: &str) -> PyResult<String> {
+fn statement_read(data: &[u8], options: &str) -> Result<String> {
     guarded_over(data.len(), || bridge::read_statements(data, options))
 }

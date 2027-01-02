@@ -20,7 +20,7 @@ use pyo3::PyErr;
 ))]
 use pyo3::Python;
 
-use super::Failure;
+use super::{Failure, Result};
 
 /// `failed` as the exception Python is raised, with what its engine's
 /// error said beside the failure, which no JSON of the failure writes.
@@ -33,7 +33,7 @@ fn raised(failed: &Failed) -> PyErr {
 /// failure it answers raised. A panic is caught here, at the boundary it
 /// cannot cross, and told as the bridge's `fault`, in words that quote
 /// nothing it said.
-pub(crate) fn guarded<T>(call: impl FnOnce() -> Result<T, Failed>) -> Result<T, PyErr> {
+pub(crate) fn guarded<T>(call: impl FnOnce() -> Result<T, Failed>) -> Result<T> {
     let broke = |_| Err(Failed::new(Failed::FAULT, Failed::FAULT_SAID));
     let called = catch_unwind(AssertUnwindSafe(call)).unwrap_or_else(broke);
     called.map_err(|failed| raised(&failed))
@@ -54,7 +54,7 @@ pub(crate) fn guarded<T>(call: impl FnOnce() -> Result<T, Failed>) -> Result<T, 
     feature = "statement",
     feature = "webhook"
 ))]
-pub(crate) fn answered<T>(call: impl FnOnce() -> T) -> Result<T, PyErr> {
+pub(crate) fn answered<T>(call: impl FnOnce() -> T) -> Result<T> {
     guarded(|| Ok(call()))
 }
 
@@ -95,7 +95,7 @@ const LARGE: usize = 2048;
 pub(crate) fn guarded_over<T: Send>(
     size: usize,
     call: impl FnOnce() -> Result<T, Failed> + Send,
-) -> Result<T, PyErr> {
+) -> Result<T> {
     guarded(|| {
         if (LARGE..).contains(&size) {
             Python::attach(|py| py.detach(call))

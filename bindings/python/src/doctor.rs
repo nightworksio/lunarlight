@@ -6,11 +6,11 @@ use lunarlight_bridge::doctor as bridge;
 use pyo3::prelude::*;
 use pyo3::types::PyList;
 
-use crate::failure::{answered, guarded_over};
+use crate::failure::{Result, answered, guarded_over};
 use crate::secrets::{Lent, lent, named};
 
 /// Adds the class and the constant of `doctor` to `module`.
-pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
+pub(crate) fn register(module: &Bound<'_, PyModule>) -> Result<()> {
     module.add_class::<Report>()?;
     module.add("DOCTOR_STEP_SUMMARY", bridge::STEP_SUMMARY)?;
     Ok(())
@@ -27,7 +27,7 @@ impl Report {
     /// `names`, where it is given one.
     #[new]
     #[pyo3(signature = (report, values = Vec::new(), names = None))]
-    fn new(report: &str, values: Vec<Lent>, names: Option<&Bound<'_, PyList>>) -> PyResult<Self> {
+    fn new(report: &str, values: Vec<Lent>, names: Option<&Bound<'_, PyList>>) -> Result<Self> {
         let secrets = named(values, names)?;
         guarded_over(report.len(), || {
             bridge::Report::new(report, &lent(&secrets)).map(Self)
@@ -35,51 +35,51 @@ impl Report {
     }
 
     /// Its status, the worst of its checks'.
-    fn status(&self) -> PyResult<&'static str> {
+    fn status(&self) -> Result<&'static str> {
         answered(|| self.0.status())
     }
 
     /// The exit code it calls for, where a warning exits with `warn` and a
     /// failure with `fail`.
-    fn exit_code(&self, warn: u8, fail: u8) -> PyResult<u8> {
+    fn exit_code(&self, warn: u8, fail: u8) -> Result<u8> {
         answered(|| self.0.exit_code(warn, fail))
     }
 
     /// Its lines for a person to read.
-    fn text(&self) -> PyResult<String> {
+    fn text(&self) -> Result<String> {
         answered(|| self.0.text())
     }
 
     /// Its JSON.
-    fn json(&self) -> PyResult<String> {
+    fn json(&self) -> Result<String> {
         answered(|| self.0.json())
     }
 
     /// Its annotations on a GitHub Actions run.
-    fn github(&self) -> PyResult<String> {
+    fn github(&self) -> Result<String> {
         answered(|| self.0.github())
     }
 
     /// The Markdown of a step's summary, within `within` bytes.
-    fn markdown(&self, within: usize) -> PyResult<String> {
+    fn markdown(&self, within: usize) -> Result<String> {
         answered(|| self.0.markdown(within))
     }
 
     /// Its SARIF, a finding that points at no file put at `unplaced`, and
     /// every file written from the directory `root`, where each is given.
-    fn sarif(&self, unplaced: Option<&str>, root: Option<&str>) -> PyResult<String> {
+    fn sarif(&self, unplaced: Option<&str>, root: Option<&str>) -> Result<String> {
         answered(|| self.0.sarif(unplaced, root))
     }
 
     /// GitLab's Code Quality of it, a finding that points at no file put at
     /// `unplaced`, where it is given.
-    fn code_quality(&self, unplaced: Option<&str>) -> PyResult<String> {
+    fn code_quality(&self, unplaced: Option<&str>) -> Result<String> {
         answered(|| self.0.code_quality(unplaced))
     }
 
     /// The annotations of a check run, as JSON, a finding that points at no
     /// file put at `unplaced`, where it is given.
-    fn annotations(&self, unplaced: Option<&str>) -> PyResult<String> {
+    fn annotations(&self, unplaced: Option<&str>) -> Result<String> {
         answered(|| self.0.annotations(unplaced))
     }
 }

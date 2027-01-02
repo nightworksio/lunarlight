@@ -6,7 +6,7 @@ use std::sync::{Mutex, PoisonError};
 use lunarlight_bridge::{Failure as Failed, Step, Task as Asking};
 use pyo3::prelude::*;
 
-use crate::failure::{answered, guarded};
+use crate::failure::{Result, answered, guarded};
 
 /// What an operation that may ask the host answers once it is done.
 pub(crate) enum Asked {
@@ -52,7 +52,7 @@ impl Task {
     /// The next step, once the question is answered with `answer`: what the
     /// operation answers where it is done, or the task of its next
     /// question.
-    fn answer(&self, py: Python<'_>, answer: &str) -> PyResult<Py<PyAny>> {
+    fn answer(&self, py: Python<'_>, answer: &str) -> Result<Py<PyAny>> {
         let held = self
             .held
             .lock()
@@ -82,7 +82,7 @@ impl Task {
 
 /// What `step` comes to, as Python is handed it, where it answers a text.
 #[cfg(any(feature = "cassette", feature = "egress", feature = "messageformat"))]
-pub(crate) fn written(py: Python<'_>, step: Step<String>) -> PyResult<Py<PyAny>> {
+pub(crate) fn written(py: Python<'_>, step: Step<String>) -> Result<Py<PyAny>> {
     stepped(py, step, Asked::Written, |py, text| {
         Ok(pyo3::types::PyString::new(py, &text).into_any().unbind())
     })
@@ -94,8 +94,8 @@ pub(crate) fn stepped<T>(
     py: Python<'_>,
     step: Step<T>,
     asked: impl FnOnce(Asking<T>) -> Asked,
-    done: impl FnOnce(Python<'_>, T) -> PyResult<Py<PyAny>>,
-) -> PyResult<Py<PyAny>> {
+    done: impl FnOnce(Python<'_>, T) -> Result<Py<PyAny>>,
+) -> Result<Py<PyAny>> {
     match step {
         Step::Done(answer) => done(py, guarded(|| answer)?),
         Step::Asks(task) => {

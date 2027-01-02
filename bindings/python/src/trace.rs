@@ -10,7 +10,7 @@ use lunarlight_bridge::trace as bridge;
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
 
-use crate::failure::{answered, guarded};
+use crate::failure::{Result, answered, guarded};
 use crate::redact::Redactor;
 use crate::secrets::{Bounds, Lent, bound, lent};
 
@@ -19,7 +19,7 @@ use crate::secrets::{Bounds, Lent, bound, lent};
 type Exposed = (Vec<u8>, Option<String>, Option<(Vec<String>, bool)>);
 
 /// Adds the classes and functions of `trace` to `module`.
-pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
+pub(crate) fn register(module: &Bound<'_, PyModule>) -> Result<()> {
     module.add_class::<TraceEndpoint>()?;
     module.add_class::<Export>()?;
     module.add_class::<Tracer>()?;
@@ -38,25 +38,25 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
 
 /// The `traceparent` `text`, read, as JSON.
 #[pyfunction]
-fn trace_traceparent(text: &str) -> PyResult<String> {
+fn trace_traceparent(text: &str) -> Result<String> {
     guarded(|| bridge::traceparent(text))
 }
 
 /// The `tracestate` the JSON list `values` says, as JSON.
 #[pyfunction]
-fn trace_tracestate(values: &str) -> PyResult<String> {
+fn trace_tracestate(values: &str) -> Result<String> {
     guarded(|| bridge::tracestate(values))
 }
 
 /// The context a request's JSON `headers` carry on, as JSON, or `null`.
 #[pyfunction]
-fn trace_received(headers: &str) -> PyResult<String> {
+fn trace_received(headers: &str) -> Result<String> {
     guarded(|| bridge::received(headers))
 }
 
 /// The headers a request carries the JSON `context` on in, as JSON.
 #[pyfunction]
-fn trace_carried(context: &str) -> PyResult<String> {
+fn trace_carried(context: &str) -> Result<String> {
     guarded(|| bridge::carried(context))
 }
 
@@ -78,7 +78,7 @@ impl TraceEndpoint {
         values: Vec<Lent>,
         names: Vec<Option<String>>,
         bounds: Bounds,
-    ) -> PyResult<Self> {
+    ) -> Result<Self> {
         guarded(|| {
             let secrets = bound(values, names, bounds)?;
             bridge::Endpoint::new(given, &lent(&secrets)).map(Self)
@@ -86,12 +86,12 @@ impl TraceEndpoint {
     }
 
     /// The host its address names.
-    fn host(&self) -> PyResult<String> {
+    fn host(&self) -> Result<String> {
         answered(|| self.0.host().to_owned())
     }
 
     /// Its encoding and its host.
-    fn __repr__(&self) -> PyResult<String> {
+    fn __repr__(&self) -> Result<String> {
         answered(|| format!("{:?}", self.0))
     }
 }
@@ -103,29 +103,29 @@ pub(crate) struct Export(bridge::Export);
 #[pymethods]
 impl Export {
     /// What it sends.
-    fn signal(&self) -> PyResult<&'static str> {
+    fn signal(&self) -> Result<&'static str> {
         answered(|| self.0.signal())
     }
 
     /// How many records it sends.
-    fn records(&self) -> PyResult<usize> {
+    fn records(&self) -> Result<usize> {
         answered(|| self.0.records())
     }
 
     /// The host it is sent to.
-    fn host(&self) -> PyResult<String> {
+    fn host(&self) -> Result<String> {
         answered(|| self.0.host().to_owned())
     }
 
     /// The request, as JSON, each secret named by its place.
-    fn request(&self) -> PyResult<String> {
+    fn request(&self) -> Result<String> {
         answered(|| self.0.request())
     }
 
     /// Each secret the request names, in order, its value, its name and the
     /// hosts it is bound to, as an endpoint is handed them, for the package
     /// that holds each as its own secret at once.
-    fn expose_secrets(&self) -> PyResult<Vec<Exposed>> {
+    fn expose_secrets(&self) -> Result<Vec<Exposed>> {
         answered(|| {
             let secrets = self.0.secrets().iter();
             let exposed = secrets.map(|secret| {
@@ -137,13 +137,13 @@ impl Export {
     }
 
     /// The body the request sends.
-    fn body<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyBytes>> {
+    fn body<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyBytes>> {
         let body = answered(|| self.0.body().to_vec())?;
         Ok(PyBytes::new(py, &body))
     }
 
     /// What and how many it sends, and its host.
-    fn __repr__(&self) -> PyResult<String> {
+    fn __repr__(&self) -> Result<String> {
         answered(|| format!("{:?}", self.0))
     }
 }
@@ -157,49 +157,49 @@ impl Tracer {
     /// The tracer the JSON `described` configures, sending to `endpoint`,
     /// each text through `redactor`.
     #[new]
-    fn new(described: &str, endpoint: &TraceEndpoint, redactor: &Redactor) -> PyResult<Self> {
+    fn new(described: &str, endpoint: &TraceEndpoint, redactor: &Redactor) -> Result<Self> {
         guarded(|| bridge::Tracer::new(described, &endpoint.0, redactor.bridge()).map(Self))
     }
 
     /// A span, begun at `now` as the JSON `begun` says, its ids drawn from
     /// `random`; `None` where `random` holds too few bytes.
-    fn begin(&self, begun: &str, random: &[u8], now: f64) -> PyResult<Option<Span>> {
+    fn begin(&self, begun: &str, random: &[u8], now: f64) -> Result<Option<Span>> {
         guarded(|| self.0.begin(begun, random, now).map(|span| span.map(Span)))
     }
 
     /// The context a request's JSON `headers` carry on, as JSON, or `null`.
-    fn carried_on(&self, headers: &str) -> PyResult<String> {
+    fn carried_on(&self, headers: &str) -> Result<String> {
         guarded(|| self.0.carried_on(headers))
     }
 
     /// What came of every span so far, as JSON.
-    fn counts(&self) -> PyResult<String> {
+    fn counts(&self) -> Result<String> {
         answered(|| self.0.counts())
     }
 
     /// How many spans are held.
-    fn pending(&self) -> PyResult<usize> {
+    fn pending(&self) -> Result<usize> {
         answered(|| self.0.pending())
     }
 
     /// Whether what is held is due to be sent at `now`.
-    fn due(&self, now: f64) -> PyResult<bool> {
+    fn due(&self, now: f64) -> Result<bool> {
         answered(|| self.0.due(now))
     }
 
     /// The oldest spans held, written as the request that sends them.
-    fn take(&self) -> PyResult<Option<Export>> {
+    fn take(&self) -> Result<Option<Export>> {
         answered(|| self.0.take().map(Export))
     }
 
     /// How many of `records` spans the collector took, by the JSON
     /// `answer` and its `body`.
-    fn settle(&self, records: usize, answer: &str, body: &[u8]) -> PyResult<usize> {
+    fn settle(&self, records: usize, answer: &str, body: &[u8]) -> Result<usize> {
         guarded(|| self.0.settle(records, answer, body))
     }
 
     /// What came of its spans.
-    fn __repr__(&self) -> PyResult<String> {
+    fn __repr__(&self) -> Result<String> {
         answered(|| format!("{:?}", self.0))
     }
 }
@@ -211,37 +211,37 @@ pub(crate) struct Span(bridge::Span);
 #[pymethods]
 impl Span {
     /// Its context, as JSON.
-    fn context(&self) -> PyResult<String> {
+    fn context(&self) -> Result<String> {
         answered(|| self.0.context())
     }
 
     /// Whether what it is told is kept.
-    fn is_recording(&self) -> PyResult<bool> {
+    fn is_recording(&self) -> Result<bool> {
         answered(|| self.0.is_recording())
     }
 
     /// Names it `name`.
-    fn name(&self, name: &str) -> PyResult<()> {
+    fn name(&self, name: &str) -> Result<()> {
         answered(|| self.0.name(name))
     }
 
     /// Says the JSON `attributes` of it.
-    fn set(&self, attributes: &str) -> PyResult<()> {
+    fn set(&self, attributes: &str) -> Result<()> {
         guarded(|| self.0.set(attributes))
     }
 
     /// Says how it went, the JSON `status`.
-    fn status(&self, status: &str) -> PyResult<()> {
+    fn status(&self, status: &str) -> Result<()> {
         guarded(|| self.0.status(status))
     }
 
     /// Ends it at `now`.
-    fn end(&self, now: f64) -> PyResult<()> {
+    fn end(&self, now: f64) -> Result<()> {
         answered(|| self.0.end(now))
     }
 
     /// Its context, and whether it is recording.
-    fn __repr__(&self) -> PyResult<String> {
+    fn __repr__(&self) -> Result<String> {
         answered(|| format!("{:?}", self.0))
     }
 }
@@ -255,12 +255,12 @@ impl Meter {
     /// The meter the JSON `described` configures, started at `now`, each
     /// text through `redactor`.
     #[new]
-    fn new(described: &str, redactor: &Redactor, now: f64) -> PyResult<Self> {
+    fn new(described: &str, redactor: &Redactor, now: f64) -> Result<Self> {
         guarded(|| bridge::Meter::new(described, redactor.bridge(), now).map(Self))
     }
 
     /// The counter `name`.
-    fn counter(&self, name: &str, description: &str, unit: &str) -> PyResult<Counter> {
+    fn counter(&self, name: &str, description: &str, unit: &str) -> Result<Counter> {
         answered(|| Counter(self.0.counter(name, description, unit)))
     }
 
@@ -272,7 +272,7 @@ impl Meter {
         description: &str,
         unit: &str,
         bounds: &str,
-    ) -> PyResult<Histogram> {
+    ) -> Result<Histogram> {
         guarded(|| {
             self.0
                 .histogram(name, description, unit, bounds)
@@ -282,28 +282,28 @@ impl Meter {
 
     /// Every metric read at `now`, written as the request that sends it to
     /// `endpoint`.
-    fn take(&self, endpoint: &TraceEndpoint, now: f64) -> PyResult<Option<Export>> {
+    fn take(&self, endpoint: &TraceEndpoint, now: f64) -> Result<Option<Export>> {
         answered(|| self.0.take(&endpoint.0, now).map(Export))
     }
 
     /// How many of `records` points the collector took, by the JSON
     /// `answer` and its `body`.
-    fn settle(&self, records: usize, answer: &str, body: &[u8]) -> PyResult<usize> {
+    fn settle(&self, records: usize, answer: &str, body: &[u8]) -> Result<usize> {
         guarded(|| self.0.settle(records, answer, body))
     }
 
     /// What came of every point so far, as JSON.
-    fn counts(&self) -> PyResult<String> {
+    fn counts(&self) -> Result<String> {
         answered(|| self.0.counts())
     }
 
     /// Every metric as Prometheus' text, read at `now`.
-    fn prometheus(&self, now: f64) -> PyResult<String> {
+    fn prometheus(&self, now: f64) -> Result<String> {
         answered(|| self.0.prometheus(now))
     }
 
     /// Its temporality, its instruments, and what came of what it sent.
-    fn __repr__(&self) -> PyResult<String> {
+    fn __repr__(&self) -> Result<String> {
         answered(|| format!("{:?}", self.0))
     }
 }
@@ -315,12 +315,12 @@ pub(crate) struct Counter(bridge::Counter);
 #[pymethods]
 impl Counter {
     /// Adds `value` to the sum of the JSON `attributes`.
-    fn add(&self, value: u64, attributes: &str) -> PyResult<()> {
+    fn add(&self, value: u64, attributes: &str) -> Result<()> {
         guarded(|| self.0.add(value, attributes))
     }
 
     /// Its name.
-    fn __repr__(&self) -> PyResult<String> {
+    fn __repr__(&self) -> Result<String> {
         answered(|| format!("{:?}", self.0))
     }
 }
@@ -332,12 +332,12 @@ pub(crate) struct Histogram(bridge::Histogram);
 #[pymethods]
 impl Histogram {
     /// Counts `value` in the buckets of the JSON `attributes`.
-    fn record(&self, value: f64, attributes: &str) -> PyResult<()> {
+    fn record(&self, value: f64, attributes: &str) -> Result<()> {
         guarded(|| self.0.record(value, attributes))
     }
 
     /// Its name.
-    fn __repr__(&self) -> PyResult<String> {
+    fn __repr__(&self) -> Result<String> {
         answered(|| format!("{:?}", self.0))
     }
 }
@@ -351,43 +351,43 @@ impl Logger {
     /// The logger the JSON `described` configures, sending to `endpoint`,
     /// each text through `redactor`.
     #[new]
-    fn new(described: &str, endpoint: &TraceEndpoint, redactor: &Redactor) -> PyResult<Self> {
+    fn new(described: &str, endpoint: &TraceEndpoint, redactor: &Redactor) -> Result<Self> {
         guarded(|| bridge::Logger::new(described, &endpoint.0, redactor.bridge()).map(Self))
     }
 
     /// Writes the record the JSON `emitted` says at `now`.
-    fn emit(&self, emitted: &str, now: f64) -> PyResult<()> {
+    fn emit(&self, emitted: &str, now: f64) -> Result<()> {
         guarded(|| self.0.emit(emitted, now))
     }
 
     /// What came of every record so far, as JSON.
-    fn counts(&self) -> PyResult<String> {
+    fn counts(&self) -> Result<String> {
         answered(|| self.0.counts())
     }
 
     /// How many records are held.
-    fn pending(&self) -> PyResult<usize> {
+    fn pending(&self) -> Result<usize> {
         answered(|| self.0.pending())
     }
 
     /// Whether what is held is due to be sent at `now`.
-    fn due(&self, now: f64) -> PyResult<bool> {
+    fn due(&self, now: f64) -> Result<bool> {
         answered(|| self.0.due(now))
     }
 
     /// The oldest records held, written as the request that sends them.
-    fn take(&self) -> PyResult<Option<Export>> {
+    fn take(&self) -> Result<Option<Export>> {
         answered(|| self.0.take().map(Export))
     }
 
     /// How many of `records` records the collector took, by the JSON
     /// `answer` and its `body`.
-    fn settle(&self, records: usize, answer: &str, body: &[u8]) -> PyResult<usize> {
+    fn settle(&self, records: usize, answer: &str, body: &[u8]) -> Result<usize> {
         guarded(|| self.0.settle(records, answer, body))
     }
 
     /// What came of its records.
-    fn __repr__(&self) -> PyResult<String> {
+    fn __repr__(&self) -> Result<String> {
         answered(|| format!("{:?}", self.0))
     }
 }
