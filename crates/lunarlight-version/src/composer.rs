@@ -5,7 +5,7 @@ use std::fmt;
 
 use lunarlight_bytes::leading_digits;
 
-use crate::number::{SIGNED, number};
+use crate::number::{MOST_SIGNED, number};
 use crate::{Error, Limits, Standing, Step};
 
 /// The words of a stability, in the order Composer's pattern tries them.
@@ -522,7 +522,7 @@ fn canonical(normalized: &str, offset: usize) -> Result<Vec<Piece>, Error> {
         .iter()
         .map(|part| {
             if leading_digits(part) == part.len() {
-                number(part, offset, SIGNED).map(Piece::Number)
+                number(part, offset, MOST_SIGNED).map(Piece::Number)
             } else {
                 Ok(Piece::Word(rank(part)))
             }

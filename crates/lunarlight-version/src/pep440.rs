@@ -5,7 +5,7 @@ use std::fmt;
 
 use lunarlight_bytes::leading_digits;
 
-use crate::number::{UNSIGNED, number};
+use crate::number::{MOST_UNSIGNED, number};
 use crate::{Error, Limits, Standing, Step};
 
 /// What may stand between the parts of a version, and is read as nothing.
@@ -399,7 +399,7 @@ impl Reader<'_> {
             let end = start.saturating_add(length);
             let segment = self.text.get(start..end).unwrap_or_default();
             segments.push(if leading_digits(segment) == length {
-                Local::Number(number(segment, self.place(start), UNSIGNED)?)
+                Local::Number(number(segment, self.place(start), MOST_UNSIGNED)?)
             } else {
                 Local::Word(segment.to_owned())
             });
@@ -422,7 +422,7 @@ impl Reader<'_> {
         let value = number(
             self.text.get(start..end).unwrap_or_default(),
             self.place(start),
-            UNSIGNED,
+            MOST_UNSIGNED,
         )?;
         self.at = end;
         Ok(Some(value))

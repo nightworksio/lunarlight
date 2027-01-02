@@ -103,7 +103,7 @@ const SUFFIXES: [&str; 4] = [" in ", " (", " [", " - "];
 /// The most numbers a version has whose step [`Bump::size`] tells: the
 /// first, the second and the third are what most projects name the major,
 /// the minor and the patch, and what a fourth means is each project's own.
-const SIZED_NUMBERS: usize = 3;
+const MOST_SIZED_NUMBERS: usize = 3;
 
 /// The change a dependency bot's pull request proposes, as its title says
 /// it: read, and answered by a method for each part, as every value here is.
@@ -222,7 +222,7 @@ impl Bump {
     #[must_use]
     pub fn size(&self) -> Option<Step> {
         let sized = |version: Option<&str>| {
-            numbers(version?).filter(|numbers| numbers.len() <= SIZED_NUMBERS)
+            numbers(version?).filter(|numbers| numbers.len() <= MOST_SIZED_NUMBERS)
         };
         let (from, to) = (sized(self.from.as_deref())?, sized(self.to.as_deref())?);
         Some(

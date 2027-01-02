@@ -5,7 +5,7 @@ use std::fmt;
 
 use lunarlight_bytes::digits;
 
-use crate::number::{UNSIGNED, number};
+use crate::number::{MOST_UNSIGNED, number};
 use crate::{Error, Limits, Standing, Step};
 
 /// A version as Semantic Versioning 2.0.0 writes one: three numbers, an
@@ -199,7 +199,7 @@ fn numeric(part: &str, at: usize) -> Result<u64, Error> {
     if part.len() > 1 && part.starts_with('0') {
         return Err(Error::LeadingZero { at });
     }
-    number(part, at, UNSIGNED)
+    number(part, at, MOST_UNSIGNED)
 }
 
 /// The dot-separated identifiers of a pre-release, which may not have a
