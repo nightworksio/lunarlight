@@ -173,6 +173,7 @@ impl<'k, K: Kv + ?Sized> Reading<'k, K> {
 }
 
 /// Some of the keys under a prefix, for one look over what is there.
+#[non_exhaustive]
 pub struct Stretch {
     /// Their keys.
     pub keys: Vec<Vec<String>>,

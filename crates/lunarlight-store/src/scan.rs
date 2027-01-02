@@ -81,6 +81,7 @@ pub enum Lexeme<'a> {
 
 /// A token, and the bytes of the text it covers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Token<'a> {
     /// Where it begins, in bytes from the start of the text.
     pub start: usize,
