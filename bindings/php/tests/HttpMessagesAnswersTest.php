@@ -63,9 +63,14 @@ final class HttpMessagesAnswersTest extends TestCase
             [['accept', 'application/json'], ['Authorization', 'Bearer tok-6604']],
             array_map(static fn(array $pair): array => [$pair[0], $pair[1]->expose()], $request->headers()->pairs()),
         );
-        self::assertSame('[REDACTED]', $request->headers()->get('Accept')?->redacted());
+        // `Accept` is one of the headers shown where nobody says which, and no set shows a credential.
+        self::assertSame('application/json', $request->headers()->get('Accept')?->redacted());
         $typed = $request->header('Content-Type', 'text/csv')->replacing('content-type', 'application/json');
         self::assertSame('application/json', $typed->headers()->get('Content-Type')?->redacted());
+        $bearer = $typed->headers()->get('Authorization')?->redacted();
+        self::assertIsString($bearer);
+        self::assertStringNotContainsString('tok-6604', $bearer);
+        self::assertStringNotContainsString('tok-6604', print_r($typed, true));
     }
 
     public function testARequestsDumpWithholdsItsLoginAndEachSecretOfItsUrl(): void
