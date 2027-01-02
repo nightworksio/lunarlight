@@ -336,3 +336,25 @@ fn a_pass_runs_no_more_of_a_workflow_than_it_is_told_and_the_next_goes_on() {
     }
     assert_eq!(status(&engine, "o-2"), Some(Status::Running));
 }
+
+#[test]
+fn an_instance_that_ran_is_counted_whatever_became_of_the_store() {
+    let (shared, log) = (Shared::new(), Log::default());
+    for of in ["o-1", "o-2"] {
+        started(&shared.engine("a"), of);
+        shared.clock.advance(Duration::from_secs(1));
+    }
+    let (kv, ran) = (Arc::clone(&shared.kv), Arc::clone(&log));
+    let body = move |_: Steps, _: String| {
+        ran.lock().unwrap().push("ran".to_owned());
+        kv.fail_next(away());
+        std::future::ready(Ok::<(), Stop>(()))
+    };
+    let workflows = Workflows::new()
+        .with(Workflow::new(Flow::new(name()), body))
+        .unwrap();
+    let engine = shared.engine("a").most_runs(1);
+    let stopped = answered(engine.run_due(&workflows)).unwrap();
+    assert_eq!(stopped.unwrap_err().reason(), StopKind::Unreached);
+    assert_eq!(*log.lock().unwrap(), ["ran"]);
+}

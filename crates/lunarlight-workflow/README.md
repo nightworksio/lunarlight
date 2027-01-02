@@ -206,6 +206,9 @@ An instance started before with less room keeps why it failed, and its input
 is let go of where the two do not fit: no run reads the input of one that
 failed.
 
+A step's value larger than the store holds fails its instance, with a
+reason that says so: the step's work is done, and is not done again.
+
 The engine keeps every key below `lunarlight-workflow`, and reads no
 other. Instances kept below another first part are brought there before
 a program runs, or it takes none of them up. Where the store is a table

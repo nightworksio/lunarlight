@@ -441,9 +441,10 @@ where
     /// run after a while, or counts what it asks of its store. Without it a
     /// pass runs every instance that is due.
     ///
-    /// The others stay due, and are the next pass's to run. One that another
-    /// runner holds, or that could not be run, is none of them, so that it
-    /// takes no other's turn.
+    /// The others stay due, and are the next pass's to run. One whose body ran
+    /// is counted whatever became of it, as where the store went away before its
+    /// end was written. One that another runner holds, or whose body was not
+    /// reached, is not, so that it takes no other's turn.
     #[must_use]
     pub fn most_runs(mut self, most: u32) -> Self {
         self.most_runs = Some(most.max(1));
@@ -544,14 +545,19 @@ where
     ) -> Result<Came, Stop> {
         let at = key(workflow.as_str(), "instances", id.as_str());
         match self.kv.get(&at).await.map_err(Stop::unreached)? {
-            Some(found) => self.passed(workflows, workflow, id, found, &|_| {}).await,
+            Some(found) => {
+                let say = &|_: &str| {};
+                self.passed(workflows, workflow, id, found, say, &mut 0)
+                    .await
+            }
             None => Ok(Came::Idle),
         }
     }
 
     /// Runs the instance `id` of `workflow`, its record read as `found`, as
     /// [`run`](Self::run) says, and hands `say` what an operator is to know
-    /// of it.
+    /// of it. `runs` counts one more where its body is run, whatever becomes of
+    /// it after.
     async fn passed(
         &self,
         workflows: &Workflows,
@@ -559,6 +565,7 @@ where
         id: &InstanceId,
         found: Stamped,
         say: &(dyn Fn(&str) + Sync),
+        runs: &mut u32,
     ) -> Result<Came, Stop> {
         let at = key(workflow.as_str(), "instances", id.as_str());
         let kept = Kept::read(&found.value).ok_or_else(|| Stop::unreadable(UNREAD))?;
@@ -619,6 +626,7 @@ where
                 kept,
                 versionstamp: found.versionstamp,
             };
+            *runs = runs.saturating_add(1);
             match self.taken(workflows, due, held, say).await? {
                 Some(ran) => ran,
                 None => return Ok(Came::Elsewhere),
@@ -828,18 +836,22 @@ where
         id: &InstanceId,
         input: Vec<u8>,
     ) -> Result<Started, InstanceError> {
-        if input.len().saturating_add(ROOM) > self.kv.most_value() {
-            // One started before is there, whatever an input may be by now.
-            return match self.status(workflow, id).await? {
-                Some(_) => Ok(Started::Already),
-                None => Err(InstanceError::unfit(format!(
-                    "it is larger than the {} bytes the engine keeps of one in its store",
-                    self.kv.most_value().saturating_sub(ROOM)
-                ))),
-            };
-        }
         let (name, id) = (workflow.as_str(), id.as_str());
         let unreached = InstanceError::unreached;
+        if input.len().saturating_add(ROOM) > self.kv.most_value() {
+            // One started before is there, whatever its record holds and an
+            // input may be by now, as the writes below find it.
+            for what in ["instances", "failed", "done"] {
+                let taken = self.kv.get(&key(name, what, id)).await;
+                if taken.map_err(unreached)?.is_some() {
+                    return Ok(Started::Already);
+                }
+            }
+            return Err(InstanceError::unfit(format!(
+                "it is larger than the {} bytes the engine keeps of one in its store",
+                self.kv.most_value().saturating_sub(ROOM)
+            )));
+        }
         let start = self.drawn().map_err(|refused| {
             InstanceError::unreached(format!(
                 "the instance's start could not be named: {refused}"

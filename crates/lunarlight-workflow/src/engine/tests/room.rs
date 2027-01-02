@@ -68,6 +68,58 @@ fn an_input_that_leaves_no_room_starts_no_instance() {
 }
 
 #[test]
+fn an_id_that_is_taken_is_answered_so_whatever_its_record_holds() {
+    for what in ["instances", "failed", "done"] {
+        let shared = small();
+        let engine = shared.engine("a");
+        let other = b"another version's".to_vec();
+        let taken = shared.kv.set_if(&key("orders", what, "o-1"), other, None);
+        assert!(answered(taken).unwrap().unwrap().is_some());
+        for length in [1, MOST] {
+            let created = engine.create(&name(), &id("o-1"), vec![b'x'; length]);
+            assert_eq!(answered(created).unwrap(), Ok(Started::Already), "{what}");
+        }
+    }
+}
+
+#[test]
+fn a_step_whose_value_is_more_than_the_store_holds_is_done_once_and_fails_its_instance() {
+    // A record is its value behind one byte.
+    for (length, done) in [(MOST - 1, true), (MOST, false)] {
+        let (shared, log) = (small(), Log::default());
+        let engine = shared.engine("a");
+        started(&engine, "o-1");
+        let works = Arc::clone(&log);
+        let body = move |steps: Steps, _: String| {
+            let works = Arc::clone(&works);
+            async move {
+                let work = move |_: Attempt| {
+                    works.lock().unwrap().push("worked".to_owned());
+                    std::future::ready(Ok::<_, Failure>("x".repeat(length)))
+                };
+                steps.run("charge", TRIES, work).await.map(drop)
+            }
+        };
+        let workflows = Workflows::new()
+            .with(Workflow::new(Flow::new(name()), body))
+            .unwrap();
+        for _ in 0..3 {
+            answered(engine.run_due(&workflows)).unwrap().unwrap();
+            shared.clock.advance(Duration::from_hours(1));
+        }
+        assert_eq!(*log.lock().unwrap(), ["worked"], "{length}");
+        match status(&engine, "o-1").unwrap() {
+            Status::Failed(reason) => {
+                assert!(!done);
+                let said = "what it came to is 2001 bytes, more than the 2000 its store holds";
+                assert!(reason.as_str().ends_with(said), "{reason}");
+            }
+            stood => assert_eq!((stood, done), (Status::Done, true)),
+        }
+    }
+}
+
+#[test]
 fn a_reason_is_cut_to_what_the_store_has_left_beside_the_input() {
     let shared = small();
     let engine = shared.engine("a");
