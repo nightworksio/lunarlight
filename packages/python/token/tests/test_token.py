@@ -70,13 +70,15 @@ def test_what_is_written_wrong_is_refused() -> None:
     with pytest.raises(TokenError) as refused:
         Totp.from_base32("not base32")
     assert refused.value.kind == "bad_secret"
+    totp = Totp.from_base32(SECRET)
     for issuer in ("No:tes", "", "n" * (MOST_SUBJECT_BYTES + 1)):
         with pytest.raises(TokenError) as label:
-            Totp.from_base32(SECRET).uri(issuer, "ada")
+            totp.uri(issuer, "ada")
         assert label.value.kind == "bad_label"
-    assert "issuer=" + "n" * MOST_SUBJECT_BYTES in Totp.from_base32(SECRET).uri("n" * MOST_SUBJECT_BYTES, "a").expose()
+    assert "issuer=" + "n" * MOST_SUBJECT_BYTES in totp.uri("n" * MOST_SUBJECT_BYTES, "a").expose()
+    key, naive, nonce = Key("e1", pem=pem()), datetime(2027, 1, 15), bytes(16)
     with pytest.raises(ValueError, match="time zone"):
-        mint(Key("e1", pem=pem()), "invite", 60, datetime(2027, 1, 15), bytes(16))
+        mint(key, "invite", 60, naive, nonce)
 
 
 def test_the_constants_are_the_crates() -> None:
