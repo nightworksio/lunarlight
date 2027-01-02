@@ -13,12 +13,12 @@ pub enum StopKind {
     /// The page is larger than the limits read, and none of it was read.
     TooLarge {
         /// The most bytes the limits read.
-        limit: usize,
+        most: usize,
     },
     /// Its elements nest deeper than the limits read.
     TooDeep {
         /// The deepest the limits read.
-        limit: usize,
+        most: usize,
     },
     /// The page ends inside a tag, as a page cut off on its way often
     /// does. A browser drops such a tag with every byte after its `<`.
@@ -28,8 +28,8 @@ pub enum StopKind {
 impl StopKind {
     /// Every kind, each with a limit of 0, in the order they are declared.
     pub const ALL: [Self; 3] = [
-        Self::TooLarge { limit: 0 },
-        Self::TooDeep { limit: 0 },
+        Self::TooLarge { most: 0 },
+        Self::TooDeep { most: 0 },
         Self::Syntax,
     ];
 
@@ -47,9 +47,9 @@ impl StopKind {
     /// The limit the page passed, for a kind that is one: in bytes, or in
     /// elements within one another.
     #[must_use]
-    pub const fn limit(self) -> Option<usize> {
+    pub const fn most(self) -> Option<usize> {
         match self {
-            Self::TooLarge { limit } | Self::TooDeep { limit } => Some(limit),
+            Self::TooLarge { most: limit } | Self::TooDeep { most: limit } => Some(limit),
             Self::Syntax => None,
         }
     }
@@ -59,8 +59,8 @@ impl StopKind {
     /// What the kind says, the same in every language.
     fn message(self) -> Message<'static> {
         match self {
-            Self::TooLarge { limit } => messages::stop_too_large(limit),
-            Self::TooDeep { limit } => messages::stop_too_deep(limit),
+            Self::TooLarge { most } => messages::stop_too_large(most),
+            Self::TooDeep { most } => messages::stop_too_deep(most),
             Self::Syntax => messages::stop_syntax(),
         }
     }
@@ -90,7 +90,7 @@ pub type Stop = Refusal<StopKind>;
 /// page ends inside are all that stop it.
 pub(crate) fn from_html(error: lunarlight_xml::Error, html: &str) -> Stop {
     let kind = match error.reason() {
-        lunarlight_xml::Kind::TooDeep { limit } => StopKind::TooDeep { limit },
+        lunarlight_xml::Kind::TooDeep { limit } => StopKind::TooDeep { most: limit },
         _ => StopKind::Syntax,
     };
     Stop::new(kind, html, error.at())

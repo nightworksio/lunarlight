@@ -16,7 +16,7 @@
 //!   is read from; each block that is not JSON as `{ "block", "error",
 //!   "at" }`, its index, `json`'s kind and the byte of its text the
 //!   refusal is at; where reading the page stopped, `{ "error", "at",
-//!   "line", "limit" }` with `too_large`, `too_deep` or `syntax`, the byte of
+//!   "line", "most" }` with `too_large`, `too_deep` or `syntax`, the byte of
 //!   the page, its line from 1 and the limit it passed, left out for
 //!   `syntax`, or `null`; and each node, in order, as `{ "block", "depth", "path", "types" }`, the
 //!   path a list of keys and indexes from its block's own value.
@@ -169,8 +169,8 @@ mod runner {
             .collect();
         let stop = page.stop().map(|stop| {
             let mut fields = json!({ "error": stop.kind(), "at": stop.at(), "line": stop.line() });
-            if let Some(limit) = stop.reason().limit() {
-                fields["limit"] = json!(limit);
+            if let Some(most) = stop.reason().most() {
+                fields["most"] = json!(most);
             }
             fields
         });

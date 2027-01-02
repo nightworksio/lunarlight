@@ -13,24 +13,24 @@ fn each_kind_has_its_name_and_says_what_it_is() {
         assert_eq!(kind.said().id(), format!("jsonld.stop.{}", kind.name()));
     }
     assert_eq!(
-        StopKind::TooLarge { limit: 10 }.to_string(),
+        StopKind::TooLarge { most: 10 }.to_string(),
         "the page is larger than 10 bytes"
     );
     assert_eq!(
-        StopKind::TooLarge { limit: 1 }.to_string(),
+        StopKind::TooLarge { most: 1 }.to_string(),
         "the page is larger than 1 byte"
     );
     assert_eq!(
-        StopKind::TooDeep { limit: 2 }.to_string(),
+        StopKind::TooDeep { most: 2 }.to_string(),
         "the page nests its elements deeper than 2"
     );
     assert_eq!(StopKind::Syntax.to_string(), "the page ends inside a tag");
     let limits = [
-        StopKind::TooLarge { limit: 10 },
-        StopKind::TooDeep { limit: 2 },
+        StopKind::TooLarge { most: 10 },
+        StopKind::TooDeep { most: 2 },
         StopKind::Syntax,
     ]
-    .map(StopKind::limit);
+    .map(StopKind::most);
     assert_eq!(limits, [Some(10), Some(2), None]);
 }
 
@@ -44,7 +44,7 @@ fn the_html_reader_s_refusal_is_where_the_page_stopped() {
         }
     };
     let stop = from_html(error, html);
-    assert_eq!(stop.reason(), StopKind::TooDeep { limit: 1 });
+    assert_eq!(stop.reason(), StopKind::TooDeep { most: 1 });
     assert_eq!((stop.kind(), stop.at(), stop.line()), ("too_deep", 6, 2));
     assert_eq!(
         stop.to_string(),

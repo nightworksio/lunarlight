@@ -23,23 +23,23 @@ pub(crate) const fn duration_too_long() -> Message<'static> {
 }
 
 /// A page of a site is read for the data it holds for machines.
-pub(crate) fn stop_too_large(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        format!("the page is larger than {limit} byte")
+pub(crate) fn stop_too_large(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("the page is larger than {most} byte")
     } else {
-        format!("the page is larger than {limit} bytes")
+        format!("the page is larger than {most} bytes")
     };
     Message::new("jsonld.stop.too_large", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// A page of a site is read for the data it holds for machines. An element of a page may hold other elements.
-pub(crate) fn stop_too_deep(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("the page nests its elements deeper than {limit}");
+pub(crate) fn stop_too_deep(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = format!("the page nests its elements deeper than {most}");
     Message::new("jsonld.stop.too_deep", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// A page of a site is read for the data it holds for machines. A tag is what opens or closes an element.
