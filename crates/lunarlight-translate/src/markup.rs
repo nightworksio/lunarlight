@@ -15,7 +15,7 @@
 //! translation is read back as markup: each element in place of the kept
 //! part it numbers, whatever the service wrote in it, so a kept part is
 //! always the caller's own. A translation that drops one, writes one twice
-//! or holds markup this crate did not write is [`Lost`], and the others of
+//! or holds markup this crate did not write is [`MarkupError`], and the others of
 //! its request are read all the same.
 //!
 //! A LibreTranslate server hands its HTML back unescaped, so its answer is
@@ -42,7 +42,7 @@ pub const MOST_TAG: usize = 256;
 /// Why a translation could not be read back with its kept parts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum Lost {
+pub enum MarkupError {
     /// The service left out a kept part.
     Dropped,
     /// The service wrote a kept part more than once.
@@ -52,7 +52,7 @@ pub enum Lost {
     Markup,
 }
 
-impl Lost {
+impl MarkupError {
     /// Every reason.
     pub const ALL: [Self; 3] = [Self::Dropped, Self::Repeated, Self::Markup];
 
@@ -68,7 +68,7 @@ impl Lost {
     }
 }
 
-impl Lost {
+impl MarkupError {
     const fn message(self) -> Message<'static> {
         match self {
             Self::Dropped => messages::lost_dropped(),
@@ -78,9 +78,9 @@ impl Lost {
     }
 }
 
-lunarlight_said::says!(Lost);
+lunarlight_said::says!(MarkupError);
 
-impl std::error::Error for Lost {}
+impl std::error::Error for MarkupError {}
 
 /// The element a service keeps a part by: its name, and the attribute
 /// that tells it so.
@@ -146,14 +146,14 @@ fn escape(words: &str, into: &mut String) {
 ///
 /// # Errors
 ///
-/// [`Lost`] where a kept part is left out or written twice, or where the
+/// [`MarkupError`] where a kept part is left out or written twice, or where the
 /// answer holds markup that was not sent.
 pub(crate) fn read(
     answer: &str,
     text: &Text,
     service: Service,
     marked: bool,
-) -> Result<String, Lost> {
+) -> Result<String, MarkupError> {
     if !marked {
         return Ok(answer.to_owned());
     }
@@ -169,7 +169,7 @@ pub(crate) fn read(
         read.push_str(before);
         let (mark, after) = from.split_at(1);
         if mark == "&" && !unescaped {
-            let (character, after) = entity(after).ok_or(Lost::Markup)?;
+            let (character, after) = entity(after).ok_or(MarkupError::Markup)?;
             read.push(character);
             rest = after;
             continue;
@@ -183,13 +183,13 @@ pub(crate) fn read(
                 rest = after;
                 continue;
             }
-            return Err(Lost::Markup);
+            return Err(MarkupError::Markup);
         };
         let (Some(slot), Some(part)) = (seen.get_mut(number), kept.get(number)) else {
-            return Err(Lost::Markup);
+            return Err(MarkupError::Markup);
         };
         if *slot {
-            return Err(Lost::Repeated);
+            return Err(MarkupError::Repeated);
         }
         *slot = true;
         read.push_str(part);
@@ -197,7 +197,7 @@ pub(crate) fn read(
     }
     read.push_str(rest);
     if seen.contains(&false) {
-        return Err(Lost::Dropped);
+        return Err(MarkupError::Dropped);
     }
     Ok(read)
 }

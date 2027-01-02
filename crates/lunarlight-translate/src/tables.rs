@@ -10,8 +10,8 @@ use serde_json::{Value, json};
 use crate::{
     ANSWER_BYTES, AZURE_API, AZURE_VERSION, BRAZILIAN_PORTUGUESE, DEEPL_API, DEEPL_FREE_API,
     DEEPL_FREE_SUFFIX, DEPTH, EXCERPT, Formality, GOOGLE_API, GOOGLE_BASIC_API, Kind,
-    LATIN_AMERICAN_SPANISH, Lost, MOST_DEPTH_SET, MOST_GLOSSARY, MOST_NAME, MOST_TAG, MOST_TERM,
-    Service, US_ENGLISH,
+    LATIN_AMERICAN_SPANISH, MOST_DEPTH_SET, MOST_GLOSSARY, MOST_NAME, MOST_TAG, MOST_TERM,
+    MarkupError, Service, US_ENGLISH,
 };
 
 #[test]
@@ -36,7 +36,7 @@ fn the_tables_are_the_constants() {
             )
             .map(|kind| json!([kind.name(), kind.passes()])),
             "LATIN_AMERICAN_SPANISH": LATIN_AMERICAN_SPANISH,
-            "LOST": Lost::ALL.map(Lost::kind),
+            "LOST": MarkupError::ALL.map(MarkupError::kind),
             "LIMITS": {
                 "answer_bytes": ANSWER_BYTES,
                 "depth": DEPTH,
