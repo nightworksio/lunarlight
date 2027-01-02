@@ -438,11 +438,13 @@ test("the limits are the reader's own unless set, and the crate's", () => {
     expect({
         MEDIA: MULTIPART_TYPE,
         MOST_BOUNDARY_BYTES: BOUNDARY_BYTES,
-        MOST_BYTES: MULTIPART_BYTES,
-        MOST_HEADER_BYTES: MULTIPART_HEADER_BYTES,
-        MOST_NAME_BYTES: MULTIPART_NAME_BYTES,
-        MOST_PARTS: MULTIPART_PARTS,
-        MOST_PART_BYTES: MULTIPART_PART_BYTES,
+        LIMITS: {
+            bytes: MULTIPART_BYTES,
+            header_bytes: MULTIPART_HEADER_BYTES,
+            name_bytes: MULTIPART_NAME_BYTES,
+            part_bytes: MULTIPART_PART_BYTES,
+            parts: MULTIPART_PARTS,
+        },
     }).toEqual({ ...table, KINDS: undefined });
     const set = new MultipartLimits(2, 3, 4, 5, 6);
     expect(read(set)).toEqual([2, 3, 4, 5, 6]);

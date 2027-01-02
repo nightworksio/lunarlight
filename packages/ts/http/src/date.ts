@@ -11,7 +11,7 @@ import { LATEST_TIMESTAMP, cut, longerThan, lower, trimmed } from '@nightworksio
 import { days } from '@nightworksio/lunarlight-calendar';
 
 /** The longest date read: the form a sender writes is 29 bytes, and anything far longer is not a date. */
-const MOST = 64;
+const MOST_DATE_BYTES = 64;
 
 /**
  * The names of the days of the week, from Monday, as HTTP spells them: the crate's table of them,
@@ -106,7 +106,7 @@ function twoDigits(value: number): string {
 /** The seconds since 1970 that `text` names, or nothing where it is no date. */
 export function httpDate(text: string): number | undefined {
     let date = trimmed(text, ' \t');
-    if (longerThan(date, MOST)) {
+    if (longerThan(date, MOST_DATE_BYTES)) {
         return undefined;
     }
     const weekday = cut(date, ',');

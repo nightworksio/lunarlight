@@ -25,7 +25,7 @@ import { timestamp } from './timestamp.ts';
  * The longest value read. A count, a number of seconds or a timestamp is a few dozen bytes:
  * anything longer is none of them.
  */
-const MOST = 64;
+const MOST_VALUE_BYTES = 64;
 
 /**
  * The fewest seconds that are read as a moment, the seconds since 1970, rather than as a wait:
@@ -83,7 +83,7 @@ function resetOf(headers: Headers, name: string): bigint | undefined {
         return undefined;
     }
     const text = trimmed(value, SPACE);
-    if (longerThan(text, MOST)) {
+    if (longerThan(text, MOST_VALUE_BYTES)) {
         return undefined;
     }
     const number = decimal(text);
@@ -127,9 +127,9 @@ function seconds(text: string | undefined): bigint | undefined {
  */
 function decimal(text: string): string | undefined {
     const digits = trimmed(text, SPACE);
-    // A text of more than `MOST` code units is of more than `MOST` bytes, and one of fewer units
-    // but more bytes holds a character that is no digit.
-    return digits.length <= MOST && /^\d+(?:\.\d+)?$/.test(digits) ? digits : undefined;
+    // A text of more than `MOST_VALUE_BYTES` code units is of more than as many bytes, and one of
+    // fewer units but more bytes holds a character that is no digit.
+    return digits.length <= MOST_VALUE_BYTES && /^\d+(?:\.\d+)?$/.test(digits) ? digits : undefined;
 }
 
 /**
