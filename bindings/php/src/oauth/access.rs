@@ -331,7 +331,7 @@ impl AccessTokens {
 /// or the failure of a check that did not end at once, which no port of
 /// the extension's makes.
 pub(super) fn refused(
-    refused: Option<lunarlight_oauth::Refused>,
+    refused: Option<lunarlight_oauth::AccessTokenError>,
     previous: Option<Zval>,
 ) -> PhpException {
     refused

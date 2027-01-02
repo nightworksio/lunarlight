@@ -2,7 +2,7 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Reason, Refused, messages};
+use crate::{AccessTokenError, Error, Reason, messages};
 
 /// A setting is the caller's to correct; an answer is the service's, and
 /// says whether asking again may help.
@@ -95,13 +95,13 @@ impl Explain for Error {
 }
 
 /// Every refusal of a token is one sentence to whoever presented it, as its
-/// challenge says one [fault](Refused::fault) for each: an answer that tells a
+/// challenge says one [fault](AccessTokenError::fault) for each: an answer that tells a
 /// wrong audience from a wrong signature helps whoever forges one. Which it was
 /// is the detail, which is for the log and in no answer.
 ///
 /// A scope that is missing is told, since the token is good, and so is that a
 /// token could not be checked, without the words of its issuer.
-impl Explain for Refused {
+impl Explain for AccessTokenError {
     fn explain(&self, code: Code) -> Problem {
         let undone = messages::explained_access_undone();
         let (what, means, todo) = match self {
@@ -175,7 +175,7 @@ mod tests {
     }
 
     /// The three sentences `refused` is answered with, its detail being its own.
-    fn said(refused: &Refused) -> [String; 3] {
+    fn said(refused: &AccessTokenError) -> [String; 3] {
         let problem = refused.explain(OAUTH);
         assert_eq!(problem.code(), OAUTH);
         assert_eq!(problem.detail(), Some(refused.to_string().as_str()));
@@ -184,24 +184,24 @@ mod tests {
 
     #[test]
     fn each_refusal_of_a_token_is_one_sentence_and_its_reason_the_detail() {
-        let one = said(&Refused::Malformed);
+        let one = said(&AccessTokenError::Malformed);
         assert_eq!(one[0], "The access token is not accepted.");
         for refused in [
-            Refused::Type,
-            Refused::Algorithm,
-            Refused::Issuer,
-            Refused::Bound,
-            Refused::Audience,
-            Refused::Expired,
-            Refused::NotYet,
-            Refused::UnknownKey,
-            Refused::UnfitKey,
-            Refused::Signature,
-            Refused::Inactive,
+            AccessTokenError::Type,
+            AccessTokenError::Algorithm,
+            AccessTokenError::Issuer,
+            AccessTokenError::Bound,
+            AccessTokenError::Audience,
+            AccessTokenError::Expired,
+            AccessTokenError::NotYet,
+            AccessTokenError::UnknownKey,
+            AccessTokenError::UnfitKey,
+            AccessTokenError::Signature,
+            AccessTokenError::Inactive,
         ] {
             assert_eq!(said(&refused), one, "{refused:?}");
         }
-        let scope = said(&Refused::Scope);
+        let scope = said(&AccessTokenError::Scope);
         assert_eq!(
             scope[0],
             "The access token lacks a scope this request needs."
@@ -211,7 +211,7 @@ mod tests {
 
     #[test]
     fn a_token_that_was_not_checked_may_be_good_and_its_issuer_s_words_are_the_detail() {
-        let unchecked = Refused::from(Error::from(Reason::Busy));
+        let unchecked = AccessTokenError::from(Error::from(Reason::Busy));
         let [what, means, todo] = said(&unchecked);
         assert_eq!(what, "The access token could not be checked.");
         assert!(means.ends_with("the token may be good."));

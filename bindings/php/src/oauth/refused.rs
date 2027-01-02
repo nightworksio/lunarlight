@@ -91,7 +91,7 @@ pub struct Refused {
     kind: RefusedKind,
     /// None where PHP made it with no constructor, which it never does of a
     /// final class of an extension.
-    refused: Option<lunarlight_oauth::Refused>,
+    refused: Option<lunarlight_oauth::AccessTokenError>,
 }
 
 #[php_impl]
@@ -122,7 +122,7 @@ impl Refused {
         let unchecked = self
             .refused
             .as_ref()
-            .and_then(lunarlight_oauth::Refused::unchecked);
+            .and_then(lunarlight_oauth::AccessTokenError::unchecked);
         let unchecked = unchecked.cloned();
         unchecked
             .map(|error| OAuthError::object(error, None))
@@ -140,7 +140,7 @@ impl Refused {
     /// The crate's refusal, to be thrown, with `previous` before an
     /// `OAuthError` of a token that was not checked: what the sender threw.
     pub(super) fn thrown(
-        refused: lunarlight_oauth::Refused,
+        refused: lunarlight_oauth::AccessTokenError,
         previous: Option<Zval>,
     ) -> PhpException {
         Self::made(refused, previous).map_or_else(std::convert::identity, Made::thrown)
@@ -153,7 +153,7 @@ impl Refused {
     /// An `Error` where it holds none, which only an object PHP made with
     /// no constructor does, and PHP makes none of a final class of the
     /// extension.
-    pub(super) fn held(&self) -> Result<&lunarlight_oauth::Refused, PhpException> {
+    pub(super) fn held(&self) -> Result<&lunarlight_oauth::AccessTokenError, PhpException> {
         held(self.refused.as_ref())
     }
 
@@ -166,7 +166,7 @@ impl Refused {
     /// An `Error` that names a kind PHP has no case for yet, which no build of
     /// the extension's own crate makes.
     fn made(
-        refused: lunarlight_oauth::Refused,
+        refused: lunarlight_oauth::AccessTokenError,
         previous: Option<Zval>,
     ) -> Result<Made<Self>, PhpException> {
         let kind = failure::cased(refused.kind())?;
