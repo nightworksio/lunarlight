@@ -7,6 +7,8 @@ import io.nightworks.lunarlight.internal.Kept;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.UnaryOperator;
 
@@ -15,7 +17,8 @@ import java.util.function.UnaryOperator;
  * a {@code try} over the work is all it takes.
  */
 public final class Span implements AutoCloseable {
-    private static final long NANOS_OF_A_SECOND = 1_000_000_000;
+    /** The longest a span is told it lasted, which is 292 years. */
+    private static final Duration LONGEST = Duration.ofNanos(Long.MAX_VALUE);
 
     private final Kept kept;
     private final SpanContext context;
@@ -82,12 +85,8 @@ public final class Span implements AutoCloseable {
 
     /** The nanoseconds of {@code length}, none below none and the most a {@code long} holds. */
     private static long nanoseconds(Duration length) {
-        if (length.isNegative()) {
-            return 0;
-        }
-        return length.getSeconds() < Long.MAX_VALUE / NANOS_OF_A_SECOND
-                ? length.toNanos()
-                : Long.MAX_VALUE;
+        Duration lasted = Collections.max(Arrays.asList(length, Duration.ZERO));
+        return Collections.min(Arrays.asList(lasted, LONGEST)).toNanos();
     }
 
     /** Ends it, unless it has ended, and frees what the engine holds of it. */

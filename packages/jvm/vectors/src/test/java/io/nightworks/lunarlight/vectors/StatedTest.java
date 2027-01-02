@@ -213,8 +213,9 @@ class StatedTest {
         Instant began = Instant.ofEpochSecond(1_797_238_800);
         assertEquals("1797238800000000001", ended(began, began.plusNanos(1)));
         assertEquals("1797238800000000000", ended(began, began.minusSeconds(5)));
-        // More nanoseconds than there are instants to end at is no failure of what it timed.
-        assertTrue(ended(began, Instant.MAX).startsWith("1"));
+        // The last whole second of the longest it is told, and then that length for any longer.
+        assertEquals("11020610836000000000", ended(began, began.plusSeconds(9_223_372_036L)));
+        assertEquals("11020610836854775807", ended(began, Instant.MAX));
     }
 
     @Test
