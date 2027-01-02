@@ -153,7 +153,7 @@ pub struct Metadata {
 impl Metadata {
     /// What is known of the metric `metric` of the type `metric_type`: no
     /// help and no unit, as of a scrape that writes neither.
-    /// [`with_help`](Self::with_help) and [`with_unit`](Self::with_unit)
+    /// [`help`](Self::help) and [`unit`](Self::unit)
     /// give them.
     #[must_use]
     pub fn new(metric: impl Into<String>, metric_type: MetricType) -> Self {
@@ -167,14 +167,14 @@ impl Metadata {
 
     /// The same, with `help` as what the metric is for.
     #[must_use]
-    pub fn with_help(mut self, help: impl Into<String>) -> Self {
+    pub fn help(mut self, help: impl Into<String>) -> Self {
         self.help = help.into();
         self
     }
 
     /// The same, with `unit` as what it is counted in.
     #[must_use]
-    pub fn with_unit(mut self, unit: impl Into<String>) -> Self {
+    pub fn unit(mut self, unit: impl Into<String>) -> Self {
         self.unit = unit.into();
         self
     }
@@ -279,8 +279,8 @@ mod tests {
         };
         let bare = Metadata::new("up", MetricType::Gauge);
         assert_eq!(bare, told("", ""));
-        assert_eq!(bare.clone().with_help("why"), told("why", ""));
-        assert_eq!(bare.with_unit("seconds"), told("", "seconds"));
+        assert_eq!(bare.clone().help("why"), told("why", ""));
+        assert_eq!(bare.unit("seconds"), told("", "seconds"));
     }
 
     #[test]
