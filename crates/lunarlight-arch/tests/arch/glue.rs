@@ -821,6 +821,77 @@ fn a_call_outside_the_guard_is_named_by_its_line() {
     );
 }
 
+/// What has PHP run code of the application's, as the glue names it: what
+/// goes through [`CALLING`], itself or by a helper of the extension's.
+const RUNS: [&str; 8] = [
+    "calling::",
+    "failure::call(",
+    "failure::new(",
+    "php::text(",
+    "php::walked(",
+    "time::given(",
+    "time::told(",
+    ".ask(",
+];
+
+/// Every line of `found`, files and their text, that reads an array where it
+/// is, in a file that has PHP run code by one of [`RUNS`], outside
+/// [`CALLING`], by its file and line. A file is asked as a whole, as what
+/// runs PHP's code is often a function beside the one that walks.
+fn unheld(found: &[(String, String)]) -> Vec<String> {
+    let mut unheld = Vec::new();
+    let running = found
+        .iter()
+        .filter(|(file, text)| file != CALLING && RUNS.iter().any(|run| text.contains(run)));
+    for (file, text) in running {
+        for (at, line) in (1..).zip(text.lines()) {
+            if line.contains(".array()") {
+                unheld.push(format!(
+                    "{file}:{at}: read the array through `calling::array`, which holds it, as the code PHP runs may let go of it meanwhile"
+                ));
+            }
+        }
+    }
+    unheld
+}
+
+/// The extension holds each array it reads in a file that has PHP run code
+/// of the application's.
+#[test]
+fn the_php_glue_holds_an_array_while_php_may_let_go_of_it() {
+    held(
+        "the PHP glue reads an array it does not hold",
+        &unheld(&glue(PHP_GLUE)),
+    );
+}
+
+#[test]
+fn an_array_read_unheld_beside_a_call_is_named_by_its_line() {
+    let mut found = vec![
+        (
+            CALLING.to_owned(),
+            "calling::call()\nheld.array()\n".to_owned(),
+        ),
+        (
+            "bindings/php/src/pure.rs".to_owned(),
+            "value.array()\n".to_owned(),
+        ),
+        (
+            "bindings/php/src/held.rs".to_owned(),
+            "calling::array(value, read)\n".to_owned(),
+        ),
+    ];
+    assert!(unheld(&found).is_empty());
+    for run in RUNS {
+        found.push((format!("{run}.rs"), format!("value.array()\n{run}\n")));
+    }
+    let advice = "read the array through `calling::array`, which holds it, as the code PHP runs may let go of it meanwhile";
+    assert_eq!(
+        unheld(&found),
+        RUNS.map(|run| format!("{run}.rs:1: {advice}"))
+    );
+}
+
 /// cargo-mutants builds a mutant for the host, where the wasm glue is not
 /// compiled, so a mutant of it would pass unnoticed: `js.rs` and every
 /// module under `js/` are named in the list of glue mutated for its target,

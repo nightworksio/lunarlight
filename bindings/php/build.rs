@@ -35,6 +35,7 @@ shared! {
         "ical", "ident", "ip", "locale", "merge", "messageformat", "named", "openid",
         "schedule", "secret", "sse", "statement", "toml", "units", "yaml",
     ],
+    calling_array: ["http", "named", "redact", "webhook"],
     calling_callable: ["codegen", "glob", "ical", "messageformat", "secret"],
     calling_class: ["backoff", "clock", "ical", "openid", "schedule", "secret"],
     calling_method: ["backoff", "clock", "ical", "messageformat", "openid", "schedule", "secret"],

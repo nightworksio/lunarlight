@@ -8,7 +8,7 @@ use ext_php_rs::types::{ArrayKey, ZendHashTable, Zval};
 use lunarlight_secret::Secret;
 
 use super::Shape;
-use crate::php;
+use crate::{calling, php};
 
 /// The values `known` lists as secrets, each named by its key where that is a
 /// name, and no empty one.
@@ -21,16 +21,26 @@ pub(super) fn knowing(known: &ZendHashTable) -> Result<Vec<Secret<String>>, PhpE
     for (key, given) in known {
         // A list is every value of one name, and the key is that name whatever it
         // is: PHP keys an array by `7` where it is given the name `'7'`.
-        let (values, name) = match given.array() {
-            Some(values) => (values.values().collect(), Some(name_of(&key)?)),
-            None if matches!(key, ArrayKey::Long(_)) => (vec![given], None),
-            None => (vec![given], Some(name_of(&key)?)),
-        };
-        for value in values {
-            secrets.extend(held(&text(value)?, name.as_deref(), "a known value")?);
+        let listed = calling::array(given, |values| {
+            let name = name_of(&key)?;
+            values.values().try_for_each(|value| {
+                secrets.extend(known_as(Some(&name), value)?);
+                Ok::<_, PhpException>(())
+            })
+        });
+        if listed.transpose()?.is_none() {
+            let named = !matches!(key, ArrayKey::Long(_));
+            let name = named.then(|| name_of(&key)).transpose()?;
+            secrets.extend(known_as(name.as_deref(), given)?);
         }
     }
     Ok(secrets)
+}
+
+/// The known value `value` as a secret named `name`, or none where it is
+/// empty.
+fn known_as(name: Option<&str>, value: &Zval) -> Result<Option<Secret<String>>, PhpException> {
+    held(&text(value)?, name, "a known value")
 }
 
 /// The crate's shape `shape` holds, or a `TypeError` where it is no

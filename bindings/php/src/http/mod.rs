@@ -126,9 +126,9 @@ pub(crate) use unanswered::UnconnectedKind;
 pub(crate) use crate::thrown::held;
 
 use crate::cases;
-use crate::failure;
 use crate::identity::Classes;
 use crate::secret::{Handed, Secret, SecretText};
+use crate::{calling, failure};
 
 /// The classes of the component. Its enums are registered when PHP starts
 /// the extension, as `startup` says.
@@ -375,24 +375,31 @@ pub(crate) const fn secret_text(text: lunarlight_secret::SecretText) -> SecretTe
     SecretText(text)
 }
 
-/// Each member of `given`, a list of pairs PHP handed over, as its two
-/// members.
+/// What `read` answers for each member of `given`, a list of pairs PHP
+/// handed over, from its two members. A pair is held for as long as it is
+/// read, as reading one may have PHP run code of the application's.
 ///
 /// # Errors
 ///
-/// A `TypeError` where a member is not a list of two.
-pub(crate) fn pairs_of(given: &ZendHashTable) -> Result<Vec<(&Zval, &Zval)>, PhpException> {
+/// A `TypeError` where a member is not a list of two, and what `read` fails
+/// with.
+pub(crate) fn pairs_of<T>(
+    given: &ZendHashTable,
+    read: impl Fn(&Zval, &Zval) -> Result<T, PhpException>,
+) -> Result<Vec<T>, PhpException> {
     given
         .values()
         .map(|pair| {
-            // A pair is an array of two members, so it has a first and a
-            // second, and anything else has none to give.
-            let pair = pair.array().filter(|pair| pair.len() == 2);
-            let mut members = pair.into_iter().flat_map(ZendHashTable::values);
-            members
-                .next()
-                .zip(members.next())
-                .ok_or_else(|| failure::type_error("each is a pair of a name and a value"))
+            let answer = calling::array(pair, |pair| {
+                let mut members = pair.values();
+                match (members.next(), members.next(), members.next()) {
+                    (Some(name), Some(value), None) => Some(read(name, value)),
+                    _ => None,
+                }
+            });
+            answer
+                .flatten()
+                .ok_or_else(|| failure::type_error("each is a pair of a name and a value"))?
         })
         .collect()
 }
