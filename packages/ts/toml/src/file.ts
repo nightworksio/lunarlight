@@ -822,7 +822,7 @@ export class Toml {
         }
         const held = document.node(index);
         const how = held.table?.how;
-        if (how !== undefined && how !== 'inline' && value.kind === 'table') {
+        if (how !== undefined && value.kind === 'table') {
             const filled = this.#copy();
             filled.clear(path);
             if (value.entries().length > 0) {
