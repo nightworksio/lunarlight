@@ -135,7 +135,7 @@ export class LogLine {
  * end may still become with the next text: the `::` or the colour of its start, or the `##` and the
  * name of a command that starts anywhere. White space and whole colours at its start tell nothing.
  */
-function carried(line: string): string {
+export function carried(line: string): string {
     const shown = Array.from(line)
         .filter((character) => !unprintable(character))
         .join('');
@@ -147,7 +147,7 @@ function carried(line: string): string {
     if (rest.startsWith(code) && /^[0-9;]*$/.test(rest.slice(2))) {
         return code;
     }
-    const [end = ''] = /(?:#|##[a-z]*)$/i.exec(rest) ?? [];
+    const end = rest.slice(rest.search(/(?:#|##[a-z]*)?$/i));
     const named = lower(end.slice(2));
     return ANYWHERE.some((name) => name.startsWith(named)) ? `x${end}` : 'x';
 }
@@ -222,7 +222,8 @@ function colour(line: string, at: number): number {
         return 0;
     }
     let end = at + 2;
-    while (end < line.length && /[0-9;]/.test(line.charAt(end))) {
+    // What is past the end of the line is empty, which is no digit.
+    while (/[0-9;]/.test(line.charAt(end))) {
         end += 1;
     }
     return line.charAt(end) === 'm' ? end + 1 - at : 0;

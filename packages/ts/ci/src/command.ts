@@ -167,7 +167,8 @@ export function output(name: string, value: string, delimiter: string): string {
     if (name === '' || /[\r\n=<]/.test(name)) {
         throw new OutputError('name');
     }
-    if (delimiter === '' || /[\r\n]/.test(delimiter) || name.includes(delimiter)) {
+    // Every name has an empty delimiter in it.
+    if (/[\r\n]/.test(delimiter) || name.includes(delimiter)) {
         throw new OutputError('delimiter');
     }
     if (value.includes(delimiter)) {

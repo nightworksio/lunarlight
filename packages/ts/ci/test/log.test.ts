@@ -17,6 +17,7 @@ import {
     output,
     summary,
 } from '../src/index.ts';
+import { carried } from '../src/log.ts';
 
 test('each refused output is said and explained as the crate says it', () => {
     const { NO_OUTPUT: code } = codes('https://acme.example/errors', {
@@ -135,6 +136,33 @@ test('a line written in pieces is written as if all of it were held', () => {
             const line = new LogLine();
             expect(pieces.map((text) => line.written(text, false))).toEqual(whole(pieces));
         }
+    }
+});
+
+test('what is held of a line is what its end may become', () => {
+    const cases = [
+        ['', ''],
+        [' \t\u001b[1;31m ', ''],
+        [' :', ':'],
+        ['::', 'x'],
+        [' \u001b', '\u001b'],
+        ['\u001b[', '\u001b['],
+        [' \u001b[1;2', '\u001b['],
+        ['\u001b[1K', 'x'],
+        ['\u001b[K1', 'x'],
+        ['a', 'x'],
+        ['a:', 'x'],
+        ['#', 'x#'],
+        ['a\u200b###', 'x##'],
+        ['##V\u200bS', 'x##VS'],
+        ['##vso', 'x##vso'],
+        ['##vsoa', 'x'],
+        ['##vs #', 'x#'],
+        ['\u00e9##teamcit', 'x##teamcit'],
+        ['##\u00e9', 'x'],
+    ] as const;
+    for (const [line, held] of cases) {
+        expect(carried(line), JSON.stringify(line)).toBe(held);
     }
 });
 
