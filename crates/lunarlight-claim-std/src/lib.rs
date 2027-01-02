@@ -1,7 +1,7 @@
 //! Layer 3, edges: whether the holder of a claim lives, over the host's file
 //! system: the `Presence` port of `lunarlight-claim`.
 //!
-//! [`Marks`] makes a holder a file of its own, under a name drawn for it,
+//! [`StdPresence`] makes a holder a file of its own, under a name drawn for it,
 //! and locks it. The system holds that lock for as long as the file is open
 //! and lets it go as the process ends, however it ends: by a panic, a
 //! signal or a machine that stops. So whoever asks tries the lock. One that
@@ -14,12 +14,12 @@
 //!
 //! ```
 //! use lunarlight_claim::{Life, Presence};
-//! use lunarlight_claim_std::Marks;
+//! use lunarlight_claim_std::StdPresence;
 //! use lunarlight_rand::SystemRandom;
 //! use lunarlight_testkit::{Scratch, answered};
 //!
 //! let run = Scratch::new("claims")?;
-//! let marks = Marks::new(run.path(), SystemRandom);
+//! let marks = StdPresence::new(run.path(), SystemRandom);
 //! let present = answered(marks.enter())??;
 //! let name = present.name().unwrap_or_default().to_owned();
 //! assert_eq!(answered(marks.ask(&name))?, Life::Lives);
@@ -82,4 +82,4 @@
 
 mod marks;
 
-pub use marks::Marks;
+pub use marks::StdPresence;
