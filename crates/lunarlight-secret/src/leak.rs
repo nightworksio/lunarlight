@@ -97,7 +97,7 @@ fn every_showing(value: &str) -> Vec<(&'static str, Vec<String>)> {
         ("TOKEN_FILE".to_owned(), "/nowhere/token".to_owned()),
         ("ABSENT_FILE".to_owned(), "/nowhere/absent".to_owned()),
     ])
-    .with_directory_variable("SECRETS_DIR");
+    .directory_variable("SECRETS_DIR");
     let clashing = now(environment.get("TOKEN")).unwrap_err();
     let unreadable = now(environment.get("ABSENT")).unwrap_err();
     let missing = now(environment.get("OTHER")).unwrap_err();

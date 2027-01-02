@@ -12,7 +12,7 @@ fn debug_names_the_variables_and_shows_no_value() {
         format!("{secrets:?}"),
         "EnvSecrets { names: [\"TOKEN\"], held: [], directory_variable: None, files: true }"
     );
-    let named = secrets.with_directory_variable(SECRETS_DIR);
+    let named = secrets.directory_variable(SECRETS_DIR);
     assert_eq!(
         format!("{named:?}"),
         "EnvSecrets { names: [\"TOKEN\"], held: [], directory_variable: Some(\"MYAPP_SECRETS_DIR\"), files: true }"
@@ -71,7 +71,7 @@ fn fixture(path: &str) -> String {
 }
 
 fn vars(pairs: &[(&str, &str)]) -> EnvSecrets {
-    EnvSecrets::from_vars(lunarlight_testkit::pairs(pairs)).with_directory_variable(SECRETS_DIR)
+    EnvSecrets::from_vars(lunarlight_testkit::pairs(pairs)).directory_variable(SECRETS_DIR)
 }
 
 /// The same secrets as a target with no files reads them.
@@ -189,9 +189,9 @@ fn the_secrets_directory_is_named_by_the_variable_the_caller_chose_and_no_other(
     let unnamed = EnvSecrets::from_vars(pairs.clone());
     assert_eq!(read(&unnamed, "TOKEN").unwrap_err(), missing("TOKEN"));
     // Another variable was chosen than the one that is set.
-    let elsewhere = EnvSecrets::from_vars(pairs.clone()).with_directory_variable(SECRETS_DIR);
+    let elsewhere = EnvSecrets::from_vars(pairs.clone()).directory_variable(SECRETS_DIR);
     assert_eq!(read(&elsewhere, "TOKEN").unwrap_err(), missing("TOKEN"));
-    let chosen = EnvSecrets::from_vars(pairs).with_directory_variable("OTHER_SECRETS_DIR");
+    let chosen = EnvSecrets::from_vars(pairs).directory_variable("OTHER_SECRETS_DIR");
     assert_eq!(read(&chosen, "TOKEN").unwrap(), "hunter2");
     // The variable itself is an ordinary variable, read as any other.
     assert_eq!(read(&chosen, "OTHER_SECRETS_DIR").unwrap(), held);
