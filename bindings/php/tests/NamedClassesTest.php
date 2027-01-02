@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Exception;
+use Generator;
 use Lunarlight\Named\Budget;
 use Lunarlight\Named\Nearest;
+use Lunarlight\Tests\Support\Printing;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
+use RuntimeException;
 use TypeError;
 use ValueError;
+use WeakReference;
 
 /**
  * `Budget` and `Nearest` of `Lunarlight\Named\`, for what the vectors do not ask: the name a
@@ -89,6 +93,30 @@ final class NamedClassesTest extends TestCase
 
         self::assertSame('mix', Nearest::to('max', $known));
         self::assertSame('bat', Nearest::to('cat', ['bat', 'cut', 'car']));
+    }
+
+    /** What is walked is let go of once it was, and what it throws is thrown as it is. */
+    public function testKnownNamesThatAreWalkedAreKeptNoLongerThanTheCall(): void
+    {
+        $known = (static fn(): Generator => yield 'may')();
+        $held = WeakReference::create($known);
+        self::assertSame('may', Nearest::to('max', $known));
+        unset($known);
+        self::assertNull($held->get());
+
+        $thrown = new RuntimeException('no more names');
+        $known = (static function () use ($thrown): Generator {
+            yield 'may';
+            throw $thrown;
+        })();
+        self::assertSame($thrown, Printing::thrown(static fn(): ?string => Nearest::to('max', $known)));
+
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+        $refused = Printing::thrown(static fn(): ?string => Nearest::to('max', 'may'));
+        self::assertSame(
+            [TypeError::class, 'the known names are an iterable'],
+            [$refused::class, $refused->getMessage()],
+        );
     }
 
     public function testOnlyAsciiLettersAreFoldedAndTheNameIsAnsweredAsKnown(): void

@@ -1,14 +1,17 @@
 //! Functions a test calls, in a build with debug assertions alone, in which
 //! PHP meets a fatal error: two call what they are handed, one in each kind
-//! of handler, and one asks PHP for memory. Each holds something a fatal
-//! error must not leave behind, and the last tells how much was dropped.
+//! of handler, one meets it itself, and one asks PHP for memory. Each holds
+//! something a fatal error must not leave behind, and the last tells how
+//! much was dropped.
 
 use std::cell::Cell;
 use std::panic::AssertUnwindSafe;
+use std::ptr;
 
 use ext_php_rs::args::Arg;
 use ext_php_rs::builders::{FunctionBuilder, ModuleBuilder};
-use ext_php_rs::flags::DataType;
+use ext_php_rs::ffi::php_error_docref;
+use ext_php_rs::flags::{DataType, ErrorType};
 use ext_php_rs::types::{ZendStr, Zval};
 use ext_php_rs::zend::{BailoutGuard, ExecuteData, run_handler};
 
@@ -49,6 +52,10 @@ pub(crate) fn tests(module: ModuleBuilder) -> ModuleBuilder {
             .arg(Arg::new("callable", DataType::Callable)),
         )
         .function(FunctionBuilder::new(
+            "Lunarlight\\Native\\Tests\\erred",
+            erred,
+        ))
+        .function(FunctionBuilder::new(
             "Lunarlight\\Native\\Tests\\pastMemory",
             past_memory,
         ))
@@ -82,6 +89,21 @@ fn holding(call: &mut ExecuteData) {
     let callable = callable.zval().filter(|_| parsed);
     let callable = callable.and_then(|callable| calling::callable(callable).ok());
     let _ = callable.map(|callable| calling::call(&callable, vec![]));
+}
+
+/// Has PHP meet a fatal error in a handler of the extension's own, outside
+/// any call into PHP's code, which jumps past what the handler holds: a guard
+/// drops it.
+extern "C" fn erred(_: &mut ExecuteData, _: &mut Zval) {
+    caught(|| {
+        let _held = BailoutGuard::new(Held);
+        let (kind, said) = (ErrorType::Error.bits().cast_signed(), c"met in a handler");
+        // SAFETY: both texts are PHP's to read, null for none and one that
+        // ends in a zero and lives as long as the process, and the second
+        // holds no `%` that asks for another argument. PHP jumps from here,
+        // past a frame that holds nothing but the guard.
+        unsafe { php_error_docref(ptr::null(), kind, said.as_ptr()) };
+    });
 }
 
 /// Asks PHP for more memory at once than a test allows it, in a handler
