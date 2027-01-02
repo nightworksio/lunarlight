@@ -7,7 +7,7 @@ use std::sync::atomic::Ordering::SeqCst;
 
 use lunarlight_store::PageSize;
 
-use super::super::renewed::{FOLLOWED, RENEWALS};
+use super::super::renewed::{FOLLOWED, MOST_RENEWALS};
 use super::*;
 use crate::testing::{failing_kv, keys};
 
@@ -359,7 +359,7 @@ fn the_old_id_ends_the_new_session_for_five_minutes_alone() {
 
 #[test]
 fn a_sign_out_follows_as_many_renewals_as_there_were_up_to_a_bound() {
-    for (renewals, ends) in [(RENEWALS, true), (RENEWALS + 1, false)] {
+    for (renewals, ends) in [(MOST_RENEWALS, true), (MOST_RENEWALS + 1, false)] {
         let (ports, here) = signed_in();
         let mut last = here.clone();
         for _ in 0..renewals {

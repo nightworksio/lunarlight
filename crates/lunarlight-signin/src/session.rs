@@ -86,7 +86,7 @@ const SUBJECT: &str = "session's subject";
 /// How many times a subject's epoch is read again to move it on, where
 /// another request moved it between the read and the write: two people
 /// ending one account's sessions in the same moment.
-const TURNS: usize = 8;
+const MOST_TURNS: usize = 8;
 
 /// How sessions are kept: the cookie that names one, how long one lasts
 /// unused and at all, as `session`'s [`Limits`] judge it, and where in the
@@ -714,7 +714,7 @@ impl Sessions {
         }
         let key = self.epochs.of_token(subject);
         let now = whole_second(clock.now());
-        for _ in 0..TURNS {
+        for _ in 0..MOST_TURNS {
             let (epoch, stamp) = self.epoch(kv, subject).await?;
             if held.is_some_and(|held| held != epoch.number) {
                 return Err(SignInRefusal::NoSession);

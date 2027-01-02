@@ -102,7 +102,7 @@ fn a_record_written_again_between_its_read_and_its_removal_is_read_again() {
     assert!(run(read(&kv, &key)).unwrap().is_none());
     // Written again after every read, it is left to the next request.
     run(put(&kv, &key, "{}".to_owned())).unwrap();
-    let busy = Busy::writing(&kv, TRIES);
+    let busy = Busy::writing(&kv, MOST_TRIES);
     run(remove(&busy, &key)).unwrap();
     assert!(run(read(&kv, &key)).unwrap().is_some());
 }
@@ -112,7 +112,7 @@ fn a_record_that_is_still_there_is_never_said_to_be_gone() {
     let kv = FakeKv::default();
     let key = Place::new("auth", "flow").of_token("t");
     assert_eq!(run(gone(&kv, &key)), Ok(()));
-    for (busy, holds) in [(TRIES - 1, true), (TRIES, false)] {
+    for (busy, holds) in [(MOST_TRIES - 1, true), (MOST_TRIES, false)] {
         run(put_over(&kv, &key, "{}")).unwrap();
         let answered = run(gone(&Busy::writing(&kv, busy), &key));
         assert_eq!(answered.err(), (!holds).then_some(CONTENDED), "{busy}");
@@ -143,9 +143,9 @@ fn a_record_is_put_over_what_is_there_or_said_not_to_be() {
         run(put_over(&kv, &key, text)).unwrap();
         assert_eq!(value(), text.as_bytes());
     }
-    run(put_over(&Busy::writing(&kv, TRIES - 1), &key, "3")).unwrap();
+    run(put_over(&Busy::writing(&kv, MOST_TRIES - 1), &key, "3")).unwrap();
     assert_eq!(value(), b"3");
-    let lost = run(put_over(&Busy::writing(&kv, TRIES), &key, "4"));
+    let lost = run(put_over(&Busy::writing(&kv, MOST_TRIES), &key, "4"));
     assert_eq!(lost, Err(CONTENDED));
     assert_eq!(value(), b"{}");
     // Only over what was read is it written.

@@ -33,7 +33,7 @@ use lunarlight_token::{TOTP_SECRET_BYTES, Totp};
 
 use crate::contacts::{Contacts, reached, tell};
 use crate::flow::{Flow, Held};
-use crate::kept::{self, CONTENDED, Place, Record, TRIES};
+use crate::kept::{self, CONTENDED, MOST_TRIES, Place, Record};
 use crate::kind;
 use crate::limited::{self, by_subject};
 use crate::notice::Notice;
@@ -642,7 +642,7 @@ impl SecondFactor {
         let (codes, recovery) = Recovery::drawn(ports.random)?;
         let told = reached(ports.contacts, subject).await?;
         self.sessions.stands(ports.kv, session).await?;
-        for _ in 0..TRIES {
+        for _ in 0..MOST_TRIES {
             let stamped = kept::read(ports.kv, &key).await?;
             let stamped = stamped.ok_or(SignInRefusal::NoFactor)?;
             let factor = Factor {
@@ -742,7 +742,7 @@ impl SecondFactor {
         C: Clock + ?Sized,
     {
         let key = self.sessions.factor_key(subject);
-        for _ in 0..TRIES {
+        for _ in 0..MOST_TRIES {
             let stamped = kept::read(ports.kv, &key).await?;
             // Turned off since the half sign-in was begun, which then says
             // no more than that a password held: the sign-in is begun again.

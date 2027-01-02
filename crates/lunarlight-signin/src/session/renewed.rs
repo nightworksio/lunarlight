@@ -23,7 +23,7 @@ use lunarlight_rand::Random;
 use lunarlight_store::{Current, Kv};
 
 use super::{Kept, Session, Sessions, Started};
-use crate::kept::{self, CONTENDED, Record, TRIES};
+use crate::kept::{self, CONTENDED, MOST_TRIES, Record};
 use crate::refused::SignInRefusal;
 
 /// How long after a session was renewed a request that carries its old id
@@ -34,7 +34,7 @@ pub(super) const FOLLOWED: Duration = Duration::from_mins(5);
 
 /// How many renewals a sign-out follows. Each comes with a proof of who
 /// somebody is, or a change of their rights, so no browser comes near it.
-pub(super) const RENEWALS: usize = 32;
+pub(super) const MOST_RENEWALS: usize = 32;
 
 /// What stands where a session was that was begun again: the name of the
 /// record it is kept as, which is the SHA-256 of its id and opens nothing,
@@ -128,7 +128,7 @@ impl Sessions {
     ///
     /// [`SignInRefusal::Store`] where the store did not answer, or the
     /// session stands still: other requests wrote it each time it was read,
-    /// or it was begun again more than [`RENEWALS`] times.
+    /// or it was begun again more than [`MOST_RENEWALS`] times.
     pub(super) async fn ended_from<K>(
         &self,
         kv: &K,
@@ -138,7 +138,7 @@ impl Sessions {
     where
         K: Kv + Current + ?Sized,
     {
-        for _ in 0..=RENEWALS {
+        for _ in 0..=MOST_RENEWALS {
             let Some(mark) = removed_or_marked(kv, &key).await? else {
                 return Ok(());
             };
@@ -158,7 +158,7 @@ impl Sessions {
 /// what is there: with the mark in place the old id is ended, and taking the
 /// new session away would sign its person out.
 async fn marked<K: Kv + ?Sized>(kv: &K, key: &[String], mark: &str) -> Result<bool, SignInRefusal> {
-    for _ in 0..TRIES {
+    for _ in 0..MOST_TRIES {
         let Some(stamped) = kept::read(kv, key).await? else {
             return Ok(false);
         };
@@ -184,7 +184,7 @@ async fn removed_or_marked<K: Kv + ?Sized>(
     kv: &K,
     key: &[String],
 ) -> Result<Option<Mark>, SignInRefusal> {
-    for _ in 0..TRIES {
+    for _ in 0..MOST_TRIES {
         let Some(stamped) = kept::read(kv, key).await? else {
             return Ok(None);
         };
