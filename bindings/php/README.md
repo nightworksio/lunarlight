@@ -32,8 +32,10 @@ Each layer is one that turns on the components of that layer it carries:
   `token`, `webpush`, `activitypub`, `gateway`, `mail` and `oauth`;
   `webhook` turns on `openid`, whose `IdToken` the Bot Framework's token
   is;
-- `edges` is `egress`, which turns on `socket`, whose dials it judges;
+- `edges` is `egress`;
 - `proof` is `cassette` and `doctor`.
+
+`egress` turns on `socket`, whose dials it judges.
 
 `crypto-rustcrypto`, an adapter and in no layer's feature, is `crypto` and
 its PKCS#12 bundles. `egress-tokio`, an adapter too, is `egress`
