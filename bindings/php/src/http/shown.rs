@@ -37,14 +37,13 @@ refusal!(
 #[php_class]
 #[php(name = "Lunarlight\\Http\\ShownHeaders")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[derive(Default)]
 pub struct ShownHeaders(pub(crate) lunarlight_http::ShownHeaders);
 
 #[php_impl]
 impl ShownHeaders {
     /// The ones shown where nobody says which.
     pub fn __construct() -> Self {
-        Self::default()
+        Self(lunarlight_http::ShownHeaders::STANDARD)
     }
 
     /// No header at all.
