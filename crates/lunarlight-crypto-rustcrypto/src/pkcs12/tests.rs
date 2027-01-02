@@ -180,7 +180,7 @@ fn parts(bundle: &[u8]) -> Parts {
 fn opened(encrypted: &Encrypted, password: &str) -> Option<Vec<u8>> {
     let iterations = u32::from_be_bytes(
         [
-            vec![0; 4 - encrypted.iterations.len()],
+            vec![0; 4_usize.checked_sub(encrypted.iterations.len()).unwrap()],
             encrypted.iterations.clone(),
         ]
         .concat()
