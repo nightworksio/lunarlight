@@ -419,7 +419,7 @@ mod tests {
                 "seal the value again",
             ),
             (
-                CryptoError::TooLong { limit: 3993 },
+                CryptoError::TooLong { most: 3993 },
                 "The value is too long to be sealed.",
                 "less padding",
             ),

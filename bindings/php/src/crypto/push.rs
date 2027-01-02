@@ -379,7 +379,7 @@ impl Subscription {
             // nothing is sealed for it.
             let padding =
                 usize::try_from(padding).map_err(|_| lunarlight_crypto::CryptoError::TooLong {
-                    limit: lunarlight_crypto::MOST_PUSH_BYTES,
+                    most: lunarlight_crypto::MOST_PUSH_BYTES,
                 })?;
             RustCrypto::new(drawn).sealed_push(&self.0, plain, padding)
         })

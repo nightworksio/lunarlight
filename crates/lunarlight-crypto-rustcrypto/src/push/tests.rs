@@ -191,7 +191,7 @@ fn a_push_message_past_what_a_push_service_takes_is_refused() {
         &longest
     );
     let too_long = CryptoError::TooLong {
-        limit: MOST_PUSH_BYTES,
+        most: MOST_PUSH_BYTES,
     };
     assert_eq!(
         pure.sealed_push(&subscription(), &longest, 1).unwrap_err(),

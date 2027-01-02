@@ -122,7 +122,7 @@ fn a_push_message_past_what_a_push_service_takes_is_refused() {
         auth(7),
     );
     let too_long = Err(CryptoError::TooLong {
-        limit: MOST_PUSH_BYTES,
+        most: MOST_PUSH_BYTES,
     });
     assert_eq!(
         finished(crypto.seal_push(&to, &[1; MOST_PUSH_BYTES], 1)),
