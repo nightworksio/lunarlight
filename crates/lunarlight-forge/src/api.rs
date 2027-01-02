@@ -40,16 +40,16 @@ pub const MOST_PAGE: usize = 100;
 pub const FORGEJO_PAGE: usize = 50;
 
 /// The most items a listing reads, where the caller sets no other.
-pub const MOST_ITEMS: usize = 1_000;
+pub const ITEMS: usize = 1_000;
 
 /// The most pages a listing reads, where the caller sets no other. A page
 /// of issues on GitHub may hold nothing but pull requests, which are left
 /// out, so the items alone do not bound the pages.
-pub const MOST_PAGES: usize = 100;
+pub const PAGES: usize = 100;
 
 /// The most bytes of an answer read, where the caller sets no other. A page
 /// of a hundred pull requests runs to a megabyte or two.
-pub const MOST_ANSWER_BYTES: usize = 8 << 20;
+pub const ANSWER_BYTES: usize = 8 << 20;
 
 // A forge whose API is asked: GitHub, a GitHub Enterprise Server or a
 // GHE.com tenant; GitLab.com or a self-managed GitLab; Forgejo, such as
@@ -129,8 +129,8 @@ pub struct Limits {
     outside: bool,
 }
 
-/// Each forge's own page, [`MOST_ITEMS`], [`MOST_PAGES`] and
-/// [`MOST_ANSWER_BYTES`].
+/// Each forge's own page, [`ITEMS`], [`PAGES`] and
+/// [`ANSWER_BYTES`].
 impl Default for Limits {
     fn default() -> Self {
         Self::new()
@@ -139,15 +139,15 @@ impl Default for Limits {
 
 impl Limits {
     /// The reader's own limits: a page of each forge's own size,
-    /// [`MOST_ITEMS`] of a listing over at most [`MOST_PAGES`] of its pages,
-    /// and [`MOST_ANSWER_BYTES`] of an answer.
+    /// [`ITEMS`] of a listing over at most [`PAGES`] of its pages,
+    /// and [`ANSWER_BYTES`] of an answer.
     #[must_use]
     pub const fn new() -> Self {
         Self {
             page: None,
-            items: MOST_ITEMS,
-            pages: MOST_PAGES,
-            answer: MOST_ANSWER_BYTES,
+            items: ITEMS,
+            pages: PAGES,
+            answer: ANSWER_BYTES,
             outside: false,
         }
     }
@@ -616,9 +616,9 @@ mod tests {
         assert_eq!(limits.page(30).most_page(), Some(30));
         assert_eq!(limits.page_on(Forge::GitHub), 100);
         assert_eq!(limits.page_on(Forge::Forgejo), 50);
-        assert_eq!(limits.most_items(), MOST_ITEMS);
-        assert_eq!(limits.most_pages(), MOST_PAGES);
-        assert_eq!(limits.most_answer(), MOST_ANSWER_BYTES);
+        assert_eq!(limits.most_items(), ITEMS);
+        assert_eq!(limits.most_pages(), PAGES);
+        assert_eq!(limits.most_answer(), ANSWER_BYTES);
         let set = limits.page(500).items(0).pages(0).answer(9);
         assert_eq!(set.page_on(Forge::Forgejo), MOST_PAGE);
         assert_eq!(set.most_items(), 1);
@@ -677,7 +677,7 @@ mod tests {
                 "Authorization: Bearer t0ken",
             ]
         );
-        assert_eq!(request.most, Some(MOST_ANSWER_BYTES));
+        assert_eq!(request.most, Some(ANSWER_BYTES));
         let job = Api::github().token(Token::Job(token())).unwrap();
         assert!(
             headers(&job.request(Method::Get, "u").headers)

@@ -1,6 +1,6 @@
 //! A forge asked for everything a script asks of one.
 
-use lunarlight_forge::MOST_ANSWER_BYTES;
+use lunarlight_forge::ANSWER_BYTES;
 use lunarlight_testkit::exchange::header;
 use serde_json::json;
 
@@ -332,7 +332,7 @@ fn a_forge_that_refuses_is_told_by_why() {
 
 #[test]
 fn an_answer_longer_than_is_read_is_told() {
-    let long = " ".repeat(MOST_ANSWER_BYTES + 1);
+    let long = " ".repeat(ANSWER_BYTES + 1);
     let http = answering(&format!("{REPOSITORY}/releases?per_page=100"), &long);
     let problem = ran(&http, &question(&["releases"])).problem("ASK_TOO_LONG");
     assert_eq!(problem["kind"], "too_long");

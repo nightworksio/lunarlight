@@ -160,7 +160,7 @@
 //!   GitHub documents, [`MOST_CHECK_SUMMARY`], [`MOST_CHECK_TEXT`],
 //!   [`MOST_ANNOTATION_MESSAGE`], [`MOST_ANNOTATION_TITLE`] and
 //!   [`MOST_ANNOTATION_DETAILS`], and a status's to [`most_status_text`],
-//!   on GitLab [`GITLAB_MOST_STATUS_TEXT`]; a longer one is
+//!   on GitLab [`MOST_GITLAB_STATUS_TEXT`]; a longer one is
 //!   [`Kind::TooLong`].
 //! - A repository's contents and how it is kept: its [`Details`], who may
 //!   see it, its topics, its default branch and the [`MergeMethods`] it
@@ -208,7 +208,7 @@
 //!   header. A token of no scopes is told from one whose forge tells none,
 //!   as a GitHub App's.
 //! - A pull request's commits: [`Repository::pull_commits`] lists them, and a
-//!   list as long as GitHub's longest, [`GITHUB_MOST_PULL_COMMITS`], is never
+//!   list as long as GitHub's longest, [`MOST_GITHUB_PULL_COMMITS`], is never
 //!   whole. Whom a commit names as its author is what its maker typed.
 //! - An answer that is not the JSON it should be is refused with the member
 //!   that did not read, [`Error::detail`], by the name this crate reads it by
@@ -458,8 +458,8 @@ pub use admin::{ActionsPermissions, AllowedActions, SelectedActions, WorkflowPer
 pub use alert::{Alert, AlertState, AlertTool, Severity};
 pub use answer::MOST_SAID;
 pub use api::{
-    AGENT, Api, CODEBERG_API, FORGEJO_PAGE, GITHUB_API, GITHUB_MEDIA, GITHUB_VERSION, GITLAB_API,
-    Limits, MOST_ANSWER_BYTES, MOST_ITEMS, MOST_PAGE, MOST_PAGES, Token, page_of, public_api,
+    AGENT, ANSWER_BYTES, Api, CODEBERG_API, FORGEJO_PAGE, GITHUB_API, GITHUB_MEDIA, GITHUB_VERSION,
+    GITLAB_API, ITEMS, Limits, MOST_PAGE, PAGES, Token, page_of, public_api,
 };
 pub use app::{
     APP_JWT_BACKDATED, APP_JWT_LASTS, App, Finding, Installation, InstallationToken,
@@ -475,9 +475,9 @@ pub use check::{Check, CheckKind, CheckState, Checking, MergeMethod, Required, R
 #[cfg(feature = "ci")]
 pub use check::{CheckValidators, Rechecked, Rechecking};
 pub use comment::Comment;
-pub use commit::{Commit, GITHUB_MOST_PULL_COMMITS, Person};
+pub use commit::{Commit, MOST_GITHUB_PULL_COMMITS, Person};
 #[cfg(feature = "ci")]
-pub use compare::{ChangedFile, CompareStatus, Compared, FileStatus, GITHUB_MOST_FILES};
+pub use compare::{ChangedFile, CompareStatus, Compared, FileStatus, MOST_GITHUB_FILES};
 #[cfg(feature = "contents")]
 pub use counts::IssueCounts;
 pub use dated::{Dated, Dating};
@@ -489,11 +489,11 @@ pub use error::{Error, Kind};
 #[cfg(feature = "events")]
 pub use event::{
     AlertAction, AlertEvent, CheckEvent, CheckSuiteEvent, CommentAction, CommentEvent, CommentOn,
-    CreateEvent, Delivery, DeploymentEvent, Event, EventKind, EventLimits,
-    GITHUB_MOST_STATUS_BRANCHES, GITHUB_PUSHED, InstallationRepositoriesEvent, IssueAction,
-    IssueEvent, MOST_EVENT_BYTES, MOST_PUSHED, MergeGroupEvent, MilestoneEvent, PackageEvent,
-    PullAction, PullEvent, Push, PushedCommit, ReleaseAction, ReleaseEvent, RepositoryEvent,
-    ReviewAction, ReviewEvent, WorkflowRun,
+    CreateEvent, Delivery, DeploymentEvent, EVENT_BYTES, Event, EventKind, EventLimits,
+    GITHUB_PUSHED, InstallationRepositoriesEvent, IssueAction, IssueEvent,
+    MOST_GITHUB_STATUS_BRANCHES, MergeGroupEvent, MilestoneEvent, PUSHED, PackageEvent, PullAction,
+    PullEvent, Push, PushedCommit, ReleaseAction, ReleaseEvent, RepositoryEvent, ReviewAction,
+    ReviewEvent, WorkflowRun,
 };
 pub use file::{
     Author, Change, Committed, Committing, File, MOST_CHANGED, MOST_FILE_PATH, MovingFrom,
@@ -544,7 +544,7 @@ pub use poll::{Every, Judged, Poll, Pollable};
 pub use pull::{NewPull, PullEdit, PullRequest};
 #[cfg(feature = "graphql")]
 pub use query::{
-    Answered, GRAPHQL_MOST_FIRST, GRAPHQL_MOST_NODES, GRAPHQL_RATE_LIMIT_FIELD, PathPart, Querying,
+    Answered, GRAPHQL_RATE_LIMIT_FIELD, MOST_GRAPHQL_FIRST, MOST_GRAPHQL_NODES, PathPart, Querying,
     RateLimit, Unresolved, graphql_first,
 };
 #[cfg(feature = "pulls")]
@@ -557,8 +557,8 @@ pub use relisted::{Relisted, Relisting};
 #[cfg(feature = "ci")]
 pub use report::{
     AnnotateError, Annotating, Annotation, AnnotationLevel, CheckOutput, CheckRun, CheckRunEdit,
-    Conclusion, GITLAB_MOST_STATUS_TEXT, MOST_ANNOTATION_DETAILS, MOST_ANNOTATION_MESSAGE,
-    MOST_ANNOTATION_TITLE, MOST_ANNOTATIONS, MOST_CHECK_SUMMARY, MOST_CHECK_TEXT, NewCheckRun,
+    Conclusion, MOST_ANNOTATION_DETAILS, MOST_ANNOTATION_MESSAGE, MOST_ANNOTATION_TITLE,
+    MOST_ANNOTATIONS, MOST_CHECK_SUMMARY, MOST_CHECK_TEXT, MOST_GITLAB_STATUS_TEXT, NewCheckRun,
     NewStatus, Progress, Reporting, StatusState, most_status_text,
 };
 pub use repository::{MOST_GITLAB_NAMES, MOST_NAME, MOST_NUMBER, MOST_PATH, Repository};
@@ -577,7 +577,7 @@ pub use tokens::{DynTokens, Fixed, Lent, RENEWED_BEFORE, Renewing, Tokens};
 pub use tree::Confirming;
 pub use tree::{Entry, EntryKind};
 pub use until::{Go, Sought, Until};
-pub use variable::{GITHUB_VARIABLES_PAGE, Making, Variable, VariableOptions};
+pub use variable::{MOST_GITHUB_VARIABLES_PAGE, Making, Variable, VariableOptions};
 
 // What this crate's own signatures name of the crates below it, handed on
 // so that a caller names it without a dependency of its own.

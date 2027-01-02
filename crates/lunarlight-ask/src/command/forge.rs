@@ -4,9 +4,8 @@
 use jiff::Timestamp;
 use lunarlight_encoding::encode_base64;
 use lunarlight_forge::{
-    Account, Api, Check, Commit, Error, File, Forge, Issue, Kind, Limits, Listed, MOST_ITEMS,
-    MOST_PAGE, MOST_PAGES, Person, PullRequest, Release, Repository, Tag, Token, Which, page_of,
-    public_api,
+    Account, Api, Check, Commit, Error, File, Forge, ITEMS, Issue, Kind, Limits, Listed, MOST_PAGE,
+    PAGES, Person, PullRequest, Release, Repository, Tag, Token, Which, page_of, public_api,
 };
 use lunarlight_http::{Http, run};
 use lunarlight_problem::{Code, Problem};
@@ -146,11 +145,11 @@ pub(super) fn repository(
     if let Some(agent) = call.one(AGENT) {
         api = api.identified(agent);
     }
-    let most = call.count(MOST, MOST_ENTRIES)?.unwrap_or(MOST_ITEMS);
+    let most = call.count(MOST, MOST_ENTRIES)?.unwrap_or(ITEMS);
     let page = call.count(PAGE, MOST_PAGE)?.unwrap_or(page_of(forge));
     // As many pages as hold them, and never fewer than are read anyway: a
     // page may hold less than it was asked for.
-    let pages = most.div_ceil(page).max(MOST_PAGES);
+    let pages = most.div_ceil(page).max(PAGES);
     api = api.limits(Limits::new().items(most).page(page).pages(pages));
     api.repository(call.word(1))
         .map_err(|error| unasked(&error))

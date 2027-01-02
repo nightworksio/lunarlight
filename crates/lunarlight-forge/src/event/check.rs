@@ -17,7 +17,7 @@ use crate::runs::{CheckSuite, HubSuite};
 /// The most branches GitHub names in a `status` event: "The array includes a
 /// maximum of 10 branches", as its documentation of the event says
 /// (<https://docs.github.com/en/webhooks/webhook-events-and-payloads#status>).
-pub const GITHUB_MOST_STATUS_BRANCHES: usize = 10;
+pub const MOST_GITHUB_STATUS_BRANCHES: usize = 10;
 
 /// The event GitHub names a check run's by.
 pub(super) const RUN: &str = "check_run";
@@ -68,12 +68,12 @@ impl CheckEvent {
 
     /// Whether the commit may be on more branches than
     /// [`branches`](Self::branches) names, as GitHub names at most
-    /// [`GITHUB_MOST_STATUS_BRANCHES`] and says nothing of the rest: a
+    /// [`MOST_GITHUB_STATUS_BRANCHES`] and says nothing of the rest: a
     /// caller that looks for one branch and does not find it does not know.
     #[must_use]
     pub fn branches_cut_short(&self) -> bool {
         self.branches()
-            .is_some_and(|branches| branches.len() >= GITHUB_MOST_STATUS_BRANCHES)
+            .is_some_and(|branches| branches.len() >= MOST_GITHUB_STATUS_BRANCHES)
     }
 }
 

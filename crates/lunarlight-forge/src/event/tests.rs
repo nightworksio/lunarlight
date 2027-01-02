@@ -245,7 +245,7 @@ fn the_limits_hold_what_they_are_set_to() {
             limits.most_commits(),
             limits.most_github_pushed()
         ),
-        (MOST_EVENT_BYTES, MOST_PUSHED, GITHUB_PUSHED)
+        (EVENT_BYTES, PUSHED, GITHUB_PUSHED)
     );
     let set = limits.bytes(0).commits(0).github_pushed(0);
     assert_eq!(
@@ -862,8 +862,8 @@ fn a_status_says_the_branches_its_commit_is_on_and_whether_it_may_be_on_more() {
     assert_eq!(named(0).branches(), Some(&[][..]));
     assert_eq!(of(Value::Null).branches(), None);
     assert!(!of(Value::Null).branches_cut_short());
-    assert!(!named(GITHUB_MOST_STATUS_BRANCHES - 1).branches_cut_short());
-    assert!(named(GITHUB_MOST_STATUS_BRANCHES).branches_cut_short());
+    assert!(!named(MOST_GITHUB_STATUS_BRANCHES - 1).branches_cut_short());
+    assert!(named(MOST_GITHUB_STATUS_BRANCHES).branches_cut_short());
 }
 
 #[test]
