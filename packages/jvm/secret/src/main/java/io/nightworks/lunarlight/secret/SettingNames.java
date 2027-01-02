@@ -6,6 +6,8 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /** Which settings hold a credential, told by their names. */
@@ -80,6 +82,11 @@ public final class SettingNames {
             Collections.unmodifiableList(
                     Arrays.asList("AUTHORIZATION", "PROXY-AUTHORIZATION", "COOKIE", "SET-COOKIE"));
 
+    // The last capital of several opens the next word.
+    private static final Pattern WORD =
+            Pattern.compile(
+                    "[A-Z]+(?![a-z\\x{80}-\\x{10FFFF}])|[A-Z]?[a-z\\x{80}-\\x{10FFFF}]+");
+
     private SettingNames() {}
 
     private static List<String> listed(String... words) {
@@ -92,7 +99,6 @@ public final class SettingNames {
      * _}, {@code -} and spaces, or one of the whole words as a word of its own, whatever its case.
      */
     public static boolean isSecret(String name) {
-        Given.here(name, "name");
         String joined = upper(plain(name));
         return holdsOne(joined, CREDENTIAL_WORDS)
                 || holdsOne(joined, ACCOUNT_WORDS)
@@ -208,30 +214,10 @@ public final class SettingNames {
      */
     static List<String> words(String segment) {
         List<String> words = new ArrayList<>();
-        int at = 0;
-        while (at < segment.length()) {
-            int raised = at;
-            while (raised < segment.length() && Drawn.isCapital(segment.charAt(raised))) {
-                raised++;
-            }
-            int ends = raised;
-            while (ends < segment.length() && isSmall(segment.charAt(ends))) {
-                ends++;
-            }
-            if (ends == at) {
-                at++;
-                continue;
-            }
-            // The last capital of several opens the next word.
-            int stops = raised - at > 1 && ends > raised ? raised - 1 : ends;
-            words.add(segment.substring(at, stops));
-            at = stops;
+        Matcher word = WORD.matcher(segment);
+        while (word.find()) {
+            words.add(word.group());
         }
         return words;
-    }
-
-    /** Whether a character of a segment's word is no capital. */
-    private static boolean isSmall(char one) {
-        return 'a' <= one && one <= 'z' || one >= 0x80;
     }
 }
