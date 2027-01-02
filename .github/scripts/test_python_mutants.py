@@ -179,7 +179,8 @@ class Shards(unittest.TestCase):
         git = ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.com",
                "-c", "commit.gpgsign=false"]
         (root / ".github/scripts").mkdir(parents=True)
-        (root / ".github/scripts/python.sh").write_text((HERE / "python.sh").read_text())
+        for name in ("python.sh", "steps.sh"):
+            (root / ".github/scripts" / name).write_text((HERE / name).read_text())
         source = root / "packages/python/a/src/a"
         source.mkdir(parents=True)
         (root / "packages/python/pyproject.toml").write_text('[tool.uv.workspace]\nmembers = ["a"]\n')

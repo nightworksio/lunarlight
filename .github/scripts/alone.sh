@@ -17,7 +17,8 @@
 #   them, which lunarlight-arch names, as wasm.sh does.
 #
 # cargo hack runs clippy on a crate without its features, with each one
-# alone, and with all of them. `--no-dev-deps` leaves out what only the
+# alone, and with all of them. It goes on past one that fails and ends by
+# naming each that did, `--keep-going`. `--no-dev-deps` leaves out what only the
 # tests need, so a test's dependency cannot turn a feature on either. For
 # that it takes the dev-dependencies out of every Cargo.toml while it runs
 # and puts them back when it ends, so nothing else may read or commit a
@@ -95,12 +96,12 @@ for place in "${places[@]}"; do
     fi
     echo "alone: ${crate} on ${place}"
     checked=$((checked + 1))
-    cargo hack clippy --each-feature --no-dev-deps -p "$crate" ${target[@]+"${target[@]}"} -- -D warnings ||
+    cargo hack clippy --each-feature --keep-going --no-dev-deps -p "$crate" ${target[@]+"${target[@]}"} -- -D warnings ||
       failed+=("${crate} on ${place}")
     if [[ "$crate" == lunarlight-testkit && "$place" == host ]]; then
-      cargo hack clippy --each-feature --tests -p "$crate" -- -D warnings ||
+      cargo hack clippy --each-feature --keep-going --tests -p "$crate" -- -D warnings ||
         failed+=("${crate}'s tests on ${place}")
-      cargo hack test --doc --each-feature -p "$crate" ||
+      cargo hack test --doc --each-feature --keep-going -p "$crate" ||
         failed+=("${crate}'s doctests on ${place}")
     fi
   done

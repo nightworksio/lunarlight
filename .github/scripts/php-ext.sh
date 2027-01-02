@@ -12,6 +12,10 @@
 #   given. `check`, the default, is every step but features, coverage and
 #   mutants.
 #
+# No step needs the one before it, so each runs whatever another said, and so
+# does each check within one; the run ends red with a list of those that
+# failed (steps.sh).
+#
 # fmt and analyse read the extension's PHP, its tests and its stubs in
 # packages/php/lunarlight, with the tools bindings/php/tests/tools.sh
 # installs (Composer): php-cs-fixer by tests/format.php, the width of a
@@ -22,7 +26,8 @@
 #
 # features is clippy once without the extension's features and once with
 # each alone, by cargo hack, so a component or a part a build takes alone
-# builds clean by itself. It builds the extension once for each, so `check`
+# builds clean by itself. It goes on past one that fails, and cargo hack ends
+# by naming each that did. It builds the extension once for each, so `check`
 # leaves it out and CI runs it as a job of its own.
 #
 # vectors is the extension's suite as cargo runs it, bindings/php/tests/suite.rs:
@@ -51,8 +56,31 @@ cd "$(dirname "$0")/../.."
 
 # shellcheck source=../../bindings/php/toolchain.sh
 . bindings/php/toolchain.sh
+# shellcheck source=steps.sh
+. .github/scripts/steps.sh
 finds_libclang
 manifest=(--manifest-path bindings/php/Cargo.toml)
+
+# The PHP's format, by the tools the extension's tests are installed with.
+styled() {
+  local tools
+  tools="$(bindings/php/tests/tools.sh)"
+  php "${tools}/php-cs-fixer" check --config=bindings/php/tests/format.php --diff
+}
+
+# PHPStan by the configuration <file>, installed by tools.sh [<directory>].
+analysed() {
+  local file="$1" tools
+  shift
+  tools="$(bindings/php/tests/tools.sh "$@")"
+  php "${tools}/phpstan" analyse --configuration="$file" --memory-limit=1G --no-progress
+}
+
+# A command run from inside the extension's workspace.
+inside() {
+  cd bindings/php
+  "$@"
+}
 
 step() {
   local name="$1"
@@ -62,31 +90,28 @@ step() {
     # the length of a line SonarCloud holds PHP to (tests/width.php), which
     # php-cs-fixer leaves alone.
     fmt)
-      cargo fmt --check "${manifest[@]}"
-      tools="$(bindings/php/tests/tools.sh)"
-      php "${tools}/php-cs-fixer" check --config=bindings/php/tests/format.php --diff
-      php bindings/php/tests/width.php bindings/php packages/php/lunarlight
+      try "fmt of the Rust" cargo fmt --check "${manifest[@]}"
+      try "fmt of the PHP" styled
+      try "fmt, the width of a line" php bindings/php/tests/width.php bindings/php packages/php/lunarlight
       ;;
     analyse)
-      tools="$(bindings/php/tests/tools.sh)"
-      php "${tools}/phpstan" analyse --configuration=bindings/php/tests/phpstan.neon --memory-limit=1G --no-progress
-      adapters="$(bindings/php/tests/tools.sh packages/php/lunarlight)"
-      php "${adapters}/phpstan" analyse --configuration=packages/php/lunarlight/phpstan.neon --memory-limit=1G --no-progress
+      try "analyse of the tests" analysed bindings/php/tests/phpstan.neon
+      try "analyse of the adapters" analysed packages/php/lunarlight/phpstan.neon packages/php/lunarlight
       ;;
     # The default features, which are every component, and all of them, so a
     # feature the default leaves out is read too.
     clippy)
-      cargo clippy "${manifest[@]}" --all-targets --locked -- -D warnings
-      cargo clippy "${manifest[@]}" --all-targets --all-features --locked -- -D warnings
+      try clippy cargo clippy "${manifest[@]}" --all-targets --locked -- -D warnings
+      try "clippy with every feature" cargo clippy "${manifest[@]}" --all-targets --all-features --locked -- -D warnings
       ;;
-    deny) (cd bindings/php && cargo deny --locked check bans licenses sources) ;;
-    features) cargo hack clippy "${manifest[@]}" --each-feature --all-targets --locked -- -D warnings ;;
-    vectors) cargo test "${manifest[@]}" --locked ;;
+    deny) try deny inside cargo deny --locked check bans licenses sources ;;
+    features) try features cargo hack clippy "${manifest[@]}" --each-feature --keep-going --all-targets --locked -- -D warnings ;;
+    vectors) try vectors cargo test "${manifest[@]}" --locked ;;
     coverage)
-      cargo llvm-cov "${manifest[@]}" --locked --fail-under-lines 100 --show-missing-lines \
+      try coverage cargo llvm-cov "${manifest[@]}" --locked --fail-under-lines 100 --show-missing-lines \
         --ignore-filename-regex "^${PWD}/(crates|bindings/bridge)/"
       ;;
-    mutants) (cd bindings/php && ../../.github/scripts/kit-mutants.sh cargo mutants --in-place --no-shuffle) ;;
+    mutants) try mutants inside ../../.github/scripts/kit-mutants.sh cargo mutants --in-place --no-shuffle ;;
     check) for each in fmt clippy deny analyse vectors; do step "$each"; done ;;
     *)
       echo "php-ext: there is no step ${name}" >&2
@@ -101,3 +126,4 @@ fi
 for each in "$@"; do
   step "$each"
 done
+tried php-ext
