@@ -19,7 +19,7 @@ use lunarlight_c::trace::{
     lunarlight_trace_export_host, lunarlight_trace_export_records, lunarlight_trace_export_request,
     lunarlight_trace_export_secret, lunarlight_trace_export_secrets,
     lunarlight_trace_export_signal, lunarlight_trace_received, lunarlight_trace_span_context,
-    lunarlight_trace_span_end, lunarlight_trace_span_free, lunarlight_trace_span_name,
+    lunarlight_trace_span_end_ns, lunarlight_trace_span_free, lunarlight_trace_span_name,
     lunarlight_trace_span_recording, lunarlight_trace_span_set, lunarlight_trace_span_status,
     lunarlight_trace_traceparent, lunarlight_trace_tracer_begin,
     lunarlight_trace_tracer_carried_on, lunarlight_trace_tracer_counts,
@@ -351,7 +351,7 @@ fn a_call_that_answers_nothing_refuses_a_null_handle_and_every_handle_frees_one(
         ),
         (
             "the span",
-            checked(|failure| lunarlight_trace_span_end(None, 0, failure)),
+            checked(|failure| lunarlight_trace_span_end_ns(None, 0, failure)),
         ),
         (
             "the counter",

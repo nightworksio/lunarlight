@@ -2537,9 +2537,9 @@ enum LunarlightStatus lunarlight_trace_span_status(const struct LunarlightSpan *
 // Ends it `nanoseconds` after it was begun, by the clock it was begun by,
 // keeping it to be sent where its trace is sampled. It is ended once: what
 // is told it after is not kept.
-enum LunarlightStatus lunarlight_trace_span_end(const struct LunarlightSpan *span,
-                                                uint64_t nanoseconds,
-                                                struct LunarlightFailure *failure);
+enum LunarlightStatus lunarlight_trace_span_end_ns(const struct LunarlightSpan *span,
+                                                   uint64_t nanoseconds,
+                                                   struct LunarlightFailure *failure);
 
 // Frees `_span`. One that has not ended is not kept. A null `_span` is
 // nothing to free.

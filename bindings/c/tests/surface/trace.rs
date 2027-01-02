@@ -23,7 +23,7 @@ use lunarlight_c::trace::{
     lunarlight_trace_export_host, lunarlight_trace_export_records, lunarlight_trace_export_request,
     lunarlight_trace_export_secret, lunarlight_trace_export_secrets,
     lunarlight_trace_export_signal, lunarlight_trace_received, lunarlight_trace_span_context,
-    lunarlight_trace_span_end, lunarlight_trace_span_free, lunarlight_trace_span_name,
+    lunarlight_trace_span_end_ns, lunarlight_trace_span_free, lunarlight_trace_span_name,
     lunarlight_trace_span_recording, lunarlight_trace_span_set, lunarlight_trace_span_status,
     lunarlight_trace_traceparent, lunarlight_trace_tracer_begin,
     lunarlight_trace_tracer_carried_on, lunarlight_trace_tracer_counts,
@@ -314,7 +314,8 @@ impl Span {
 
     pub fn end(&self, lasted: Duration) {
         let nanoseconds = u64::try_from(lasted.as_nanos()).unwrap();
-        checked(|failure| lunarlight_trace_span_end(self.0.lent(), nanoseconds, failure)).unwrap();
+        checked(|failure| lunarlight_trace_span_end_ns(self.0.lent(), nanoseconds, failure))
+            .unwrap();
     }
 }
 

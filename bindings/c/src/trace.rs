@@ -555,7 +555,7 @@ pub unsafe extern "C" fn lunarlight_trace_span_status(
 /// keeping it to be sent where its trace is sampled. It is ended once: what
 /// is told it after is not kept.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_trace_span_end(
+pub extern "C" fn lunarlight_trace_span_end_ns(
     span: Option<&LunarlightSpan>,
     nanoseconds: u64,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
