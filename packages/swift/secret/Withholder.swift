@@ -272,8 +272,8 @@ public struct Withholder: Sendable, Hashable {
         // A quote around a path ends its query, and a `\` past its last `/`
         // makes source of it, and no path.
         let ends = rest.firstIndex { Array("#\"\\".utf8).contains($0) } ?? rest.count
-        let isPath = front.last { $0 == UInt8(ascii: "/") || $0 == UInt8(ascii: "\\") } == UInt8(ascii: "/")
-        guard isPath, asksAKey(standing(Array(rest[..<ends]))) else { return word }
+        let leaning = front.last { $0 == UInt8(ascii: "/") || $0 == UInt8(ascii: "\\") }
+        guard leaning == UInt8(ascii: "/"), asksAKey(standing(Array(rest[..<ends]))) else { return word }
         return asked + mark + Array(rest[ends...])
     }
 
