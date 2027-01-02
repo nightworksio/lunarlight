@@ -33,6 +33,7 @@ pub const COMMIT: usize = 40;
 /// from a name in a path, and the shape `lunarlight-redact` takes the vendor's
 /// keys out of a text by. The two read one table, so a vendor is added once.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct KeyPrefix {
     /// Whose keys open so: the name of the shape `lunarlight-redact` takes them
     /// by and reports them under.
