@@ -89,7 +89,7 @@ pub const FLOOR: usize = 20;
 /// How many calls down a callee's mark is read: the mark of a body that
 /// calls a function of its own file holds that function's body as it
 /// resolves, to this depth, which a recursive function stops at.
-const DEPTH: usize = 4;
+const MOST_DEPTH: usize = 4;
 
 /// The fewest tokens of a helper's body that are compared: a function of a
 /// module in what a crate ships. A one-line helper, as the host's source of
@@ -202,9 +202,9 @@ fn functions_of(file: &str, tokens: &[TokenTree], shipped: bool) -> Vec<Function
     );
     // A callee's mark is that of its body as it resolves in turn, so that
     // two callers of copies that call helpers of their own are told apart
-    // as far as [`DEPTH`] calls down.
+    // as far as [`MOST_DEPTH`] calls down.
     let mut resolving = bodies.clone();
-    for _ in 0..DEPTH {
+    for _ in 0..MOST_DEPTH {
         let of_kind = |method: bool| {
             reading
                 .found
