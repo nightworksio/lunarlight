@@ -206,7 +206,7 @@ impl fmt::Display for Violation {
             ),
             Self::Tooling { from, to } => write!(
                 f,
-                "{from} depends on {to}, and the tooling neither names nor is named by a component"
+                "{from} depends on {to}, and the tooling names no component its row does not list, and is named by none"
             ),
             Self::Runtime { from, what, chain } => write!(
                 f,
@@ -369,6 +369,11 @@ fn edge(table: &Facts, from: &Fact, to: &Fact, dependency: &Dependency) -> Optio
     if from.name == to.name {
         return None;
     }
+    // A program of tests, as a fuzz harness is, runs whatever reads what it
+    // is handed, the framework's crates among them, and nobody takes it.
+    if runs(table, from.name, dependency) {
+        return None;
+    }
     // A framework is built over what is below it, and is taken by whoever
     // wants it: a crate below that named one of its crates, even for its
     // tests, would make the framework part of everything below.
@@ -392,11 +397,9 @@ fn edge(table: &Facts, from: &Fact, to: &Fact, dependency: &Dependency) -> Optio
     if from.rank == to.rank && from.tested_over.contains(&to.name) && dependency.kind == Kind::Dev {
         return None;
     }
-    // What the tooling's tests hold the workspace with, which its row lists.
-    if from.role == Role::Tooling
-        && from.siblings.contains(&to.name)
-        && dependency.kind == Kind::Dev
-    {
+    // What the tooling reads and holds the workspace with, which its row
+    // lists. Nothing is built from the tooling, so none of it is shipped.
+    if from.role == Role::Tooling && from.siblings.contains(&to.name) {
         return None;
     }
     if from.role == Role::Tooling || to.role == Role::Tooling {
@@ -419,6 +422,12 @@ fn edge(table: &Facts, from: &Fact, to: &Fact, dependency: &Dependency) -> Optio
             to: to_name,
         }
     })
+}
+
+/// Whether `from` runs crates as a program of tests does
+/// ([`Table::runs_fakes`]), and names one as a dependency of its own.
+fn runs(table: &Facts, from: &str, dependency: &Dependency) -> bool {
+    table.runs_fakes.contains(&from) && dependency.kind == Kind::Normal
 }
 
 /// The rule for an edge the layers allow from a core crate or a backend to
@@ -470,8 +479,8 @@ fn listed(from: &Fact, to: &Fact) -> bool {
 /// What is wrong with one dependency by the name it names, whatever its
 /// layer: an outside crate the row of a crate does not list where it keeps
 /// a list of its own, or else the layer of a core crate does not, a refused
-/// crate, a dev-only crate that is shipped but by a crate that runs fakes
-/// as a normal dependency, and an optional-only crate that is required.
+/// crate, and, but where a program of tests names it, a dev-only crate that
+/// is shipped and an optional-only crate that is required.
 fn named(table: &Facts, from: &Fact, dependency: &Dependency) -> Vec<Violation> {
     let mut found = Vec::new();
     let shipped = dependency.kind != Kind::Dev;
@@ -509,8 +518,8 @@ fn named(table: &Facts, from: &Fact, dependency: &Dependency) -> Vec<Violation> 
             what: reach.what,
         });
     }
-    let runs_fakes = table.runs_fakes.contains(&from.as_str()) && dependency.kind == Kind::Normal;
-    if table.dev_only.contains(&to.as_str()) && shipped && !runs_fakes {
+    let runs = runs(table, &from, dependency);
+    if table.dev_only.contains(&to.as_str()) && shipped && !runs {
         found.push(Violation::Shipped {
             from: from.clone(),
             to: to.clone(),
@@ -518,7 +527,7 @@ fn named(table: &Facts, from: &Fact, dependency: &Dependency) -> Vec<Violation> 
         });
     }
     let required = dependency.kind == Kind::Normal && !dependency.optional;
-    if table.optional_only.contains(&to.as_str()) && required {
+    if table.optional_only.contains(&to.as_str()) && required && !runs {
         found.push(Violation::Required { from, to });
     }
     found
