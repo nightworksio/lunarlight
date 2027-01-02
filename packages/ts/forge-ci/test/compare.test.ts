@@ -1,7 +1,7 @@
 import { Api } from '@nightworksio/lunarlight-forge';
 import { expect, test } from 'vitest';
 
-import { Compared, GITHUB_MOST_FILES, changedFiles } from '../src/index.ts';
+import { Compared, MOST_GITHUB_FILES, changedFiles } from '../src/index.ts';
 
 test('a head is ahead, behind, diverged or identical by both of its counts', () => {
     const status = (ahead: number, behind: number | undefined) =>
@@ -30,8 +30,8 @@ test('as many files as GitHub lists are never all a pull request changes', () =>
     };
     const github = Api.github();
     const wide = github.limits(github.readWithin().items(4_000));
-    expect(whole(wide, GITHUB_MOST_FILES)).toBe(false);
-    expect(whole(wide, GITHUB_MOST_FILES - 1)).toBe(true);
+    expect(whole(wide, MOST_GITHUB_FILES)).toBe(false);
+    expect(whole(wide, MOST_GITHUB_FILES - 1)).toBe(true);
     const forgejo = Api.codeberg();
-    expect(whole(forgejo.limits(forgejo.readWithin().items(4_000)), GITHUB_MOST_FILES)).toBe(true);
+    expect(whole(forgejo.limits(forgejo.readWithin().items(4_000)), MOST_GITHUB_FILES)).toBe(true);
 });
