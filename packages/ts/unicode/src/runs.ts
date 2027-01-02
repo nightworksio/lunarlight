@@ -114,7 +114,7 @@ export class Kinds<T> {
                 .runs()
                 .map(([first, last]): readonly [number, number, T] => [first, last, kind]),
         );
-        return new Kinds(runs.sort(([one], [other]) => one - other));
+        return new Kinds(runs.toSorted(([one], [other]) => one - other));
     }
 
     /** The kind of `code`, or nothing where no line holds it. */
