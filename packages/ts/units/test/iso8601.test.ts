@@ -84,5 +84,5 @@ test('a length is written in hours, minutes and seconds', () => {
         expect(writeIso8601(nanoseconds)).toBe(written);
         expect(iso8601Parts(written)?.every((part) => part.timed)).toBe(true);
     }
-    expect(() => writeIso8601(-1n)).toThrow(RangeError);
+    expect(() => writeIso8601(-1n)).toThrow(new RangeError('-1 nanoseconds is no length of time'));
 });
