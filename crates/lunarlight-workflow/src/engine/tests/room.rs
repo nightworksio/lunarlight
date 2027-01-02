@@ -78,10 +78,11 @@ fn an_id_that_is_taken_is_answered_so_whatever_its_record_holds() {
         let shared = small();
         let engine = shared.engine("a");
         let other = b"another version's".to_vec();
-        let taken = shared.kv.set_if(&key("orders", what, "o-1"), other, None);
+        let (name, id, held) = (name(), id("o-1"), key("orders", what, "o-1"));
+        let taken = shared.kv.set_if(&held, other, None);
         assert!(answered(taken).unwrap().unwrap().is_some());
         for length in [1, MOST] {
-            let created = engine.create(&name(), &id("o-1"), vec![b'x'; length]);
+            let created = engine.create(&name, &id, vec![b'x'; length]);
             assert_eq!(answered(created).unwrap(), Ok(Started::Already), "{what}");
         }
     }
