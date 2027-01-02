@@ -9,7 +9,7 @@ import { httpDate } from './date.ts';
 export type Headers = readonly (readonly [string, string])[];
 
 /** The longest count of seconds read: anything longer is no wait. */
-const MOST = 64;
+const MOST_VALUE_BYTES = 64;
 
 /** The nanoseconds in a second. */
 export const NANOS = 1_000_000_000n;
@@ -52,7 +52,7 @@ export function retryAfter(headers: Headers): bigint | undefined {
     // Rust's `str::trim` takes Unicode's white space, which holds the spaces and tabs HTTP allows
     // around a field's value.
     const after = trimmedWhite(value);
-    if (utf8(after).length <= MOST && /^\d+(?:\.\d+)?$/.test(after)) {
+    if (utf8(after).length <= MOST_VALUE_BYTES && /^\d+(?:\.\d+)?$/.test(after)) {
         return readDecimalDuration(after, 's');
     }
     const at = httpDate(after);
