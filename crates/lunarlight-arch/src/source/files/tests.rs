@@ -52,7 +52,7 @@ fn a_package_s_files_are_told_apart_once_read() {
         ("tests/outside.rs", "fn outside() {}\n"),
     ] {
         scratch
-            .write(&format!("crates/a/{path}"), text)
+            .write(format!("crates/a/{path}"), text)
             .expect("the file is written");
     }
     let directory = scratch.join("crates/a");

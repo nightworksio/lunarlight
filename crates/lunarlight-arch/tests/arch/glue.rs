@@ -882,7 +882,7 @@ fn an_array_read_unheld_beside_a_call_is_named_by_its_line() {
             "calling::array(value, read)\n".to_owned(),
         ),
     ];
-    assert!(unheld(&found).is_empty());
+    assert_eq!(unheld(&found), [""; 0]);
     for run in RUNS {
         found.push((format!("{run}.rs"), format!("value.array()\n{run}\n")));
     }
