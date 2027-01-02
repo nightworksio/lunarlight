@@ -91,7 +91,7 @@ fn a_stream_writes_a_secret_only_once_it_is_secured() {
     now(guarded.write(SecretText::plain("EHLO me"))).unwrap();
     let refused = now(guarded.write(login())).unwrap_err();
     assert_eq!(refused.unanswered(), UnansweredKind::Refused);
-    assert_eq!(refused.url(), "mail.example:587");
+    assert_eq!(refused.place(), "mail.example:587");
     assert_eq!(
         refused.reason(),
         "the connection is not secured yet, so no secret is written over it"
@@ -134,7 +134,7 @@ fn a_socket_sends_a_secret_over_wss_alone_unless_cleartext_is_allowed() {
     now(guarded.send(SecretText::plain("{}"))).unwrap();
     let refused = now(guarded.send(identify())).unwrap_err();
     assert_eq!(refused.unanswered(), UnansweredKind::Refused);
-    assert_eq!(refused.url(), "ws://gateway.example/");
+    assert_eq!(refused.place(), "ws://gateway.example/");
     now(guarded.send_binary(vec![1, 2])).unwrap();
     assert_eq!(now(guarded.receive()), Ok(Received::Heard));
     assert_eq!(now(guarded.ping()), Ok(true));
