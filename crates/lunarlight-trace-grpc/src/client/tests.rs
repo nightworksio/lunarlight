@@ -141,8 +141,8 @@ async fn answered(
         .unwrap()
 }
 
-fn client() -> Grpc {
-    Grpc::new(&Accepting::PUBLIC).unwrap()
+fn client() -> GrpcHttp {
+    GrpcHttp::new(&Accepting::PUBLIC).unwrap()
 }
 
 /// A tracer of the service `notes` sending to `endpoint`.
@@ -266,7 +266,7 @@ async fn an_https_collector_that_does_not_answer_tls_is_not_reached() {
 
 /// What a request with `connect` to a collector that never answers TLS
 /// came to on `grpc`, given five seconds at most.
-async fn unanswered_with(grpc: &Grpc, connect: Duration) -> HttpError {
+async fn unanswered_with(grpc: &GrpcHttp, connect: Duration) -> HttpError {
     let silent = SilentHost::bound().unwrap();
     let url = format!("https://localhost:{}/x", silent.port());
     let request = Request {
@@ -307,8 +307,8 @@ fn certified(alpn: &[&[u8]]) -> (TlsAcceptor, [u8; lunarlight_native::PIN]) {
 }
 
 /// A client that accepts the certificate of `pin` alone.
-fn pinned(pin: [u8; lunarlight_native::PIN]) -> Grpc {
-    Grpc::new(&Accepting {
+fn pinned(pin: [u8; lunarlight_native::PIN]) -> GrpcHttp {
+    GrpcHttp::new(&Accepting {
         pins: Some(vec![pin]),
         ..Accepting::PUBLIC
     })

@@ -36,7 +36,7 @@ const H2: &[u8] = b"h2";
 ///
 /// Cloning one is cheap, and shares its connections.
 #[derive(Clone)]
-pub struct Grpc(Arc<Inner>);
+pub struct GrpcHttp(Arc<Inner>);
 
 struct Inner {
     tls: TlsConnector,
@@ -55,7 +55,7 @@ fn open_to(
     held.map(|(_, send)| send.clone())
 }
 
-impl Grpc {
+impl GrpcHttp {
     /// The client whose TLS accepts what `accepting` does, as
     /// `lunarlight-native` makes it for every native adapter, each request
     /// waiting ten seconds at most for its connection and its answer.
@@ -330,16 +330,16 @@ impl Origin {
     }
 }
 
-impl Http for Grpc {
+impl Http for GrpcHttp {
     fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
         self.sent(request)
     }
 }
 
 /// How long it waits, and how many connections it keeps.
-impl fmt::Debug for Grpc {
+impl fmt::Debug for GrpcHttp {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Grpc")
+        f.debug_struct("GrpcHttp")
             .field("wait", &self.0.wait)
             .field("connections", &self.connections().len())
             .finish_non_exhaustive()
