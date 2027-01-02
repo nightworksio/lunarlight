@@ -7,7 +7,7 @@
 use lunarlight_testkit::tables::Tables;
 use serde_json::{Value, json};
 
-use crate::breaking::TRIES;
+use crate::breaking::MOST_TRIES;
 use crate::{Currency, MOST_SENDINGS, Retry};
 
 #[test]
@@ -19,7 +19,7 @@ fn the_tables_are_the_constants() {
                 "NEVER": settings(&Retry::NEVER),
                 "STANDARD": settings(&Retry::STANDARD),
             },
-            "TRIES": TRIES,
+            "MOST_TRIES": MOST_TRIES,
             "CURRENCIES": {
                 "BYTES": names(Currency::BYTES),
                 "CHARACTERS": names(Currency::CHARACTERS),
