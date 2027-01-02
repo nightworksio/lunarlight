@@ -103,7 +103,7 @@ pub const MOST_TRIALS: usize = 256;
 /// and for any other value held to an `enum`, a step for each value it is
 /// compared with; each lookup at least one step. An answer as long as is
 /// read, against a schema of a few unions, takes fewer.
-pub const MOST_STEPS: usize = 1 << 22;
+pub const STEPS: usize = 1 << 22;
 
 /// Where a reference may point: a schema the root names under `$defs`.
 const DEFS: &str = "#/$defs/";
@@ -119,7 +119,7 @@ pub struct Schema {
     canonical: String,
     name: String,
     /// The schema as the checker read it, for checks of at most
-    /// [`MOST_STEPS`]: shared by every clone, since it never changes.
+    /// [`STEPS`]: shared by every clone, since it never changes.
     checker: Arc<lunarlight_schema::Schema>,
 }
 
@@ -181,8 +181,7 @@ impl Schema {
         // What the walk took, the reader an answer is checked by takes; one
         // it refused would be refused at the root, by the references the
         // walk follows its own way.
-        let checker =
-            checker(&written, MOST_STEPS).map_err(|_| refused(&Pointer::root(), "$ref"))?;
+        let checker = checker(&written, STEPS).map_err(|_| refused(&Pointer::root(), "$ref"))?;
         Ok(Self {
             value,
             canonical,
@@ -242,9 +241,9 @@ impl Schema {
     /// The place is made of the schema's property names and the indexes of
     /// arrays, never of a key the answer wrote: a property the schema does
     /// not name is refused at the object that holds it. [`Kind::TooCostly`]
-    /// where the check takes more than [`MOST_STEPS`].
+    /// where the check takes more than [`STEPS`].
     pub fn check(&self, answer: &Value) -> Result<(), Error> {
-        self.check_within(answer, MOST_STEPS)
+        self.check_within(answer, STEPS)
     }
 
     /// Whether `answer` meets the schema, checked in at most `steps`: by
@@ -253,7 +252,7 @@ impl Schema {
     pub(crate) fn check_within(&self, answer: &Value, steps: usize) -> Result<(), Error> {
         let text = answer.to_string();
         let other;
-        let checker = if steps == MOST_STEPS {
+        let checker = if steps == STEPS {
             &*self.checker
         } else {
             other = checker(&self.value.to_string(), steps)

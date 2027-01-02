@@ -5,7 +5,7 @@ use lunarlight_http::{Base, Credential, Plain};
 use lunarlight_secret::Secret;
 
 use crate::error::{Error, Kind};
-use crate::schema::MOST_STEPS;
+use crate::schema::STEPS;
 
 /// Anthropic's API. Anthropic's models on Microsoft Foundry and on Claude
 /// Platform on AWS answer the same Messages API at a base of their own.
@@ -48,12 +48,12 @@ pub const SCHEMA_TOLD: &str =
 /// longest answer a model writes, 128 thousand tokens of four bytes or so,
 /// is half a megabyte, and the provider writes it as a JSON string, whose
 /// escapes may double it.
-pub const MOST_ANSWER_BYTES: usize = 2 << 20;
+pub const ANSWER_BYTES: usize = 2 << 20;
 
 /// How deep the JSON of an answer may nest, the provider's and the model's
 /// alike, where the caller sets no other: the provider's answer is half a
 /// dozen deep, and a schema [`MOST_SCHEMA_DEPTH`](crate::MOST_SCHEMA_DEPTH).
-pub const MOST_DEPTH: usize = 64;
+pub const DEPTH: usize = 64;
 
 /// The deepest a caller may set: one less than the 128 most JSON libraries
 /// stop at, `serde_json` among them, which refuses the 128th container it
@@ -62,7 +62,7 @@ pub const MOST_DEPTH_SET: usize = 127;
 
 /// The most characters of what a provider or a model said that an error
 /// quotes, where the caller sets no other: a sentence or two, never a page.
-pub const MOST_EXCERPT: usize = 300;
+pub const EXCERPT: usize = 300;
 
 /// A provider's API.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -241,8 +241,8 @@ pub struct Limits {
     steps: usize,
 }
 
-/// [`MOST_ANSWER_BYTES`], [`MOST_DEPTH`], [`MOST_EXCERPT`] and
-/// [`MOST_STEPS`](crate::MOST_STEPS).
+/// [`ANSWER_BYTES`], [`DEPTH`], [`EXCERPT`] and
+/// [`STEPS`](crate::STEPS).
 impl Default for Limits {
     fn default() -> Self {
         Self::new()
@@ -250,17 +250,17 @@ impl Default for Limits {
 }
 
 impl Limits {
-    /// The reader's own limits: [`MOST_ANSWER_BYTES`] of an answer, JSON
-    /// nested [`MOST_DEPTH`] deep, [`MOST_EXCERPT`] characters quoted and
-    /// [`MOST_STEPS`](crate::MOST_STEPS) to check an answer against its
+    /// The reader's own limits: [`ANSWER_BYTES`] of an answer, JSON
+    /// nested [`DEPTH`] deep, [`EXCERPT`] characters quoted and
+    /// [`STEPS`](crate::STEPS) to check an answer against its
     /// schema.
     #[must_use]
     pub const fn new() -> Self {
         Self {
-            answer: MOST_ANSWER_BYTES,
-            depth: MOST_DEPTH,
-            excerpt: MOST_EXCERPT,
-            steps: MOST_STEPS,
+            answer: ANSWER_BYTES,
+            depth: DEPTH,
+            excerpt: EXCERPT,
+            steps: STEPS,
         }
     }
 
@@ -297,7 +297,7 @@ impl Limits {
     }
 
     /// The same limits, checking an answer against its schema in at most
-    /// `steps`, and at least one, counted as [`MOST_STEPS`](crate::MOST_STEPS)
+    /// `steps`, and at least one, counted as [`STEPS`](crate::STEPS)
     /// says.
     #[must_use]
     pub fn steps(self, steps: usize) -> Self {
