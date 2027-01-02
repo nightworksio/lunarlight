@@ -27,8 +27,8 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> Result<()> {
     module.add_class::<Learned>()?;
     module.add("REDACT_MARKER", bridge::MARKER)?;
     module.add("REDACT_MOST_VALUES", bridge::MOST_VALUES)?;
-    module.add("REDACT_REFERENCE_MOST_BYTES", bridge::REFERENCE_MOST_BYTES)?;
-    let most_word = bridge::REFERENCE_MOST_WORD_BYTES;
+    module.add("REDACT_REFERENCE_MOST_BYTES", bridge::MOST_REFERENCE_BYTES)?;
+    let most_word = bridge::MOST_REFERENCE_WORD_BYTES;
     module.add("REDACT_REFERENCE_MOST_WORD_BYTES", most_word)?;
     asked::register(module)
 }

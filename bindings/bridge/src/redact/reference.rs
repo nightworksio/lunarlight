@@ -3,11 +3,11 @@
 
 /// The longest name of a secret that is left as a reference, in bytes, as
 /// [`is_reference`] holds it.
-pub const REFERENCE_MOST_BYTES: usize = lunarlight_redact::reference::MOST_BYTES;
+pub const MOST_REFERENCE_BYTES: usize = lunarlight_redact::reference::MOST_BYTES;
 
 /// The longest word of the name of a secret that is left as a reference, in
 /// bytes, as [`is_reference`] holds it.
-pub const REFERENCE_MOST_WORD_BYTES: usize = lunarlight_redact::reference::MOST_WORD_BYTES;
+pub const MOST_REFERENCE_WORD_BYTES: usize = lunarlight_redact::reference::MOST_WORD_BYTES;
 
 /// Whether `name` is plainly the name of a secret and no secret, one a
 /// redactor leaves as a reference: words of capitals, each with digits after
