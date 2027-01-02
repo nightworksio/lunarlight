@@ -117,7 +117,7 @@ fn the_longest_value_has_room_for_the_largest_expression_as_it_is_written() {
         assert_eq!(least.to_string().len(), FRAME.len() + 1);
     }
     let largest = u64::MAX.to_string();
-    assert_eq!(largest.len(), Node::WIDEST);
+    assert_eq!(largest.len(), Node::MOST_WIDTH);
     let either = format!("{largest}||").repeat(127);
     let close = format!("nplurals=6;plural={either}{largest}");
     assert_eq!(close.len(), 2832);

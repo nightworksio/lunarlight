@@ -245,7 +245,7 @@ fn counted(text: &str) -> (usize, String) {
 #[test]
 fn no_node_is_written_in_more_bytes_than_the_largest_number() {
     let largest = u64::MAX.to_string();
-    assert_eq!(largest.len(), Node::WIDEST);
+    assert_eq!(largest.len(), Node::MOST_WIDTH);
     for (text, nodes, grouped) in [
         (largest.as_str(), 1, largest.as_str()),
         ("n", 1, "n"),
@@ -259,10 +259,10 @@ fn no_node_is_written_in_more_bytes_than_the_largest_number() {
         ("!!(n-(n-n))", 7, "!!(n - (n - n))"),
     ] {
         assert_eq!(counted(text), (nodes, grouped.to_owned()), "{text}");
-        assert!(grouped.len() <= Node::WIDEST * nodes, "{text}");
+        assert!(grouped.len() <= Node::MOST_WIDTH * nodes, "{text}");
     }
     let operands = written("18446744073709551615*(18446744073709551615>=18446744073709551615)");
-    assert_eq!(operands.len(), 3 * Node::WIDEST + 3 + 6);
+    assert_eq!(operands.len(), 3 * Node::MOST_WIDTH + 3 + 6);
     let branches = format!("({largest}?{largest}:{largest})?{largest}:{largest}");
-    assert_eq!(written(&branches).len(), 5 * Node::WIDEST + 6 + 8);
+    assert_eq!(written(&branches).len(), 5 * Node::MOST_WIDTH + 6 + 8);
 }

@@ -130,7 +130,7 @@ impl Node {
     /// number. An operator is written in fewer, with the space on each side
     /// of it and the parentheses around it: `!` in 1, an operator between
     /// two operands in 6 at most, and the `?` and `:` of a choice in 8.
-    pub(crate) const WIDEST: usize = 20;
+    pub(crate) const MOST_WIDTH: usize = 20;
 
     /// How tightly it binds, which says where it needs parentheses.
     fn level(&self) -> u8 {

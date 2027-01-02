@@ -652,7 +652,7 @@ fn the_pattern_of_every_locale_is_short() {
     for locale in locales().chain(tags) {
         let pattern = pattern(locale);
         assert!(pattern.from <= 100, "{locale}");
-        assert!(pattern.short <= Pattern::SHORT, "{locale}");
+        assert!(pattern.short <= Pattern::MOST_WALKED, "{locale}");
         assert_eq!(1_000_000 % pattern.period, 0, "{locale}");
         assert!(pattern.turns.len() <= 10, "{locale}");
         assert!(shown(&pattern, &[]).len() <= 52_030, "{locale}");
