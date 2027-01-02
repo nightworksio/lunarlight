@@ -342,7 +342,7 @@ impl discord::Handler for Deaf {
     }
 
     async fn resumable(&self, _: &Resumable) {
-        pending().await
+        pending::<()>().await;
     }
 }
 
