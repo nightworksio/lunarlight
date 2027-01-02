@@ -474,14 +474,14 @@ fn a_playlist_is_read_within_its_limits() {
     assert_eq!(
         error.reason(),
         Kind::TooLarge {
-            limit: text.len() - 1
+            most: text.len() - 1
         }
     );
     let few = Options::new().limits(Limits::default().bytes(100).lines(2).expanded(0));
     let error = read(text.as_bytes(), &few).unwrap_err();
     assert_eq!(
         (error.reason(), error.line()),
-        (Kind::TooManyLines { limit: 2 }, 3)
+        (Kind::TooManyLines { most: 2 }, 3)
     );
     let large = read(
         b"#EXTM3U\n# \xff",
@@ -504,7 +504,7 @@ fn what_variables_add_is_held_to_its_limit() {
     let error = read(text.as_bytes(), &short).unwrap_err();
     assert_eq!(
         (error.reason(), error.line()),
-        (Kind::TooExpanded { limit: 7 }, 4)
+        (Kind::TooExpanded { most: 7 }, 4)
     );
 }
 

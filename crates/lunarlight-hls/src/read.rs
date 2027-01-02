@@ -93,7 +93,7 @@ pub fn read<'t>(bytes: &'t [u8], options: &Options) -> Result<Playlist<'t>, Erro
         if line.number > limits.most_lines() {
             let limit = limits.most_lines();
             return Err(Error::new(
-                Kind::TooManyLines { limit },
+                Kind::TooManyLines { most: limit },
                 text,
                 line.whole.start,
             ));
@@ -111,7 +111,7 @@ pub(crate) fn opened(bytes: &[u8], limits: Limits) -> Result<&str, Error> {
     let limit = limits.most_bytes();
     if bytes.len() > limit {
         let read = bytes.get(..limit).unwrap_or_default();
-        return Err(Error::in_bytes(Kind::TooLarge { limit }, read, limit));
+        return Err(Error::in_bytes(Kind::TooLarge { most: limit }, read, limit));
     }
     std::str::from_utf8(bytes)
         .map_err(|error| Error::in_bytes(Kind::Encoding, bytes, error.valid_up_to()))
@@ -298,7 +298,7 @@ impl<'t> Reader<'t, '_> {
                 }
                 Unreplaced::Expanded => {
                     let limit = self.options.limits.most_expanded();
-                    self.error(Kind::TooExpanded { limit }, at)
+                    self.error(Kind::TooExpanded { most: limit }, at)
                 }
             })
     }

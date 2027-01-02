@@ -16,19 +16,19 @@ pub enum Kind {
     /// it so.
     TooLarge {
         /// The most bytes the caller allows.
-        limit: usize,
+        most: usize,
     },
     /// The text has more lines than the caller allows.
     TooManyLines {
         /// The most lines the caller allows.
-        limit: usize,
+        most: usize,
     },
     /// The variables a playlist refers to would add more bytes to it than
     /// the caller allows. A short definition used many times is how a small
     /// playlist asks for a large one.
     TooExpanded {
         /// The most bytes the caller allows to be added.
-        limit: usize,
+        most: usize,
     },
     /// The text is not UTF-8, which RFC 8216 §4.1 asks a client to refuse.
     Encoding,
@@ -128,9 +128,9 @@ impl Kind {
 impl Kind {
     fn message(self) -> Message<'static> {
         match self {
-            Self::TooLarge { limit } => messages::kind_too_large(limit),
-            Self::TooManyLines { limit } => messages::kind_too_many_lines(limit),
-            Self::TooExpanded { limit } => messages::kind_too_expanded(limit),
+            Self::TooLarge { most } => messages::kind_too_large(most),
+            Self::TooManyLines { most } => messages::kind_too_many_lines(most),
+            Self::TooExpanded { most } => messages::kind_too_expanded(most),
             Self::Encoding => messages::kind_encoding(),
             Self::ByteOrderMark => messages::kind_byte_order_mark(),
             Self::ControlCharacter => messages::kind_control_character(),

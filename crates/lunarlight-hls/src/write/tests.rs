@@ -108,7 +108,7 @@ fn a_rewrite_is_held_to_the_bytes_it_was_read_within() {
         (error.reason(), error.line()),
         (
             Kind::TooLarge {
-                limit: text.len() + 1
+                most: text.len() + 1
             },
             5
         )

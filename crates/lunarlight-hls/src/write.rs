@@ -86,7 +86,7 @@ pub(crate) fn written(
             .saturating_add(new.len())
             .saturating_add(quote.len().saturating_mul(2));
         if length > limit {
-            return Err(Error::new(Kind::TooLarge { limit }, text, span.start));
+            return Err(Error::new(Kind::TooLarge { most: limit }, text, span.start));
         }
         written.push_str(text.get(copied..span.start).unwrap_or_default());
         written.push_str(quote);
@@ -96,7 +96,7 @@ pub(crate) fn written(
     }
     let rest = text.get(copied..).unwrap_or_default();
     if written.len().saturating_add(rest.len()) > limit {
-        return Err(Error::new(Kind::TooLarge { limit }, text, copied));
+        return Err(Error::new(Kind::TooLarge { most: limit }, text, copied));
     }
     written.push_str(rest);
     Ok(written)

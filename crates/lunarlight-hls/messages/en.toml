@@ -6,32 +6,32 @@
 [kind.too_large]
 note = "A playlist is a text file in the form HLS that lists the parts of a stream of video or sound."
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{the playlist is longer than {$limit :integer useGrouping=never} byte}}
-* {{the playlist is longer than {$limit :integer useGrouping=never} bytes}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{the playlist is longer than {$most :integer useGrouping=never} byte}}
+* {{the playlist is longer than {$most :integer useGrouping=never} bytes}}
 """
-arguments.limit = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
 
 [kind.too_many_lines]
 note = "A playlist is a text file in the form HLS that lists the parts of a stream of video or sound."
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{the playlist has more than {$limit :integer useGrouping=never} line}}
-* {{the playlist has more than {$limit :integer useGrouping=never} lines}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{the playlist has more than {$most :integer useGrouping=never} line}}
+* {{the playlist has more than {$most :integer useGrouping=never} lines}}
 """
-arguments.limit = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
 
 [kind.too_expanded]
 note = "A playlist is a text file in the form HLS that lists the parts of a stream of video or sound. A variable is a name in the playlist that stands for a text."
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{the playlist's variables add more than {$limit :integer useGrouping=never} byte to it}}
-* {{the playlist's variables add more than {$limit :integer useGrouping=never} bytes to it}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{the playlist's variables add more than {$most :integer useGrouping=never} byte to it}}
+* {{the playlist's variables add more than {$most :integer useGrouping=never} bytes to it}}
 """
-arguments.limit = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
 
 [kind.encoding]
 note = "A playlist is a text file in the form HLS that lists the parts of a stream of video or sound. UTF-8 is the name of an encoding."

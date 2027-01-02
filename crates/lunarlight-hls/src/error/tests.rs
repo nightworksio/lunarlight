@@ -18,32 +18,32 @@ fn held(kinds: &[(Kind, &str, &str)]) {
 fn each_reading_kind_has_a_name_and_a_message_without_the_playlist() {
     held(&[
         (
-            Kind::TooLarge { limit: 4 },
+            Kind::TooLarge { most: 4 },
             "too_large",
             "the playlist is longer than 4 bytes",
         ),
         (
-            Kind::TooManyLines { limit: 5 },
+            Kind::TooManyLines { most: 5 },
             "too_many_lines",
             "the playlist has more than 5 lines",
         ),
         (
-            Kind::TooExpanded { limit: 6 },
+            Kind::TooExpanded { most: 6 },
             "too_expanded",
             "the playlist's variables add more than 6 bytes to it",
         ),
         (
-            Kind::TooLarge { limit: 1 },
+            Kind::TooLarge { most: 1 },
             "too_large",
             "the playlist is longer than 1 byte",
         ),
         (
-            Kind::TooManyLines { limit: 1 },
+            Kind::TooManyLines { most: 1 },
             "too_many_lines",
             "the playlist has more than 1 line",
         ),
         (
-            Kind::TooExpanded { limit: 1 },
+            Kind::TooExpanded { most: 1 },
             "too_expanded",
             "the playlist's variables add more than 1 byte to it",
         ),
