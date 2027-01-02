@@ -7,8 +7,10 @@
     feature = "messageformat",
     feature = "openid",
     feature = "redact",
+    feature = "schedule",
     feature = "session",
     feature = "token",
+    feature = "webauthn",
     feature = "webhook"
 ))]
 
@@ -145,4 +147,51 @@ mod tests {
 
         let _ = done(replayed(|_: &Answers| Ran::<()>::Asks("q".to_owned())));
     }
+}
+
+/// Holds an operation handed an instant by `handed` to taking one alone, from
+/// the first there is to the last: a bare count in either unit, a text, a
+/// count with a fraction, a second member and a count past either end are each
+/// a request it cannot read, and never another time.
+#[cfg(any(
+    feature = "openid",
+    feature = "schedule",
+    feature = "session",
+    feature = "token",
+    feature = "webauthn",
+    feature = "webhook"
+))]
+pub(crate) fn instants_alone<T>(handed: impl Fn(&serde_json::Value) -> Result<T, crate::Failure>) {
+    use serde_json::json;
+
+    let unread = |given: &serde_json::Value| {
+        handed(given)
+            .err()
+            .is_some_and(|failure| failure.kind == crate::Failure::REQUEST)
+    };
+    for milliseconds in [0, -377_705_023_201_000_i64, 253_402_207_200_999] {
+        let given = json!({ "milliseconds": milliseconds });
+        assert!(!unread(&given), "{given}");
+    }
+    for given in [
+        json!(null),
+        json!(1_800_000_000),
+        json!(1_800_000_000_000_i64),
+        json!("2027-01-15T08:00:00Z"),
+        json!({}),
+        json!({ "milliseconds": 0.5 }),
+        json!({ "milliseconds": "0" }),
+        json!({ "milliseconds": 0, "nanoseconds": 0 }),
+        json!({ "milliseconds": -377_705_023_201_001_i64 }),
+        json!({ "milliseconds": 253_402_207_201_000_i64 }),
+    ] {
+        assert!(unread(&given), "{given}");
+    }
+}
+
+/// The instant `text` writes in RFC 3339, as JSON hands one over.
+#[cfg(any(feature = "openid", feature = "schedule", feature = "webhook"))]
+pub(crate) fn instant(text: &str) -> serde_json::Value {
+    let at: jiff::Timestamp = text.parse().unwrap();
+    serde_json::json!({ "milliseconds": at.as_millisecond() })
 }

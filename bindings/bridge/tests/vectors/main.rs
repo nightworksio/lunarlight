@@ -76,6 +76,8 @@ mod session;
 #[cfg(test)]
 mod statement;
 #[cfg(test)]
+mod time;
+#[cfg(test)]
 mod token;
 #[cfg(test)]
 mod trace;

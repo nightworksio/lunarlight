@@ -175,6 +175,11 @@
 //! of `crypto` are answered by its pure implementation, which answers at
 //! once, so nothing the bridge checks or signs with asks the host.
 //!
+//! An instant crosses as whole milliseconds since the Unix epoch, in JSON as
+//! `{ "milliseconds": 1800000000000 }`, so that no count of seconds is read
+//! as one. A length of time is in whole seconds, unless its name says another
+//! unit.
+//!
 //! # Vectors
 //!
 //! `tests/vectors` answers every vector of each component the bridge
@@ -235,6 +240,8 @@ mod handed;
 pub mod hls;
 #[cfg(feature = "http")]
 pub mod http;
+#[cfg(any(feature = "schedule", feature = "secret", feature = "webauthn"))]
+mod instant;
 #[cfg(feature = "locale")]
 pub mod locale;
 #[cfg(feature = "messageformat")]
@@ -246,10 +253,14 @@ pub mod messageformat;
     feature = "hls",
     feature = "http",
     feature = "messageformat",
+    feature = "openid",
     feature = "redact",
     feature = "schedule",
     feature = "session",
-    feature = "trace"
+    feature = "token",
+    feature = "trace",
+    feature = "webauthn",
+    feature = "webhook"
 ))]
 mod object;
 #[cfg(feature = "openid")]
@@ -288,6 +299,8 @@ pub mod webhook;
 mod testing;
 
 pub use failure::Failure;
+#[cfg(any(feature = "schedule", feature = "secret", feature = "webauthn"))]
+pub use instant::Instant;
 #[cfg(any(
     feature = "cassette",
     feature = "egress",
