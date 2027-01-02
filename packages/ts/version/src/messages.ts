@@ -6,9 +6,9 @@
 import * as said from '@nightworksio/lunarlight-said';
 
 /** A bump pattern says how the title of a proposal to change a package to another version is written. */
-export function patternTooLong(limit: number | bigint): said.Message {
-    return new said.Message('version.pattern.too_long', `a bump pattern is longer than ${limit} bytes`, [
-        said.publicly('limit', said.whole(limit)),
+export function patternTooLong(most: number | bigint): said.Message {
+    return new said.Message('version.pattern.too_long', `a bump pattern is longer than ${most} bytes`, [
+        said.publicly('most', said.whole(most)),
     ]);
 }
 
