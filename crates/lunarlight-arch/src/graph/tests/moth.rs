@@ -20,8 +20,9 @@ fn with_each(edges: &[(&str, &str)]) -> Workspace {
     workspace
 }
 
-/// ADR-0012: no component, adapter, binding, harness or tool names a crate
-/// of Moth, for its tests either: the kit is whole without it.
+/// ADR-0012: no component, adapter, binding, probe or tool names a crate of
+/// Moth, for its tests either: the kit is whole without it. The fuzz
+/// harness, a program of tests, runs what reads in any layer.
 #[test]
 fn no_crate_of_the_kit_names_a_crate_of_moth() {
     for from in [
@@ -33,7 +34,6 @@ fn no_crate_of_the_kit_names_a_crate_of_moth() {
         "lunarlight-php",
         "lunarlight-bridge",
         "lunarlight-wasm",
-        "lunarlight-fuzz",
         "lunarlight-redact-probe",
         "lunarlight-check",
         "lunarlight-shots",
@@ -272,7 +272,6 @@ fn no_crate_names_the_derives_and_they_name_the_crates_whose_traits_they_write()
             "lunarlight-testkit",
             "lunarlight",
             "lunarlight-bridge",
-            "lunarlight-fuzz",
             "lunarlight-check",
         ] {
             let workspace = with(from, dependency(derive, kind));

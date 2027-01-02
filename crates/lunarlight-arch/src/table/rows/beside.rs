@@ -112,8 +112,9 @@ pub(super) const BESIDE: &[Component] = &[
         // It reads the manifests and the sources from disk. Its README says
         // how another workspace takes it, which is written by hand. Its
         // tests hold each crate's messages, and the code written of them,
-        // through `catalog`.
-        siblings: &["lunarlight-catalog"],
+        // through `catalog`, and it reads a manifest through `toml`, as the
+        // TOML it is whichever way it is written.
+        siblings: &["lunarlight-catalog", "lunarlight-toml"],
         bans: Bans::Own,
         readme: Readme::ByHand,
         ..Row::new("lunarlight-arch", Layer::Tooling, Role::Tooling)

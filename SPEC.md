@@ -494,9 +494,10 @@ host, so a core crate that named one would no longer build for every host.
 Two edges are not downward, and the table lists each:
 
 1. Any component uses `testkit` and `cassette` as dev-dependencies, and
-   the fuzz harness uses `testkit` as a dependency of its own. `testkit` is
-   never any other kind of dependency, and `cassette` as any other kind
-   keeps to its layer.
+   the fuzz harness uses `testkit` as a dependency of its own, as it does
+   `problem` and Moth, whose readers it runs: it is a program of tests that
+   nobody takes. `testkit` is never any other kind of dependency, and
+   `cassette` as any other kind keeps to its layer.
 2. `crypto` uses `crypto-rustcrypto`, a rank above it, as a
    dev-dependency, to answer its vectors. The adapter is built on
    `crypto`, and cargo takes that circle from a dev-dependency alone.
@@ -554,7 +555,8 @@ component, and nothing names them.
 Nothing else uses the `lunarlight` crate. `lunarlight-arch` is tooling
 outside them: it uses no component but `testkit` and `cassette`, what
 tests are written with, and `catalog`, which holds every crate's messages,
-each in its tests alone, and none uses it.
+each in its tests alone, and `toml`, which it reads the manifests with, and
+none uses it.
 
 Each layer's components are described in a file of their own:
 
@@ -781,7 +783,7 @@ each error as a problem, and keep it optional (2.1 principle 5).
 
 Each of its crates names in its row of the architecture table the outside crates
 it may use, and no crate of the kit, binding, harness or tool names a
-crate of Moth.
+crate of Moth, but the fuzz harness, which runs its router (2.2, exception 1).
 
 Its core, its feature crates, the crates its hosts share, its host
 crates and its derives are the five `moth` lines of 2.2's diagram, above

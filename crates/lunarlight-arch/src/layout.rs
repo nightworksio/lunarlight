@@ -135,8 +135,8 @@ pub struct Row<L> {
     /// the table gives each its reason.
     ///
     /// The tooling stands outside the layers, so its row lists here the
-    /// crates of any layer its tests hold the workspace with, each as a
-    /// dev-dependency alone.
+    /// crates of any layer it reads and holds the workspace with. Nothing is
+    /// built from it, so it names them by any kind of dependency.
     pub siblings: &'static [&'static str],
     /// The adapters and backends a core crate may name as a normal or a
     /// build dependency. A core crate takes the port and its caller hands
@@ -270,9 +270,11 @@ pub struct Table<L: 'static> {
     pub refused: &'static [Reach],
     /// The crates that are only ever a dev-dependency.
     pub dev_only: &'static [&'static str],
-    /// The crates that may name one of [`Table::dev_only`] as a normal
-    /// dependency all the same: a fuzz target is a test run as a program,
-    /// and takes the fakes a test takes as a dependency of its own.
+    /// The crates that are programs of tests, as a fuzz harness is, and take
+    /// what a test takes as a normal dependency of their own: one of
+    /// [`Table::dev_only`], one of [`Table::optional_only`] without a feature
+    /// of its own, and a crate of any layer, a framework's too. Nobody takes
+    /// such a program, so it forces none of them on anyone.
     pub runs_fakes: &'static [&'static str],
     /// The crates any crate may name as a dev-dependency, whatever its
     /// layer or its role, the tooling's included: what tests are written

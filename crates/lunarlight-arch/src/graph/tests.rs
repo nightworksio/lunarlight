@@ -417,21 +417,28 @@ fn the_tooling_names_no_component_and_no_component_names_it() {
     );
 }
 
-/// SPEC 2.2: the tooling's tests hold each crate's messages through the
-/// catalog its row lists, and nothing it ships names it.
+/// SPEC 2.2: the tooling reads the manifests through `toml` and holds each
+/// crate's messages through the catalog, which its row lists.
 #[test]
-fn the_tooling_s_tests_name_what_its_row_lists() {
-    let catalog = "lunarlight-catalog";
-    let workspace = with("lunarlight-arch", dependency(catalog, Kind::Dev));
-    assert_eq!(violations(&TABLE, &workspace), []);
-    let workspace = with("lunarlight-arch", dependency(catalog, Kind::Normal));
-    assert_eq!(
-        violations(&TABLE, &workspace),
-        [Violation::Tooling {
-            from: "lunarlight-arch".to_owned(),
-            to: catalog.to_owned()
-        }]
-    );
+fn the_tooling_names_what_its_row_lists() {
+    for listed in ["lunarlight-catalog", "lunarlight-toml"] {
+        for kind in [Kind::Dev, Kind::Normal] {
+            let workspace = with("lunarlight-arch", dependency(listed, kind));
+            assert_eq!(violations(&TABLE, &workspace), [], "{listed} as {kind}");
+        }
+    }
+}
+
+/// SPEC 2.2, exception 1: a program of tests runs what reads, in any layer,
+/// and no other program above the components does.
+#[test]
+fn a_program_of_tests_runs_a_crate_of_any_layer() {
+    for run in [PROBLEM, "lunarlight-moth"] {
+        let workspace = with("lunarlight-fuzz", dependency(run, Kind::Normal));
+        assert_eq!(violations(&TABLE, &workspace), [], "{run}");
+        let workspace = with("lunarlight-redact-probe", dependency(run, Kind::Normal));
+        assert_eq!(violations(&TABLE, &workspace).len(), 1, "{run}");
+    }
 }
 
 #[test]

@@ -452,8 +452,8 @@ fn the_backends_carry_out_a_core_crate_s_port_and_reach_no_runtime() {
 /// and a sibling are of their row's own layer.
 #[test]
 fn every_sibling_and_adapted_component_is_a_row_of_the_same_layer_or_one_below() {
-    // What the tooling lists is what its own tests hold the workspace with, of
-    // whichever layer.
+    // What the tooling lists is what it reads and holds the workspace with,
+    // of whichever layer.
     let of_a_layer = COMPONENTS
         .iter()
         .filter(|component| component.role != Role::Tooling);
@@ -490,10 +490,10 @@ fn every_sibling_and_adapted_component_is_a_row_of_the_same_layer_or_one_below()
 
 /// SPEC 2.2, exception 2: the one crate of its own layer a row lists is
 /// the adapter `crypto` answers its vectors through, which stands a rank
-/// above it and which only its tests name. The tooling lists what its own
-/// tests hold the workspace with.
+/// above it and which only its tests name. The tooling lists what it
+/// reads and holds the workspace with.
 #[test]
-fn a_row_lists_the_adapter_crypto_is_tested_with_and_what_the_tooling_tests_with() {
+fn a_row_lists_the_adapter_crypto_is_tested_with_and_what_the_tooling_names() {
     let listing: Vec<(&str, &[&str])> = COMPONENTS
         .iter()
         .filter(|component| !component.siblings.is_empty())
@@ -503,7 +503,10 @@ fn a_row_lists_the_adapter_crypto_is_tested_with_and_what_the_tooling_tests_with
         listing,
         [
             ("lunarlight-crypto", &["lunarlight-crypto-rustcrypto"][..]),
-            ("lunarlight-arch", &["lunarlight-catalog"][..]),
+            (
+                "lunarlight-arch",
+                &["lunarlight-catalog", "lunarlight-toml"][..]
+            ),
         ]
     );
 }

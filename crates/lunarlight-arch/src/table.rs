@@ -549,7 +549,8 @@ pub const TABLE: Table<Layer> = Table {
     refused: &[],
     dev_only: &[TESTKIT, MOTH_TESTKIT],
     // A fuzz target is a test run as a program, so the fuzz workspace takes
-    // testkit's fakes as a dependency of its own (SPEC 2.2, exception 1).
+    // testkit's fakes, `problem` and Moth, whose readers it runs, as
+    // dependencies of its own (SPEC 2.2, exception 1).
     runs_fakes: &["lunarlight-fuzz"],
     tested_with: &[TESTKIT, CASSETTE],
     optional_only: &[PROBLEM],

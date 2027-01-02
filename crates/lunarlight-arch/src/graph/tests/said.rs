@@ -61,7 +61,7 @@ fn each_violation_of_the_layers_names_its_crates_and_the_fix() {
                 from: from(),
                 to: to(),
             },
-            "lunarlight-a depends on lunarlight-b, and the tooling neither names nor is named by a component",
+            "lunarlight-a depends on lunarlight-b, and the tooling names no component its row does not list, and is named by none",
         ),
     ];
     for (violation, message) in said {
