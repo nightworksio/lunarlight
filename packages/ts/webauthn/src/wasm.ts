@@ -9,10 +9,12 @@
 import { HOST_RANDOM, type Random, secondsOf, textOf } from '@nightworksio/lunarlight-shared';
 import {
     type Exports,
+    type Instant,
     type RequireWasm,
     type UseWasm,
     type WhyNot,
     handoff,
+    instantOf,
     settled,
     through,
 } from '@nightworksio/lunarlight-handoff';
@@ -144,7 +146,7 @@ export function begunRegistration(
 ): Begun {
     const request = {
         configuration,
-        now: millis(now),
+        now: momentOf(now),
         user: { id: [...user.id], name: user.name, display_name: user.displayName },
         excluded: excluded.map((record) => record.toJson()),
     };
@@ -167,7 +169,7 @@ export function begunAuthentication(
 ): Begun {
     const request = {
         configuration,
-        now: millis(now),
+        now: momentOf(now),
         allowed: allowed.map((record) => record.toJson()),
     };
     return begun(
@@ -201,7 +203,7 @@ export async function registered(
             // What the browser said of the passkey beside the response, which its JSON alone says.
             discoverable === undefined ? {} : { credProps: { rk: discoverable } },
         ),
-        now: millis(now),
+        now: momentOf(now),
     };
     const answer = (await finished(asked, () =>
         asked.webauthnFinishRegistration(JSON.stringify(request)),
@@ -232,7 +234,7 @@ export async function authenticated(
             userHandle: response.userHandle === undefined ? null : base64url(response.userHandle),
         }),
         record: record.toJson(),
-        now: millis(now),
+        now: momentOf(now),
     };
     const answer = (await finished(asked, () =>
         asked.webauthnFinishAuthentication(JSON.stringify(request)),
@@ -258,14 +260,14 @@ interface Finished {
 }
 
 /**
- * The milliseconds `now` is, as the module reads a moment. A moment no timestamp holds is refused as
+ * `now` as the module is handed a moment. A moment no timestamp holds is refused as
  * the package's own code refuses it, before anything is handed over.
  */
-function millis(now: Date): number {
+function momentOf(now: Date): Instant {
     if (secondsOf(now) === undefined) {
         throw new RangeError(`${String(now)} is no moment a timestamp holds`);
     }
-    return now.getTime();
+    return instantOf(now);
 }
 
 /**

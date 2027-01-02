@@ -104,7 +104,9 @@ describe('a relying party handed a module', () => {
         expect(await useWasm(module)).toBe(true);
         const json = JSON.stringify(PARTY);
         RelyingParty.fromJson(new TextEncoder().encode(json)).beginAuthentication(NOW);
-        expect(module.asked).toEqual([{ configuration: json, now: NOW.getTime(), allowed: [] }]);
+        expect(module.asked).toEqual([
+            { configuration: json, now: { milliseconds: NOW.getTime() }, allowed: [] },
+        ]);
     });
 
     test('is judged by it when it is built, and what is kept is read by it', async () => {

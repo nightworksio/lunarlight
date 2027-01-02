@@ -2,6 +2,7 @@
 // code, as the module answers them with the Rust crate's: what the package hands over and how it
 // reads the answers is then tested without a build of the module. Each request it is handed is kept.
 import { verify } from '@nightworksio/lunarlight-crypto-rustcrypto';
+import { type Instant, dateOf } from '@nightworksio/lunarlight-handoff';
 
 import {
     AuthenticationResponse,
@@ -86,14 +87,14 @@ export function fake(version: string = VERSION): Fake {
         webauthnBeginRegistration(request, random) {
             const { configuration, now, user, excluded } = read(request) as {
                 configuration: string;
-                now: number;
+                now: Instant;
                 user: { id: number[]; name: string; display_name: string };
                 excluded: string[];
             };
             return answering(() => {
                 const begun = beginRegistration(
                     readConfiguration(configuration),
-                    new Date(now),
+                    dateOf(now),
                     {
                         id: Uint8Array.from(user.id),
                         name: user.name,
@@ -111,13 +112,13 @@ export function fake(version: string = VERSION): Fake {
         webauthnBeginAuthentication(request, random) {
             const { configuration, now, allowed } = read(request) as {
                 configuration: string;
-                now: number;
+                now: Instant;
                 allowed: string[];
             };
             return answering(() => {
                 const begun = beginAuthentication(
                     readConfiguration(configuration),
-                    new Date(now),
+                    dateOf(now),
                     allowed.map((record) => CredentialRecord.read(record)),
                     from(random),
                 );
@@ -132,7 +133,7 @@ export function fake(version: string = VERSION): Fake {
                 configuration: string;
                 ceremony: string;
                 response: string;
-                now: number;
+                now: Instant;
             };
             try {
                 const done = await register(
@@ -140,7 +141,7 @@ export function fake(version: string = VERSION): Fake {
                     verify,
                     Ceremony.read(ceremony),
                     RegistrationResponse.fromJson(response),
-                    new Date(now),
+                    dateOf(now),
                 );
                 return JSON.stringify({
                     record: done.record.toJson(),
@@ -157,7 +158,7 @@ export function fake(version: string = VERSION): Fake {
                 ceremony: string;
                 response: string;
                 record: string;
-                now: number;
+                now: Instant;
             };
             try {
                 const done = await authenticate(
@@ -166,7 +167,7 @@ export function fake(version: string = VERSION): Fake {
                     Ceremony.read(ceremony),
                     AuthenticationResponse.fromJson(response),
                     CredentialRecord.read(record),
-                    new Date(now),
+                    dateOf(now),
                 );
                 return JSON.stringify({
                     record: done.record.toJson(),
