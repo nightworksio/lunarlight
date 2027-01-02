@@ -20,7 +20,7 @@ fn weighed(source: &str, left: usize) -> (usize, usize) {
         assert!(depth.take(token.kind, bytes), "{source}");
         most = most.max(depth.weight());
         if token.kind == TokenKind::Eof {
-            return (most, left - depth.left);
+            return (most, left.saturating_sub(depth.left));
         }
     }
 }
@@ -36,7 +36,7 @@ fn added(part: &str) -> usize {
 /// Whether a longer row of `part` after `before` weighs more.
 fn grows(before: &str, part: &str) -> bool {
     let row = |often| heaviest(&format!("{before}{}", part.repeat(often)));
-    row(20) >= row(10) + 10
+    row(20).saturating_sub(row(10)) >= 10
 }
 
 #[test]
