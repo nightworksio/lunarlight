@@ -10,7 +10,8 @@
 //! parser follows it, by how tight each operator binds, so a long row of
 //! `$a . $b . $c` is no deeper than a short one. Where a source is wrong,
 //! what is open is counted for longer, and never for less long, than the
-//! parser holds it. What has a body between braces counts as open from its
+//! parser holds it. That was held against each step of the parser over many
+//! random sources, and is not proven. What has a body between braces counts as open from its
 //! word on until its head is known to come to its `{`, so a right one counts
 //! for no longer than the parser holds it.
 //!
@@ -25,8 +26,9 @@
 //!
 //! One thing a right source may hold is counted for longer: a word such as
 //! `match` or `function` that is a name, as that of an argument, in a
-//! statement that has so many of them that the parser would be asked to read
-//! more than `MOST_ASKED` bytes.
+//! source that has so many of them that the parser would be asked to read
+//! more than `MOST_ASKED` bytes again, and `ASKED_OF_EACH` for each of its own.
+//! A head is read again apart from that, once for each head around it.
 
 mod asked;
 mod head;
@@ -40,7 +42,7 @@ use std::ops::Range;
 use php_lexer::lexer::interpolation_end;
 use php_lexer::{Lexer, TokenKind};
 
-use self::head::{Head, Read, Start};
+use self::head::{Head, Read, Start, declares_class};
 use self::words::{
     CASTS, CHOICE, LOOSE, TIGHT, closes, continues, ends, finishes, follows, infix, nests, neutral,
     opens, reads, unary,
@@ -56,10 +58,13 @@ pub(super) const MOST_BRACKETS: usize = 128;
 /// reads such a string once more for each string around it, so this bounds
 /// the work as well.
 const INSERTED: usize = 8;
-/// How many bytes the parser is asked to read again for one statement, to tell
-/// whether the words in it are names. It reads the statement up to each such
-/// word, so this bounds the work, and is enough for a table of some hundreds.
+/// How many bytes the parser is asked to read again of a source, besides
+/// [`ASKED_OF_EACH`], to tell whether words in it are names. It reads a
+/// statement up to each such word, so this bounds the work, and is enough for
+/// a table of some hundreds.
 const MOST_ASKED: usize = 1_048_576;
+/// How many more for each byte of the source.
+const ASKED_OF_EACH: usize = 16;
 
 /// Something that is open.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -143,6 +148,10 @@ enum Waits {
     Method,
     /// The `(` of a word that the parser reads an operand after without it.
     Parenthesis,
+    /// Nothing, as it is a name such as the `class` of `A::class`. Before a
+    /// word it may begin a class, which ends with a `}` also where it has no
+    /// `{`.
+    Class,
 }
 
 /// The last statement, as far as it was read.
@@ -150,13 +159,15 @@ enum Waits {
 struct Statement {
     /// Its first token, or the `else`, `elseif` or `do` it follows.
     word: TokenKind,
-    /// The byte it begins at, after such a word.
+    /// The byte it begins at.
     at: usize,
+    /// Whether only the word it follows was read.
+    follows: bool,
     /// How much is open around it.
     around: usize,
-    /// How many bytes the parser may still be asked to read of it. None, once
-    /// it found the statement wrong: what comes after that is not right again.
-    left: usize,
+    /// Whether the parser found it wrong. What comes after that is not right
+    /// again, so it is not asked of it once more.
+    wrong: bool,
 }
 
 /// What is open where the tokens of a source have been read up to.
@@ -180,6 +191,8 @@ pub(super) struct Depth<'source> {
     resumes: Option<Statement>,
     /// The byte the last attribute begins at.
     attribute: usize,
+    /// How many bytes the parser may still be asked to read again.
+    left: usize,
     /// What the `{` that is next holds, where a right head came to it.
     holds: Option<Before>,
     /// The last token.
@@ -192,11 +205,19 @@ pub(super) struct Depth<'source> {
 }
 
 impl<'source> Depth<'source> {
-    /// Where nothing of `source` is read, inside what weighs `outer`.
-    pub(super) const fn new(source: &'source str, outer: usize) -> Self {
+    /// Where nothing of `source` is read.
+    pub(super) const fn new(source: &'source str) -> Self {
+        let left = source.len().saturating_mul(ASKED_OF_EACH);
+        Self::within(source, 0, left.saturating_add(MOST_ASKED))
+    }
+
+    /// Where nothing of `source` is read, inside what weighs `outer`, and the
+    /// parser may be asked to read the bytes that are `left`.
+    const fn within(source: &'source str, outer: usize, left: usize) -> Self {
         Self {
             source,
             outer,
+            left,
             open: Vec::new(),
             last: Last::Ended,
             head: None,
@@ -226,8 +247,9 @@ impl<'source> Depth<'source> {
             }
             self.last = Last::Start;
         }
-        self.mend(kind, bytes.start);
+        self.mend(kind, written, bytes.start);
         let named = self.is_named(kind, written, bytes.end);
+        let class = declares_class(kind) && self.waits != Waits::Method;
         if named {
             self.last = Last::Operand;
             self.waits = Waits::Nothing;
@@ -239,6 +261,9 @@ impl<'source> Depth<'source> {
             if waits {
                 self.waits = Waits::Parenthesis;
             }
+        }
+        if class && (named || self.before == TokenKind::Backslash) {
+            self.waits = Waits::Class;
         }
         self.starts = !named && self.starts_after(kind, written);
         match kind {
@@ -260,7 +285,10 @@ impl<'source> Depth<'source> {
     fn begin_statement(&mut self, kind: TokenKind, bytes: &Range<usize>) {
         let resumed = self.resumes.take().filter(|_| continues(kind));
         self.statement = self.statement.or(resumed);
-        if self.statement.is_some() {
+        if let Some(last) = &mut self.statement {
+            if last.follows {
+                (last.at, last.follows) = (bytes.start, false);
+            }
             return;
         }
         let first = matches!(kind, TokenKind::Case | TokenKind::Default);
@@ -285,24 +313,21 @@ impl<'source> Depth<'source> {
             }
             _ => {}
         }
-        let (at, wrong) = match kind {
-            TokenKind::Else | TokenKind::ElseIf => (bytes.end, !self.takes_else()),
-            TokenKind::Do => (bytes.end, false),
-            _ => (bytes.start, false),
-        };
+        let alternative = matches!(kind, TokenKind::Else | TokenKind::ElseIf);
         let mut open = self.open.iter();
         let within = open.rposition(|open| matches!(open, Open::Bracket(..) | Open::Block(_)));
         self.statement = Some(Statement {
             word: kind,
-            at,
+            at: bytes.start,
+            follows: alternative || kind == TokenKind::Do,
             around: within.map_or(0, |place| place.saturating_add(1)),
-            left: if wrong { 0 } else { MOST_ASKED },
+            wrong: alternative && !self.takes_else(),
         });
     }
 
     /// Opens what the parser goes on in, where the last word is not followed
     /// by the `(` it has in a right source. The token at `at` is the next.
-    fn mend(&mut self, kind: TokenKind, at: usize) {
+    fn mend(&mut self, kind: TokenKind, written: &str, at: usize) {
         if self.waits == Waits::Parenthesis {
             self.waits = Waits::Nothing;
             // It is a cast, or the name of an argument.
@@ -314,6 +339,12 @@ impl<'source> Depth<'source> {
             if !whole && !self.is_name(kind, at) {
                 // It takes the next `)` for its own.
                 self.miss(Open::Bracket(TokenKind::LeftParen, Before::Missing));
+            }
+        }
+        if self.waits == Waits::Class {
+            self.waits = Waits::Nothing;
+            if written.starts_with(char::is_alphabetic) && !self.is_name(kind, at) {
+                self.miss(Open::Bracket(TokenKind::LeftBrace, Before::Missing));
             }
         }
         if let Last::Control(control) = self.last
@@ -388,24 +419,14 @@ impl<'source> Depth<'source> {
             self.settle(kind, at);
             return;
         };
-        // The name of an argument, as in `#[A(class: B::class)]`. It is one
-        // after every `(` and comma of a call, and where the parser begins a
-        // class there, it passes over it, as the name is missing.
-        let argument = kind == TokenKind::Colon
-            && self.before == TokenKind::Class
-            && self.last == Last::Start
-            && matches!(
-                self.open.last(),
-                Some(Open::Bracket(TokenKind::LeftParen, _))
-            );
-        if argument {
-            return;
-        }
         match head.take(kind, written) {
             Read::On => self.head = Some(head),
             Read::Body(holds) => self.comes(head.start, holds, at),
-            Read::Done => self.settle(kind, at),
-            Read::Unknown => {
+            // After an attribute, the parser takes an `enum` for no name.
+            Read::Done if !(head.start.declares && self.is_attributed(head.start.word)) => {
+                self.settle(kind, at);
+            }
+            Read::Done | Read::Unknown => {
                 let function = head.start.word == TokenKind::Function;
                 if self.is_word(kind, written, at, function) {
                     return;
@@ -727,12 +748,13 @@ impl<'source> Depth<'source> {
     fn opened(&mut self, kind: TokenKind, at: usize) {
         let holds = self.holds.take();
         let brace = kind == TokenKind::LeftBrace;
+        let adapts = brace && self.adapts(at);
         let before = match self.last {
             Last::Control(control) => Before::Control(control),
             Last::Member => Before::Name,
             Last::Head(TokenKind::Switch) if brace => Before::Switch,
             // What a class takes of its traits, whose methods it names.
-            _ if brace && self.adapts(at) => Before::Members,
+            _ if adapts => Before::Members,
             _ if brace && holds.is_none() && self.is_property() => Before::Hooks,
             _ if brace && holds.is_none() && self.indexes() => Before::Name,
             _ if kind == TokenKind::LeftParen && self.is_declared() => Before::Parameters,
@@ -889,7 +911,7 @@ impl<'source> Depth<'source> {
 
     /// Whether the code inside a string, which is a source of its own to the
     /// parser, nests no deeper than it may.
-    fn inserted(&self, kind: TokenKind, written: &str) -> bool {
+    fn inserted(&mut self, kind: TokenKind, written: &str) -> bool {
         if !matches!(
             kind,
             TokenKind::DoubleQuotedString | TokenKind::BacktickString | TokenKind::Heredoc
@@ -902,32 +924,34 @@ impl<'source> Depth<'source> {
             let end = interpolation_end(written.as_bytes(), start, true);
             let end = end.map_or(written.len(), |after| after.saturating_sub(1));
             let inner = written.get(..end).unwrap_or_default();
-            if !fits(inner, start.saturating_add(1), outer) {
+            let Some(left) = fits(inner, start.saturating_add(1), outer, self.left) else {
                 return false;
-            }
+            };
+            self.left = left;
             from = end;
         }
         true
     }
 }
 
-/// Whether `source`, read as PHP from `start` on, nests no deeper than it may
-/// inside what weighs `outer`.
-fn fits(source: &str, start: usize, outer: usize) -> bool {
+/// Reads `source` as PHP from `start` on, inside what weighs `outer`. Answers
+/// how many bytes the parser may be asked to read after it, of those that are
+/// `left`, or nothing where it nests deeper than it may.
+fn fits(source: &str, start: usize, outer: usize, left: usize) -> Option<usize> {
     // Before the tokens, as a string among them makes this call itself.
     if outer > MOST_BRACKETS {
-        return false;
+        return None;
     }
-    let mut depth = Depth::new(source, outer);
+    let mut depth = Depth::within(source, outer, left);
     let mut lexer = Lexer::new_at(source, start);
     loop {
         let token = lexer.next_token();
         if token.kind == TokenKind::Eof {
-            return true;
+            return Some(depth.left);
         }
         let bytes = token.span.start as usize..token.span.end as usize;
         if !token.kind.is_comment() && !depth.take(token.kind, bytes) {
-            return false;
+            return None;
         }
     }
 }

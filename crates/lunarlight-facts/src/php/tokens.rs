@@ -31,7 +31,7 @@ impl<'source> Tokens<'source> {
         let mut classes = Vec::new();
         let mut comments = Vec::new();
         let mut modifier = None;
-        let mut depth = Depth::new(source, 0);
+        let mut depth = Depth::new(source);
         let mut lexer = Lexer::new(source);
         loop {
             let token = lexer.next_token();

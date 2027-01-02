@@ -24,6 +24,8 @@ pub(super) enum Around {
     Arms,
     /// The members of a class.
     Members,
+    /// What a class takes of its traits.
+    Traits,
     /// The hooks of a property.
     Hooks,
 }
@@ -61,25 +63,24 @@ pub(super) fn head(start: Start, head: &str, plain: bool) -> bool {
     right_in_a_method(&code)
 }
 
-/// Whether `code`, which begins with `use` among the members of a class, goes
-/// on with what is adapted of the traits.
-pub(super) fn adapts(code: &str) -> bool {
-    right(&format!("class A {{ {code} {{}} }}"))
-}
-
 /// Whether the last word of `code`, which is `around` it, is a name there,
 /// where `ends` closes what is open. At most the bytes that are `left` are
 /// read for that, and are taken from it.
-pub(super) fn name(code: &str, ends: &str, around: Around, left: &mut usize) -> bool {
-    // Each way to go on after the word, with each of these at the end.
+pub(super) fn name(code: [&str; 2], ends: &str, around: Around, left: &mut usize) -> bool {
+    let [code, after] = code;
+    // Each way to go on after the word, with each of these at the end. A
+    // piece is not put together before its length is taken from what is left.
     let mut any = |ways: &[&str], tails: &[&str], reads: fn(&str) -> bool| {
         ways.iter().any(|way| {
             let mut tails = tails.iter();
             tails.any(|tail| {
-                let piece = format!("{code}{way}{ends}{tail}");
-                let after = left.checked_sub(piece.len());
-                *left = after.unwrap_or_default();
-                after.is_some() && reads(&piece)
+                let parts = [code, after, way, ends, tail];
+                let length: usize = parts.iter().map(|part| part.len()).sum();
+                let Some(rest) = left.checked_sub(length) else {
+                    return false;
+                };
+                *left = rest;
+                reads(&parts.concat())
             })
         })
     };
@@ -109,6 +110,7 @@ pub(super) fn name(code: &str, ends: &str, around: Around, left: &mut usize) -> 
                 right(&format!("enum A: int {{ {code} }}"))
             })
         }
+        Around::Traits => any(&[""], &[""], |code| right(&format!("class A {{ {code} }}"))),
         Around::Hooks => any(&[""], &[";", " {}"], |code| {
             right(&format!("class A {{ public $a {{ {code} }} }}"))
         }),

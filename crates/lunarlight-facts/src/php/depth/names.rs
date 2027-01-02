@@ -7,7 +7,7 @@ use super::asked::{self, Around};
 use super::words::{UNION, nests};
 use super::{Before, Depth, Last, Open, Statement, Waits};
 
-impl Depth<'_> {
+impl<'source> Depth<'source> {
     /// Whether a word, which ends at `end`, is a name that begins nothing:
     /// that of a method, or one after an arrow or a `\`.
     pub(super) fn is_named(&mut self, kind: TokenKind, written: &str, end: usize) -> bool {
@@ -80,14 +80,13 @@ impl Depth<'_> {
 
     /// Whether the `{` at `at` begins what a class adapts of the traits that
     /// the last statement takes.
-    pub(super) fn adapts(&self, at: usize) -> bool {
+    pub(super) fn adapts(&mut self, at: usize) -> bool {
         let members = matches!(self.open.last(), Some(Open::Bracket(_, Before::Members)));
-        let Some(last) = self.statement.filter(|last| last.word == TokenKind::Use) else {
-            return false;
-        };
-        // Each byte is in one of these at most, so they cost nothing more.
-        let code = self.source.get(last.at..at).unwrap_or_default();
-        members && asked::adapts(code)
+        members
+            && self
+                .statement
+                .is_some_and(|last| last.word == TokenKind::Use)
+            && self.asks_as(Some(Around::Traits), at, " {}")
     }
 
     /// Whether the `{` that is next is that of an index, as in `$a{1}`.
@@ -129,6 +128,12 @@ impl Depth<'_> {
             Some(Open::Arrow) => matches!(self.before, TokenKind::Fn_ | TokenKind::Ampersand),
             _ => false,
         }
+    }
+
+    /// Whether `word` is an `enum` in a statement that begins with an attribute.
+    pub(super) fn is_attributed(&self, word: TokenKind) -> bool {
+        let attribute = |last: Statement| last.word == TokenKind::HashBracket;
+        word == TokenKind::Enum_ && self.statement.is_some_and(attribute)
     }
 
     /// Whether the word of a control structure, which is open last, is among
@@ -183,32 +188,38 @@ impl Depth<'_> {
     /// Whether the `function` before the token at `at` is that of an import,
     /// with `after` after it.
     fn is_import(&mut self, at: usize, after: &str) -> bool {
-        let Some((mut last, code, ends, _)) = self.piece(at, after) else {
-            return false;
-        };
-        let right = asked::name(&code, &ends, Around::Import, &mut last.left);
-        self.statement = Some(last);
-        right
+        self.piece(at).is_some_and(|(code, ends, _)| {
+            asked::name([code, after], &ends, Around::Import, &mut self.left)
+        })
     }
 
     /// Whether the parser finds the last statement right up to `at`, with
     /// `after` after it.
     fn asks(&mut self, at: usize, after: &str) -> bool {
-        let Some((mut last, code, ends, around)) = self.piece(at, after) else {
+        self.asks_as(None, at, after)
+    }
+
+    /// Whether the parser finds the last statement right up to `at`, with
+    /// `after` after it, in what it is in or in `given`.
+    fn asks_as(&mut self, given: Option<Around>, at: usize, after: &str) -> bool {
+        if self.statement.is_none_or(|last| last.wrong) {
             return false;
-        };
-        let right = asked::name(&code, &ends, around, &mut last.left);
-        if !right {
-            last.left = 0;
         }
-        self.statement = Some(last);
+        let right = self.piece(at).is_some_and(|(code, ends, around)| {
+            let around = given.unwrap_or(around);
+            asked::name([code, after], &ends, around, &mut self.left)
+        });
+        if let Some(last) = &mut self.statement {
+            last.wrong = !right;
+        }
         right
     }
 
-    /// The last statement; what is of it up to `at`, or of the last attribute
-    /// in it, with `after` after it; what closes all that is open there; and
-    /// what it is in. Nothing, where nothing of the statement is before `at`.
-    fn piece(&self, at: usize, after: &str) -> Option<(Statement, String, String, Around)> {
+    /// What is of the last statement up to `at`, or of the last attribute in
+    /// it; what closes all that is open there; and what it is in. Nothing,
+    /// where nothing of the statement is before `at`, or the parser may not be
+    /// asked to read as much.
+    fn piece(&self, at: usize) -> Option<(&'source str, String, Around)> {
         let last = self.statement?;
         let (mut from, mut ends) = (last.at, String::new());
         let case = matches!(last.word, TokenKind::Case | TokenKind::Default);
@@ -241,9 +252,7 @@ impl Depth<'_> {
             }
         }
         let code = self.source.get(from..at)?;
-        if code.trim().is_empty() {
-            return None;
-        }
-        Some((last, format!("{code}{after}"), ends, around))
+        let asked = !code.is_empty() && code.len() < self.left;
+        asked.then_some((code, ends, around))
     }
 }

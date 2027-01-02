@@ -4,7 +4,14 @@ use super::*;
 
 /// The most that is open at once in `source`, which is PHP from its start.
 fn heaviest(source: &str) -> usize {
-    let mut depth = Depth::new(source, 0);
+    let (most, _) = weighed(source, Depth::new(source).left);
+    most
+}
+
+/// The most that is open at once in `source`, and how many bytes the parser
+/// was asked to read, where those that are `left` are the most it may be.
+fn weighed(source: &str, left: usize) -> (usize, usize) {
+    let mut depth = Depth::within(source, 0, left);
     let mut lexer = Lexer::new_at(source, 0);
     let mut most = 0;
     loop {
@@ -13,7 +20,7 @@ fn heaviest(source: &str) -> usize {
         assert!(depth.take(token.kind, bytes), "{source}");
         most = most.max(depth.weight());
         if token.kind == TokenKind::Eof {
-            return most;
+            return (most, left - depth.left);
         }
     }
 }
@@ -339,6 +346,8 @@ fn a_name_leaves_nothing_open() {
         "f(...); ",
         "$a = $b ? function (?A $c) {} : fn (): ?A => null; ",
         "catchall: goto catchall; ",
+        "foreach ([A::class, $b->enum] as $c) { f(A::class instanceof B); } ",
+        "class A extends B\\Enum implements C\\Trait {} ",
     ] {
         assert_eq!(added(part), 0, "{part}");
     }
@@ -398,6 +407,9 @@ fn a_word_counts_where_what_is_before_it_is_wrong() {
         ("class A { use B function f() { ", "try "),
         ("", "const public function f ( ) { } "),
         ("if ) ", "( int ) "),
+        ("", "abstract \\ class A } { "),
+        ("", "] A :: trait A } { "),
+        ("", "#[ ] enum } { "),
     ] {
         assert!(grows(before, part), "{before}{part}");
     }
@@ -430,15 +442,34 @@ fn a_head_counts_one_more_until_its_brace_is_there() {
 }
 
 #[test]
-fn a_word_counts_as_a_body_where_too_much_is_asked_of_its_statement() {
-    let after = |bytes: usize| heaviest(&format!("f({}, match: 1);", "1".repeat(bytes)));
-    // What the parser reads besides the digits.
-    let most = MOST_ASKED - "f(, match: 1);".len();
-    assert_eq!(after(most), 1);
-    assert_eq!(after(most + 1), 2);
-    // Each of these is read up to, and a table of them is right.
+fn a_word_counts_as_a_body_where_too_much_is_asked() {
+    let source = "f(1, match: 1);";
+    // The parser reads what is up to the word once, with its value.
+    assert_eq!(weighed(source, source.len()), (1, source.len()));
+    assert_eq!(weighed(source, source.len() - 1), (2, 0));
+    // A table of names is right, though each of them is read up to.
     let names = "A::IF, A::FOR, A::TRY, A::FUNCTION, ".repeat(64);
     assert_eq!(heaviest(&format!("[{names}];")), 1);
+}
+
+#[test]
+fn the_parser_is_asked_to_read_no_more_than_it_may() {
+    let asked = |source: &str| {
+        let most = MOST_ASKED + ASKED_OF_EACH * source.len();
+        let (_, asked) = weighed(source, Depth::new(source).left);
+        (asked, most)
+    };
+    // Each name is read up to, until no more is left than the next one needs.
+    let names = format!("$a = [{}];", "[$a->if(1)], ".repeat(2_000));
+    let (read, most) = asked(&names);
+    assert!(
+        read <= most && read > most - names.len(),
+        "{read} of {most}"
+    );
+    // A `use` is wrong after the first block, and is not asked of again.
+    let traits = format!("class A {{ use B {{}}{}", ", B {}".repeat(20_000));
+    let (read, _) = asked(&traits);
+    assert!((10..200).contains(&read), "{read}");
 }
 
 #[test]
@@ -555,7 +586,7 @@ fn the_code_in_a_string_begins_no_statement() {
     // has no body, and what is in its braces is an index there.
     let open = |outer| {
         let source = "function f() {}";
-        let mut depth = Depth::new(source, outer);
+        let mut depth = Depth::within(source, outer, 0);
         let mut lexer = Lexer::new_at(source, 0);
         loop {
             let token = lexer.next_token();
@@ -636,7 +667,7 @@ fn an_operand_goes_on_where_the_two_bind_alike() {
     // The parser ends an operand at what binds looser than it and at nothing
     // else, though no two of its numbers are the same.
     let open = |before| {
-        let mut depth = Depth::new("", 0);
+        let mut depth = Depth::new("");
         depth.open.push(Open::Operand(20));
         depth.last = Last::Operand;
         depth.infix(TokenKind::Pipe, before, Open::Operand(20));
@@ -647,7 +678,7 @@ fn an_operand_goes_on_where_the_two_bind_alike() {
 
 /// Whether `source` is read whole.
 fn whole(source: &str) -> bool {
-    fits(source, 0, 0)
+    fits(source, 0, 0, MOST_ASKED).is_some()
 }
 
 #[test]
