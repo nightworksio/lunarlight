@@ -103,7 +103,7 @@ const OLD: &str = "3.0.";
 /// How many references are followed from a parameter, a body or a
 /// response to the component it is: a chain longer, or one that comes
 /// round, names nothing.
-const FOLLOWED: usize = 16;
+const MOST_FOLLOWED: usize = 16;
 
 impl Contract {
     /// The contract an `OpenAPI` document of any writer holds, of version
@@ -584,7 +584,7 @@ impl<'d> Reader<'d> {
         node: Node<'d>,
     ) -> Option<Node<'d>> {
         let mut at = node;
-        for _ in 0..=FOLLOWED {
+        for _ in 0..=MOST_FOLLOWED {
             let Some(to) = at.get("$ref".into()).and_then(|to| to.as_str()) else {
                 return Some(at);
             };

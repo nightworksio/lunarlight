@@ -14,7 +14,7 @@ use crate::limits::Limits;
 /// after the model of every type was read anew, before the document is
 /// refused. What those rounds read is charged beside what the document's
 /// references lead to, so they cost no more than that bound says.
-pub(super) const ROUNDS: usize = 64;
+pub(super) const MOST_ROUNDS: usize = 64;
 
 /// A type a document may give a contract: a component, or the schema of a
 /// body or an answer written in place.
@@ -93,7 +93,7 @@ pub(super) fn kept(
             }
             Err(error) => error,
         };
-        let alone = error.reason() != Kind::TooLarge && rounds < ROUNDS;
+        let alone = error.reason() != Kind::TooLarge && rounds < MOST_ROUNDS;
         let refused = by.get(error.at()).copied().filter(|_| alone);
         let Some((at, candidate)) = refused.and_then(|at| Some((at, candidates.get(at)?))) else {
             return Err(error);

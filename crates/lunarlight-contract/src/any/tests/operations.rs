@@ -296,10 +296,10 @@ fn sixteen_references_are_followed_and_no_more() {
         read("get", &format!("{first}, {GONE}"), &components)
     };
     // The operation's own reference is the first of the sixteen.
-    let (contract, skipped) = chained(FOLLOWED.saturating_sub(1));
+    let (contract, skipped) = chained(MOST_FOLLOWED.saturating_sub(1));
     assert_eq!(queries(&contract), [("last", false, false)]);
     assert_eq!(places(&skipped), Vec::<(&str, &str)>::new());
-    let (contract, skipped) = chained(FOLLOWED);
+    let (contract, skipped) = chained(MOST_FOLLOWED);
     assert_eq!(queries(&contract), Vec::<(&str, bool, bool)>::new());
     assert_eq!(
         places(&skipped),
