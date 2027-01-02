@@ -187,7 +187,7 @@ class Preflight(unittest.TestCase):
         self.assertIn("  KEEP_GOING: ${{ inputs.keep-going || startsWith(github.ref, 'refs/heads/preflight/') }}\n",
                       text)
         kept = text.count("      - if: ${{ !cancelled() && (env.KEEP_GOING == 'true' || success()) }}\n")
-        self.assertEqual(kept, 5)
+        self.assertEqual(kept, 8)
 
 
 def carried(crate: str) -> set[str]:
