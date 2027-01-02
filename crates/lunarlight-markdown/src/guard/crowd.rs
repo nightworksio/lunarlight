@@ -142,7 +142,7 @@ fn lines(text: &str, limit: usize, notes: bool) -> Result<(), Error> {
         count = count.saturating_add(opened.max(1));
         if count > limit {
             return Err(Error::new(
-                Kind::TooManyLines { limit },
+                Kind::TooManyLines { most: limit },
                 text,
                 line.whole.start,
             ));

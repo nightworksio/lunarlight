@@ -12,7 +12,7 @@ fn gfm() -> Options {
     Options::new().gfm()
 }
 
-const LINES: Kind = Kind::TooManyLines { limit: 10_240 };
+const LINES: Kind = Kind::TooManyLines { most: 10_240 };
 const MARKS: Option<(Kind, usize)> = Some((Kind::TooManyMarks, 0));
 
 #[test]

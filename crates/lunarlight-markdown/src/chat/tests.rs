@@ -600,10 +600,10 @@ fn a_mark_the_target_lacks_is_left_out() {
 fn markdown_past_the_profile_s_limits_is_refused() {
     let tiny = plain().limits(Limits::default().bytes(3).depth(128));
     let error = tiny.convert("abcd").unwrap_err();
-    assert_eq!(error.reason(), Kind::TooLarge { limit: 3 });
+    assert_eq!(error.reason(), Kind::TooLarge { most: 3 });
     let shallow = plain().limits(Limits::default().bytes(1024).depth(2));
     let error = shallow.convert("> > > deep").unwrap_err();
-    assert_eq!(error.reason(), Kind::TooDeep { limit: 2 });
+    assert_eq!(error.reason(), Kind::TooDeep { most: 2 });
     assert_eq!(plain().convert("").unwrap(), Message::default());
     assert_eq!(
         html().convert("").unwrap(),

@@ -255,12 +255,12 @@ fn html_past_the_limits_is_refused() {
     let error = markdown("abcd", Limits::default().bytes(3).depth(128)).unwrap_err();
     assert_eq!(
         (error.reason(), error.at()),
-        (Kind::TooLarge { limit: 3 }, 3)
+        (Kind::TooLarge { most: 3 }, 3)
     );
     let error = text("<div><div><div>x", Limits::default().bytes(1024).depth(2)).unwrap_err();
     assert_eq!(
         (error.reason(), error.at()),
-        (Kind::TooDeep { limit: 2 }, 10)
+        (Kind::TooDeep { most: 2 }, 10)
     );
     assert_eq!(
         markdown("abc", Limits::default().bytes(3).depth(128)).unwrap(),

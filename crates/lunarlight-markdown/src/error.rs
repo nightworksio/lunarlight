@@ -110,13 +110,13 @@ pub enum Kind {
     /// The text is longer than the caller allows.
     TooLarge {
         /// The most bytes the caller allows.
-        limit: usize,
+        most: usize,
     },
     /// The document, or the front matter, nests deeper than the caller
     /// allows.
     TooDeep {
         /// The deepest the caller allows.
-        limit: usize,
+        most: usize,
     },
     /// The document has more lines than the parser reads in time: by
     /// default 10,240, and more where the caller allows more bytes than by
@@ -124,7 +124,7 @@ pub enum Kind {
     /// counts once for each.
     TooManyLines {
         /// The most lines that are read.
-        limit: usize,
+        most: usize,
     },
     /// A paragraph or a table of the document, or all of them together, has
     /// more marks for its length than the parser reads in time: brackets
@@ -143,7 +143,7 @@ pub enum Kind {
     TooNarrow {
         /// The most one part may be, as the profile measures it, or nothing
         /// where the caller's own test said what fits.
-        limit: Option<usize>,
+        most: Option<usize>,
     },
 }
 
@@ -195,12 +195,12 @@ impl Kind {
             Self::Yaml(kind) => kind.message(),
             Self::NoField => messages::kind_no_field(),
             Self::Unwritable => messages::kind_unwritable(),
-            Self::TooLarge { limit } => lunarlight_said::refused::text_too_long(limit).into(),
-            Self::TooDeep { limit } => lunarlight_said::refused::too_deep(limit).into(),
-            Self::TooManyLines { limit } => messages::kind_too_many_lines(limit),
+            Self::TooLarge { most } => lunarlight_said::refused::text_too_long(most).into(),
+            Self::TooDeep { most } => lunarlight_said::refused::too_deep(most).into(),
+            Self::TooManyLines { most } => messages::kind_too_many_lines(most),
             Self::TooManyMarks => messages::kind_too_many_marks(),
-            Self::TooNarrow { limit: Some(limit) } => messages::kind_too_narrow(limit),
-            Self::TooNarrow { limit: None } => messages::kind_too_narrow_unfit(),
+            Self::TooNarrow { most: Some(limit) } => messages::kind_too_narrow(limit),
+            Self::TooNarrow { most: None } => messages::kind_too_narrow_unfit(),
         }
     }
 }

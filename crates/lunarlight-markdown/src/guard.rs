@@ -69,7 +69,7 @@ pub(crate) fn markers(text: &str, options: &Options) -> Result<(), Error> {
         let content = text.get(line.content).unwrap_or_default();
         if opened(content, options.gfm) > depth {
             let start = line.whole.start;
-            return Err(Error::new(Kind::TooDeep { limit: depth }, text, start));
+            return Err(Error::new(Kind::TooDeep { most: depth }, text, start));
         }
     }
     Ok(())

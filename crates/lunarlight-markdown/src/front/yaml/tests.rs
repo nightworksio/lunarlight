@@ -85,11 +85,11 @@ fn a_refusal_markdown_has_a_name_for_is_named_by_it() {
         (lunarlight_yaml::Kind::Syntax, Kind::FrontMatter),
         (
             lunarlight_yaml::Kind::TooLarge { limit: 3 },
-            Kind::TooLarge { limit: 3 },
+            Kind::TooLarge { most: 3 },
         ),
         (
             lunarlight_yaml::Kind::TooDeep { limit: 2 },
-            Kind::TooDeep { limit: 2 },
+            Kind::TooDeep { most: 2 },
         ),
         (lunarlight_yaml::Kind::Empty, Kind::NoField),
         (lunarlight_yaml::Kind::NoPath, Kind::NoField),
@@ -147,7 +147,7 @@ fn a_bound_only_what_would_be_written_passes_is_unwritable() {
     // A text past the bound already is refused for that, where it is.
     assert_eq!(
         set("a: bc", &["a"], "d", &tight),
-        Err((Kind::TooLarge { limit: 4 }, Some(4)))
+        Err((Kind::TooLarge { most: 4 }, Some(4)))
     );
     // Thirty-seven bytes whose values say forty-four, each alias counted.
     let text = "a: &x bbbbbbbbbb\nb: [*x, *x, *x]\nd: e";

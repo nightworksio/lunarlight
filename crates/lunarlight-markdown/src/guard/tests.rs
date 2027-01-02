@@ -21,7 +21,7 @@ fn a_line_may_open_as_many_containers_as_the_depth_and_no_more() {
     ] {
         assert!(markers(line, &deep(2)).is_ok(), "{line:?}");
         let error = markers(line, &deep(1)).expect_err("it is refused");
-        assert_eq!(error.reason(), Kind::TooDeep { limit: 1 }, "{line:?}");
+        assert_eq!(error.reason(), Kind::TooDeep { most: 1 }, "{line:?}");
         assert_eq!(error.at(), 0);
     }
 }
@@ -51,7 +51,7 @@ fn only_what_could_open_a_container_is_counted() {
         .limits(Limits::default().bytes(1 << 20).depth(1));
     assert!(markers("[^a]: x", &gfm).is_ok());
     let error = markers("[^a]: [^b]: x", &gfm).expect_err("it is refused");
-    assert_eq!(error.reason(), Kind::TooDeep { limit: 1 });
+    assert_eq!(error.reason(), Kind::TooDeep { most: 1 });
     assert_eq!(error.at(), 0);
     assert!(markers("[^a [^b]: x", &gfm).is_ok());
     assert!(markers("[^a [^b x", &gfm).is_ok());
@@ -191,7 +191,7 @@ fn the_parse_without_jsx_is_held_to_the_depth() {
     );
     assert_eq!(
         error.expect_err("it is refused").reason(),
-        Kind::TooDeep { limit: 5 }
+        Kind::TooDeep { most: 5 }
     );
     assert_eq!(refused(text, &mdx()), (Kind::Crossing, 0));
 }
@@ -363,7 +363,7 @@ fn a_footnote_s_label_ends_at_the_first_bracket_no_backslash_escapes() {
     ] {
         assert!(markers(line, &gfm(2)).is_ok(), "{line:?}");
         let error = markers(line, &gfm(1)).expect_err("it is refused");
-        assert_eq!(error.reason(), Kind::TooDeep { limit: 1 }, "{line:?}");
+        assert_eq!(error.reason(), Kind::TooDeep { most: 1 }, "{line:?}");
         assert_eq!(error.at(), 0, "{line:?}");
     }
     // A bracket with no colon after it ends the label, and no definition

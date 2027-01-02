@@ -243,7 +243,7 @@ fn front_matter_larger_or_deeper_than_the_limits_is_refused() {
     let error = found
         .fields(text, &within(3, 1))
         .expect_err("it is refused");
-    assert_eq!(error.reason(), Kind::TooLarge { limit: 3 });
+    assert_eq!(error.reason(), Kind::TooLarge { most: 3 });
     assert_eq!(error.at(), 7);
 
     for (text, depth, at) in [
@@ -268,7 +268,7 @@ fn front_matter_larger_or_deeper_than_the_limits_is_refused() {
             .fields(text, &within(1024, depth))
             .map(|_| ())
             .expect_err(text);
-        assert_eq!(error.reason(), Kind::TooDeep { limit: depth }, "{text:?}");
+        assert_eq!(error.reason(), Kind::TooDeep { most: depth }, "{text:?}");
         assert_eq!(error.at(), at, "{text:?}");
     }
 }
@@ -468,7 +468,7 @@ fn a_path_that_names_no_field_is_refused() {
     );
     assert_eq!(
         kind(front("---\na: b\n---\n").set("---\na: b\n---\n", &["a"], "c", &within(3, 2))),
-        Kind::TooLarge { limit: 3 }
+        Kind::TooLarge { most: 3 }
     );
 }
 
