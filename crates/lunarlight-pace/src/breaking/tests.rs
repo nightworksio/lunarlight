@@ -479,10 +479,10 @@ fn a_held_breaker_is_swapped_only_where_it_is_still_what_was_read() {
 #[test]
 fn a_refusal_names_its_kind_and_nothing_of_the_request() {
     let until = Timestamp::UNIX_EPOCH;
-    let unkept = Tripped::Unkept(KeptError::new(
+    let unkept = BreakingError::Unkept(KeptError::new(
         "token=ghp_0123456789abcdefghijklmnopqrstuvwxyzAB",
     ));
-    assert_eq!(Tripped::Open { until }.kind(), "open");
+    assert_eq!(BreakingError::Open { until }.kind(), "open");
     assert_eq!(unkept.kind(), "unkept");
     assert_eq!(KeptError::new("").kind(), "unkept");
     // What a store said may name where it is.
@@ -491,7 +491,7 @@ fn a_refusal_names_its_kind_and_nothing_of_the_request() {
         r#"{"id":"pace.breaker.unkept","arguments":{"reason":{"id":"pace.breaker.store","arguments":{"reason":null}}}}"#
     );
     assert_eq!(
-        Tripped::Open { until }.said().json(),
+        BreakingError::Open { until }.said().json(),
         r#"{"id":"pace.breaker.open","arguments":{"until":"1970-01-01T00:00:00Z"}}"#
     );
     assert!(!unkept.to_string().contains("ghp_0123"), "{unkept}");

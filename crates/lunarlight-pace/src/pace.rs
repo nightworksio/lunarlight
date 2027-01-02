@@ -8,7 +8,7 @@ use lunarlight_backoff::{Bucket, Rate};
 use lunarlight_clock::{Clock, Timer};
 use lunarlight_http::{Http, HttpError, Request, Response, UnansweredKind};
 
-use crate::budget::{Budget, Spent};
+use crate::budget::{Budget, BudgetError};
 
 /// Any [`Http`], sending no faster than a [`Rate`] and no more than a
 /// [`Budget`].
@@ -22,7 +22,7 @@ use crate::budget::{Budget, Spent};
 /// A request past the budget is not sent. It is an [`HttpError`] of kind
 /// [`Refused`](UnansweredKind::Refused), whose reason names the limit and
 /// nothing of the request; [`spent`](Self::spent) says which limit, as a
-/// [`Spent`]. A request no client sends, as [`Request::unsendable`] names
+/// [`BudgetError`]. A request no client sends, as [`Request::unsendable`] names
 /// it, is refused as every client refuses it, before it takes a turn or
 /// counts against the budget.
 ///
@@ -122,7 +122,7 @@ impl<H, C, T> Pace<H, C, T> {
     /// The limit of the budget that is reached, if one is: the next request
     /// is refused for it.
     #[must_use]
-    pub fn spent(&self) -> Option<Spent> {
+    pub fn spent(&self) -> Option<BudgetError> {
         let ledger = self.ledger();
         self.budget.spent(ledger.sent, ledger.read)
     }
@@ -142,7 +142,7 @@ impl<H, C: Clock, T> Pace<H, C, T> {
     /// The clock is read before the ledger is held, so that a slow clock
     /// holds up no other request. Two answers taken out of order then read
     /// as a step back, which counts as no time.
-    fn admit(&self) -> Result<(Duration, Waiting<'_, H, C, T>), Spent> {
+    fn admit(&self) -> Result<(Duration, Waiting<'_, H, C, T>), BudgetError> {
         let now = self.clock.now();
         let mut ledger = self.ledger();
         if let Some(spent) = self.budget.spent(ledger.sent, ledger.read) {

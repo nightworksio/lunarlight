@@ -18,7 +18,7 @@
 //!   `Retrying` holds a [`NoClock`] in place of a clock where its host
 //!   sets no deadline, and then a deadline cannot be set on it.
 //! - [`Rate`], a token bucket, and [`Budget`], the most a run may send and
-//!   read, with [`Spent`] for the limit a refused request met.
+//!   read, with [`BudgetError`] for the limit a refused request met.
 //! - [`Allowance`], what a run may spend in a [`Currency`] the caller names,
 //!   tokens, characters, requests or bytes, reserved at an estimate before
 //!   a piece of work starts and settled to what it came to, with
@@ -41,7 +41,7 @@
 //! - [`Breaker`] and [`Trip`], `lunarlight-backoff`'s circuit breaker, which
 //!   [`Breaking`] keeps through a [`Kept`]: in memory with [`Held`], or in
 //!   whatever store the caller's processes share. [`outcome`] says what an
-//!   answer is to it, and [`Tripped`] why it refused a request; a breaker
+//!   answer is to it, and [`BreakingError`] why it refused a request; a breaker
 //!   whose store fails refuses every request.
 //! - [`Gate`], what [`AtOnce`] holds: so many through at once, the rest
 //!   waiting their turn in the order they came, and with room for one, a
@@ -55,8 +55,8 @@
 //!   or the [`GivenUp`] that says why it is not, so that whatever tries
 //!   work again does so by one rule, each with its own standard tries.
 //!
-//! With the `problem` feature, which is off by default, a [`Spent`], an
-//! [`Overdrawn`], a [`Tripped`], a [`KeptError`] and a [`Failure`] explain
+//! With the `problem` feature, which is off by default, a [`BudgetError`], an
+//! [`Overdrawn`], a [`BreakingError`], a [`KeptError`] and a [`Failure`] explain
 //! themselves as a `lunarlight_problem::Problem`.
 //!
 //! # With the egress policy
@@ -93,7 +93,7 @@
 //! use std::time::Duration;
 //!
 //! use lunarlight_http::{Headers, Http, Method, Request, Response, UnansweredKind};
-//! use lunarlight_pace::{Budget, Pace, Rate, Spent};
+//! use lunarlight_pace::{Budget, BudgetError, Pace, Rate};
 //! use lunarlight_testkit::{ScriptedHttp, StoppedClock, StoppedTimer};
 //!
 //! # lunarlight_testkit::StoppedTimer::default().ran(async {
@@ -118,7 +118,7 @@
 //! .await;
 //! // The second waited its turn; the third was never sent.
 //! assert_eq!(timer.waits(), [Duration::from_secs(1)]);
-//! assert_eq!(pace.spent(), Some(Spent::Requests(2)));
+//! assert_eq!(pace.spent(), Some(BudgetError::Requests(2)));
 //! assert!(http.finish().is_ok());
 //! # }).unwrap();
 //! ```
@@ -154,8 +154,8 @@ mod testing;
 
 pub use allowance::{Allowance, Currency, Overdrawn, Reserved};
 pub use at_once::AtOnce;
-pub use breaking::{Breaking, Tripped, outcome};
-pub use budget::{Budget, Spent};
+pub use breaking::{Breaking, BreakingError, outcome};
+pub use budget::{Budget, BudgetError};
 pub use failure::{Failure, GivenUp, GivenUpKind};
 pub use gate::{Entering, Gate, Inside};
 pub use hint::Hint;
