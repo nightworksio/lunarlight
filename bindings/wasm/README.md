@@ -139,11 +139,13 @@ private argument `null`, or `null` where it is said in words alone.
 
 An instant is milliseconds since the Unix epoch, as `Date.getTime()` gives
 them: in JSON an object, `{ "milliseconds": 1800000000000 }`, and a number
-where it crosses on its own. A bare number in JSON, a text and a count with a
-fraction are a `request` that is refused. What something is kept until is cut
-up to the millisecond, and to the last instant there is, about the year 9999,
-where it is past it; a clock that tells a time past it tells none. A length of
-time is whole seconds.
+where it crosses on its own. In JSON, a bare number, a text and a count with a
+fraction are refused as a `request`.
+
+What something is kept until is cut up to the millisecond, and to the last
+instant there is, about the year 9999, where it is past it. A clock that tells
+a time past it tells none. A length of time is whole seconds: a margin and a
+time retained are cut up to one.
 
 - `versions()` answers, as JSON, the engines the build carries, each with
   its version: `{ "redact": "0.1.0" }`. A package hands its work only to a
