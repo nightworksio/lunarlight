@@ -1,5 +1,8 @@
+use std::pin::pin;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use lunarlight_port::poll_once;
 use lunarlight_testkit::answered;
 
 use super::*;
@@ -77,7 +80,7 @@ fn a_test_and_a_route_s_work_say_each_kind_of_message_to_one_another() {
         .unwrap();
     assert_eq!(next(&mut socket), Received::Heard);
     // Nothing waits to be received, so a receive waits.
-    assert!(lunarlight_port::poll_once(socket.receive()).is_pending());
+    assert!(poll_once(socket.receive()).is_pending());
     assert_eq!(
         *heard.lock().unwrap(),
         ["hi", "Binary(2 bytes)", "Heard", "ping"]
@@ -146,6 +149,35 @@ fn work_is_told_that_its_client_is_done_or_is_gone() {
         said.contains("the other end went without a close"),
         "{said}"
     );
+}
+
+#[test]
+fn a_socket_is_finished_only_once_work_that_goes_on_after_its_close_is_done() {
+    let saved = Arc::new(AtomicBool::new(false));
+    let saving = Arc::clone(&saved);
+    let slow = move |upgrade: Upgrade| {
+        let saving = Arc::clone(&saving);
+        async move {
+            upgrade.on(move |mut socket| async move {
+                assert_eq!(socket.receive().await, Ok(Received::Closed(Some(1000))));
+                poll_fn(|_| {
+                    if saving.load(Ordering::Relaxed) {
+                        Poll::Ready(())
+                    } else {
+                        Poll::Pending
+                    }
+                })
+                .await;
+            })
+        }
+    };
+    let app = App::new(()).any_origin().socket("/slow", slow).unwrap();
+    let host = answered(TestHost::start(app)).unwrap().unwrap();
+    let answer = host.get("/slow").upgrading().answer().unwrap();
+    let mut finished = pin!(answer.socket().unwrap().finished());
+    assert!(poll_once(finished.as_mut()).is_pending());
+    saved.store(true, Ordering::Relaxed);
+    assert!(poll_once(finished.as_mut()).is_ready());
 }
 
 #[test]
