@@ -129,7 +129,7 @@ test('a refusal is a StatementError of its kind, and a request that cannot be re
         throw new Error('nothing was thrown');
     };
     const refused = await thrown(
-        failed('too_large', 'the file is larger than 8 bytes', { limit: '8' }),
+        failed('too_large', 'the file is larger than 8 bytes', { most: '8' }),
     );
     expect(refused).toBeInstanceOf(StatementError);
     expect(refused).toMatchObject({
@@ -138,7 +138,7 @@ test('a refusal is a StatementError of its kind, and a request that cannot be re
         message: 'the file is larger than 8 bytes',
     });
     expect(JSON.stringify((refused as StatementError).said)).toBe(
-        '{"id":"statement.kind.too_large","arguments":{"limit":8}}',
+        '{"id":"statement.kind.too_large","arguments":{"most":8}}',
     );
     const unknown = failed('torn', 'the file is torn');
     expect(await thrown(unknown)).toBe(unknown);

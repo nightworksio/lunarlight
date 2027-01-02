@@ -6,94 +6,94 @@
 import * as said from '@nightworksio/lunarlight-said';
 
 /** The file is a bank's export of what came into and went out of an account. */
-export function kindTooLarge(limit: number | bigint): said.Message {
+export function kindTooLarge(most: number | bigint): said.Message {
     const given = [
-        said.publicly('limit', said.whole(limit)),
+        said.publicly('most', said.whole(most)),
     ];
-    if (String(limit) === '1') {
-        return new said.Message('statement.kind.too_large', `the file is larger than ${limit} byte`, given);
+    if (String(most) === '1') {
+        return new said.Message('statement.kind.too_large', `the file is larger than ${most} byte`, given);
     }
-    return new said.Message('statement.kind.too_large', `the file is larger than ${limit} bytes`, given);
+    return new said.Message('statement.kind.too_large', `the file is larger than ${most} bytes`, given);
 }
 
 /** The file is a bank's export of what came into and went out of an account. */
-export function kindLineTooLong(line: number | bigint, limit: number | bigint): said.Message {
+export function kindLineTooLong(line: number | bigint, most: number | bigint): said.Message {
     const given = [
         said.publicly('line', said.whole(line)),
-        said.publicly('limit', said.whole(limit)),
+        said.publicly('most', said.whole(most)),
     ];
-    if (String(limit) === '1') {
-        return new said.Message('statement.kind.line_too_long', `line ${line} is longer than ${limit} byte`, given);
+    if (String(most) === '1') {
+        return new said.Message('statement.kind.line_too_long', `line ${line} is longer than ${most} byte`, given);
     }
-    return new said.Message('statement.kind.line_too_long', `line ${line} is longer than ${limit} bytes`, given);
+    return new said.Message('statement.kind.line_too_long', `line ${line} is longer than ${most} bytes`, given);
 }
 
 /** The file is a bank's export of what came into and went out of an account. */
-export function kindTooManyLines(limit: number | bigint): said.Message {
+export function kindTooManyLines(most: number | bigint): said.Message {
     const given = [
-        said.publicly('limit', said.whole(limit)),
+        said.publicly('most', said.whole(most)),
     ];
-    if (String(limit) === '1') {
-        return new said.Message('statement.kind.too_many_lines', `the file has more than ${limit} line`, given);
+    if (String(most) === '1') {
+        return new said.Message('statement.kind.too_many_lines', `the file has more than ${most} line`, given);
     }
-    return new said.Message('statement.kind.too_many_lines', `the file has more than ${limit} lines`, given);
+    return new said.Message('statement.kind.too_many_lines', `the file has more than ${most} lines`, given);
 }
 
 /** The file is a bank's export of what came into and went out of an account. A field is one value in it. */
-export function kindFieldTooLong(line: number | bigint, limit: number | bigint): said.Message {
+export function kindFieldTooLong(line: number | bigint, most: number | bigint): said.Message {
     const given = [
         said.publicly('line', said.whole(line)),
-        said.publicly('limit', said.whole(limit)),
+        said.publicly('most', said.whole(most)),
     ];
-    if (String(limit) === '1') {
-        return new said.Message('statement.kind.field_too_long', `the field ending on line ${line} is longer than ${limit} byte`, given);
+    if (String(most) === '1') {
+        return new said.Message('statement.kind.field_too_long', `the field ending on line ${line} is longer than ${most} byte`, given);
     }
-    return new said.Message('statement.kind.field_too_long', `the field ending on line ${line} is longer than ${limit} bytes`, given);
+    return new said.Message('statement.kind.field_too_long', `the field ending on line ${line} is longer than ${most} bytes`, given);
 }
 
 /** The file is a table, a row on each line, and the header names its columns. */
-export function kindTooManyCells(line: number | bigint, limit: number | bigint): said.Message {
+export function kindTooManyCells(line: number | bigint, most: number | bigint): said.Message {
     const given = [
         said.publicly('line', said.whole(line)),
-        said.publicly('limit', said.whole(limit)),
+        said.publicly('most', said.whole(most)),
     ];
-    if (String(limit) === '1') {
-        return new said.Message('statement.kind.too_many_cells', `the row on line ${line} has more than ${limit} cell`, given);
+    if (String(most) === '1') {
+        return new said.Message('statement.kind.too_many_cells', `the row on line ${line} has more than ${most} cell`, given);
     }
-    return new said.Message('statement.kind.too_many_cells', `the row on line ${line} has more than ${limit} cells`, given);
+    return new said.Message('statement.kind.too_many_cells', `the row on line ${line} has more than ${most} cells`, given);
 }
 
 /** The file is a table, a row on each line, and the header names its columns. */
-export function kindTooManyFileCells(limit: number | bigint): said.Message {
+export function kindTooManyFileCells(most: number | bigint): said.Message {
     const given = [
-        said.publicly('limit', said.whole(limit)),
+        said.publicly('most', said.whole(most)),
     ];
-    if (String(limit) === '1') {
-        return new said.Message('statement.kind.too_many_file_cells', `the file has more than ${limit} cell`, given);
+    if (String(most) === '1') {
+        return new said.Message('statement.kind.too_many_file_cells', `the file has more than ${most} cell`, given);
     }
-    return new said.Message('statement.kind.too_many_file_cells', `the file has more than ${limit} cells`, given);
+    return new said.Message('statement.kind.too_many_file_cells', `the file has more than ${most} cells`, given);
 }
 
 /** An entry is one payment to or from the account. */
-export function kindTooManyEntries(limit: number | bigint): said.Message {
+export function kindTooManyEntries(most: number | bigint): said.Message {
     const given = [
-        said.publicly('limit', said.whole(limit)),
+        said.publicly('most', said.whole(most)),
     ];
-    if (String(limit) === '1') {
-        return new said.Message('statement.kind.too_many_entries', `the file holds more than ${limit} entry`, given);
+    if (String(most) === '1') {
+        return new said.Message('statement.kind.too_many_entries', `the file holds more than ${most} entry`, given);
     }
-    return new said.Message('statement.kind.too_many_entries', `the file holds more than ${limit} entries`, given);
+    return new said.Message('statement.kind.too_many_entries', `the file holds more than ${most} entries`, given);
 }
 
 /** XML is a way to write a document with tags. One element may be in another. */
-export function kindTooDeep(limit: number | bigint): said.Message {
+export function kindTooDeep(most: number | bigint): said.Message {
     const given = [
-        said.publicly('limit', said.whole(limit)),
+        said.publicly('most', said.whole(most)),
     ];
-    if (String(limit) === '1') {
-        return new said.Message('statement.kind.too_deep', `the XML nests deeper than ${limit} element`, given);
+    if (String(most) === '1') {
+        return new said.Message('statement.kind.too_deep', `the XML nests deeper than ${most} element`, given);
     }
-    return new said.Message('statement.kind.too_deep', `the XML nests deeper than ${limit} elements`, given);
+    return new said.Message('statement.kind.too_deep', `the XML nests deeper than ${most} elements`, given);
 }
 
 /** The file is a bank's export of what came into and went out of an account. The reason is what the system said, in English. */
