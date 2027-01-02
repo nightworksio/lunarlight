@@ -6,7 +6,7 @@
 //!
 //! Nothing here waits for a length of time. A wait is for a reply, an event
 //! or a truth of the page, and each has the time the tab was given to come,
-//! after which [`Untried::Late`] names what did not.
+//! after which [`TabError::Late`] names what did not.
 
 use std::fmt;
 use std::time::Duration;
@@ -23,7 +23,7 @@ use crate::carry::Socket;
 
 /// Why a tab did not do what it was asked.
 #[derive(Debug)]
-pub enum Untried {
+pub enum TabError {
     /// What was waited for did not come in time.
     Late(String),
     /// The browser refused this command.
@@ -40,7 +40,7 @@ pub enum Untried {
     Lost(SocketError),
 }
 
-impl fmt::Display for Untried {
+impl fmt::Display for TabError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Late(what) => write!(f, "{what} did not come in time"),
@@ -54,7 +54,7 @@ impl fmt::Display for Untried {
     }
 }
 
-impl std::error::Error for Untried {}
+impl std::error::Error for TabError {}
 
 /// What the browser says once: a command answered, or an event.
 enum Said {
@@ -90,7 +90,7 @@ impl<S: Socket, C: Clock> Tab<S, C> {
     /// # Errors
     ///
     /// Where the browser refuses one, or is lost.
-    pub fn open(socket: S, clock: C, within: Duration) -> Result<Self, Untried> {
+    pub fn open(socket: S, clock: C, within: Duration) -> Result<Self, TabError> {
         let mut tab = Self {
             socket,
             clock,
@@ -112,7 +112,7 @@ impl<S: Socket, C: Clock> Tab<S, C> {
     /// # Errors
     ///
     /// Where the browser refuses it, does not answer, or is lost.
-    pub fn ask(&mut self, method: &str, params: &Json) -> Result<Json, Untried> {
+    pub fn ask(&mut self, method: &str, params: &Json) -> Result<Json, TabError> {
         let id = self.tell(method, params)?;
         self.reply(id, method)
     }
@@ -124,7 +124,7 @@ impl<S: Socket, C: Clock> Tab<S, C> {
     /// # Errors
     ///
     /// Where the browser is lost.
-    pub fn tell(&mut self, method: &str, params: &Json) -> Result<u64, Untried> {
+    pub fn tell(&mut self, method: &str, params: &Json) -> Result<u64, TabError> {
         self.events.clear();
         let id = self.next();
         let written = params.to_string();
@@ -139,7 +139,7 @@ impl<S: Socket, C: Clock> Tab<S, C> {
     /// # Errors
     ///
     /// Where it does not come, or the browser is lost.
-    pub fn event(&mut self, name: &str) -> Result<Json, Untried> {
+    pub fn event(&mut self, name: &str) -> Result<Json, TabError> {
         let until = self.until_when();
         loop {
             let come = self.events.iter().position(|(event, _)| event == name);
@@ -156,10 +156,10 @@ impl<S: Socket, C: Clock> Tab<S, C> {
     ///
     /// Where the browser cannot go there, the page does not load, or the
     /// browser is lost.
-    pub fn go(&mut self, address: &str) -> Result<(), Untried> {
+    pub fn go(&mut self, address: &str) -> Result<(), TabError> {
         let gone = self.ask("Page.navigate", &json!({ "url": address }))?;
         if let Some(error) = text(&gone, "/errorText") {
-            return Err(Untried::Refused(format!("the page: {error}")));
+            return Err(TabError::Refused(format!("the page: {error}")));
         }
         self.until("document.readyState === 'complete'")
     }
@@ -170,8 +170,8 @@ impl<S: Socket, C: Clock> Tab<S, C> {
     /// # Errors
     ///
     /// Where it names no key, or the browser is lost.
-    pub fn press(&mut self, written: &str) -> Result<(), Untried> {
-        let stroke = Keystroke::read(written).ok_or_else(|| Untried::NoKey(written.to_owned()))?;
+    pub fn press(&mut self, written: &str) -> Result<(), TabError> {
+        let stroke = Keystroke::read(written).ok_or_else(|| TabError::NoKey(written.to_owned()))?;
         let (down, up) = (self.next(), self.next());
         let [pressed, let_go] = cdp::press(down, self.session.as_deref(), &stroke);
         self.send(pressed)?;
@@ -185,7 +185,7 @@ impl<S: Socket, C: Clock> Tab<S, C> {
     /// # Errors
     ///
     /// Where the browser refuses it or is lost.
-    pub fn compose(&mut self, text: &str) -> Result<(), Untried> {
+    pub fn compose(&mut self, text: &str) -> Result<(), TabError> {
         let id = self.next();
         self.send(cdp::compose(id, self.session.as_deref(), text))?;
         self.reply(id, "the composition").map(drop)
@@ -196,7 +196,7 @@ impl<S: Socket, C: Clock> Tab<S, C> {
     /// # Errors
     ///
     /// Where the browser refuses it or is lost.
-    pub fn insert(&mut self, text: &str) -> Result<(), Untried> {
+    pub fn insert(&mut self, text: &str) -> Result<(), TabError> {
         let id = self.next();
         self.send(cdp::insert(id, self.session.as_deref(), text))?;
         self.reply(id, "the text").map(drop)
@@ -207,7 +207,7 @@ impl<S: Socket, C: Clock> Tab<S, C> {
     /// # Errors
     ///
     /// Where the page throws, or the browser is lost.
-    pub fn evaluate(&mut self, expression: &str) -> Result<Json, Untried> {
+    pub fn evaluate(&mut self, expression: &str) -> Result<Json, TabError> {
         let said = self.ask(
             "Runtime.evaluate",
             &json!({ "expression": expression, "awaitPromise": true, "returnByValue": true }),
@@ -220,7 +220,7 @@ impl<S: Socket, C: Clock> Tab<S, C> {
         let what = text(&said, "/exceptionDetails/exception/description")
             .or_else(|| text(&said, "/exceptionDetails/text"))
             .unwrap_or_default();
-        Err(Untried::Threw(what.to_owned()))
+        Err(TabError::Threw(what.to_owned()))
     }
 
     /// Waits until `expression` is true in the page, which looks at it each
@@ -229,14 +229,14 @@ impl<S: Socket, C: Clock> Tab<S, C> {
     /// # Errors
     ///
     /// Where it does not come true, the page throws, or the browser is lost.
-    pub fn until(&mut self, expression: &str) -> Result<(), Untried> {
+    pub fn until(&mut self, expression: &str) -> Result<(), TabError> {
         let looking = format!(
             "new Promise((done, failed) => {{ const look = () => {{ try {{ \
              if ({expression}) {{ done(true); }} else {{ requestAnimationFrame(look); }} \
              }} catch (error) {{ failed(error); }} }}; look(); }})"
         );
         match self.evaluate(&looking) {
-            Err(Untried::Late(_)) => Err(Untried::Late(expression.to_owned())),
+            Err(TabError::Late(_)) => Err(TabError::Late(expression.to_owned())),
             other => other.map(drop),
         }
     }
@@ -246,12 +246,12 @@ impl<S: Socket, C: Clock> Tab<S, C> {
     /// # Errors
     ///
     /// Where the browser is lost, or what it answers is no tree.
-    pub fn tree(&mut self) -> Result<Vec<Exposed>, Untried> {
+    pub fn tree(&mut self) -> Result<Vec<Exposed>, TabError> {
         let id = self.next();
         self.send(cdp::tree(id, self.session.as_deref()))?;
         let result = self.reply(id, "the tree")?.to_string();
-        let document = read(&result, Limits::default()).map_err(Untried::Unread)?;
-        cdp::exposed(&document.root()).map_err(Untried::Unread)
+        let document = read(&result, Limits::default()).map_err(TabError::Unread)?;
+        cdp::exposed(&document.root()).map_err(TabError::Unread)
     }
 
     /// The id of the next command.
@@ -265,18 +265,18 @@ impl<S: Socket, C: Clock> Tab<S, C> {
         later(self.clock.now(), self.within)
     }
 
-    fn send(&mut self, frame: Frame) -> Result<(), Untried> {
-        self.socket.send(frame).map_err(Untried::Lost)
+    fn send(&mut self, frame: Frame) -> Result<(), TabError> {
+        self.socket.send(frame).map_err(TabError::Lost)
     }
 
     /// The result of the command `id`, which `what` names.
-    fn reply(&mut self, id: u64, what: &str) -> Result<Json, Untried> {
+    fn reply(&mut self, id: u64, what: &str) -> Result<Json, TabError> {
         let until = self.until_when();
         loop {
             match self.hear(until, what)? {
                 Said::Reply(to, result) if to == id => return Ok(result),
                 Said::Refused(to) if to == Some(id) => {
-                    return Err(Untried::Refused(what.to_owned()));
+                    return Err(TabError::Refused(what.to_owned()));
                 }
                 _ => {}
             }
@@ -285,15 +285,15 @@ impl<S: Socket, C: Clock> Tab<S, C> {
 
     /// What the browser says next, an event kept too, where it says
     /// anything before `until`, when `what` is late.
-    fn hear(&mut self, until: Timestamp, what: &str) -> Result<Said, Untried> {
+    fn hear(&mut self, until: Timestamp, what: &str) -> Result<Said, TabError> {
         let left = until.duration_since(self.clock.now());
         let left = Duration::try_from(left).unwrap_or(Duration::ZERO);
         if left.is_zero() {
-            return Err(Untried::Late(what.to_owned()));
+            return Err(TabError::Late(what.to_owned()));
         }
-        let said = match self.socket.receive(left).map_err(Untried::Lost)? {
-            Some(Received::Text(text)) => said(&text).map_err(Untried::Unread)?,
-            Some(Received::Closed(_)) => return Err(Untried::Closed),
+        let said = match self.socket.receive(left).map_err(TabError::Lost)? {
+            Some(Received::Text(text)) => said(&text).map_err(TabError::Unread)?,
+            Some(Received::Closed(_)) => return Err(TabError::Closed),
             _ => Said::Nothing,
         };
         if let Said::Event(name, params) = said {
