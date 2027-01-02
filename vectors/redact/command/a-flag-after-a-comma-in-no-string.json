@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "command/a-flag-after-a-comma-in-no-string",
+  "input": {
+    "text": "usage: tool --password, -v"
+  },
+  "expect": {
+    "ok": {
+      "text": "usage: tool --password, -v",
+      "report": {}
+    }
+  }
+}
