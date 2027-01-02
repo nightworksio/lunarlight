@@ -242,23 +242,26 @@ fn a_sign_in_whose_endpoint_speaks_of_someone_else_is_refused() {
         ],
     );
     let http = ScriptedHttp::default().answering(Method::Get, USER_INFO, other);
-    let (signed_in, _) = finished_at(&informing(&["email"]), http);
+    let (signed_in, http) = finished_at(&informing(&["email"]), http);
     assert_eq!(signed_in.unwrap_err(), SignInRefusal::UserInfoSubject);
+    http.finish().unwrap();
 }
 
 #[test]
 fn a_sign_in_whose_endpoint_does_not_answer_is_refused() {
     let http = ScriptedHttp::default().unreached(Method::Get, USER_INFO);
-    let (signed_in, _) = finished_at(&informing(&["email"]), http);
+    let (signed_in, http) = finished_at(&informing(&["email"]), http);
     assert_eq!(signed_in.unwrap_err(), SignInRefusal::Unreachable);
+    http.finish().unwrap();
     let refusing = ScriptedHttp::default().answering(Method::Get, USER_INFO, answer(401, ""));
-    let (signed_in, _) = finished_at(&informing(&["email"]), refusing);
+    let (signed_in, refusing) = finished_at(&informing(&["email"]), refusing);
     assert_eq!(
         signed_in.unwrap_err(),
         SignInRefusal::UserInfo {
             reason: oauth::Reason::Refused
         }
     );
+    refusing.finish().unwrap();
 }
 
 #[test]
@@ -276,6 +279,7 @@ fn a_provider_of_oauth_alone_is_never_asked() {
     assert_eq!(signed_in.user_info(), None);
     assert_eq!(signed_in.claim("email"), None);
     assert_eq!(http.sent().len(), 1);
+    http.finish().unwrap();
 }
 
 #[test]
