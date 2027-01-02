@@ -492,7 +492,7 @@ mod runner {
             ("server", None) => Session::server(most, place),
             (role, _) => panic!("{case}: no such side as {role}"),
         };
-        let came = input.steps.into_iter().map(|call| match call {
+        let answers = input.steps.into_iter().map(|call| match call {
             Call::Receives(given) => {
                 let given = bytes(&given, case);
                 session.space()[..given.len()].copy_from_slice(&given);
@@ -515,7 +515,7 @@ mod runner {
             Call::Settled(()) => json!(session.settled()),
             Call::Torn(()) => json!(session.torn()),
         });
-        json!({ "ok": came.collect::<Vec<Json>>() })
+        json!({ "ok": answers.collect::<Vec<Json>>() })
     }
 
     fn answer(case: &str, input: Json) -> Json {
