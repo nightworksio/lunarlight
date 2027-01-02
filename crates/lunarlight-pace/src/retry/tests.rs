@@ -336,8 +336,10 @@ fn a_doubled_wait_is_never_longer_than_the_longest() {
         longest: Duration::MAX,
         ..retry
     };
-    assert_eq!(huge.backed_off(0), Duration::MAX);
-    assert_eq!(huge.backed_off(1), Duration::MAX);
+    // A wait is whole milliseconds, and the longest is the most there are.
+    let most = Duration::from_millis(u64::MAX);
+    assert_eq!(huge.backed_off(0), most);
+    assert_eq!(huge.backed_off(1), most);
 }
 
 #[test]
