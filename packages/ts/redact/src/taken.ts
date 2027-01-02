@@ -28,6 +28,9 @@ export interface Mark {
     quote?: Range;
 }
 
+/** What of a mark says where its marker stands. */
+export type Placed = Readonly<Pick<Mark, 'start' | 'end' | 'order' | 'taken'>>;
+
 /**
  * A mark that goes on past the text that was let go of, and is named: a value of another name that
  * starts further on and overlaps it would make it the plain marker, so it is not written yet. It is
@@ -106,7 +109,7 @@ export class Places {
     /** The places once what reads before `from` now is let go of, with no marker in its place. */
     after(from: number): void {
         const pieces: Piece[] = [];
-        this.#copied([from, Number.MAX_SAFE_INTEGER], 0, pieces);
+        this.#copied([from, Infinity], 0, pieces);
         this.#pieces = pieces;
     }
 
@@ -116,11 +119,11 @@ export class Places {
     }
 
     /**
-     * The places after a reading of the text as it reads now, `length` bytes, wrote `marks`, each a
-     * marker as many bytes long as `marker` answers for it. A mark that was a marker already is the
+     * The places after a reading of the text as it reads now wrote `marks`, each a marker as many
+     * bytes long as `marker` answers for it. A mark that was a marker already is the
      * same bytes again.
      */
-    read(marks: readonly Mark[], length: number, marker: (mark: Mark) => number): void {
+    read<M extends Placed>(marks: readonly M[], marker: (mark: M) => number): void {
         const pieces: Piece[] = [];
         let at = 0;
         let written = 0;
@@ -136,7 +139,7 @@ export class Places {
             }
             at = mark.end;
         }
-        this.#copied([at, length], written, pieces);
+        this.#copied([at, Infinity], written, pieces);
         this.#pieces = pieces;
     }
 

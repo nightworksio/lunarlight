@@ -195,7 +195,8 @@ export type Form = 'flag' | 'joined' | 'spaced' | 'yaml';
 /** What a here-document at a value of `form` is read by, where the line's `last` one starts there. */
 export function siteOf(form: Form, ends: boolean, last: number, hasBlank = true): Site {
     const isSpaced = form === 'spaced' || (form === 'yaml' && hasBlank);
-    return { isFlag: form === 'flag', isSpaced, ends, last };
+    const spaced = isSpaced ? 'blank' : undefined;
+    return { after: form === 'flag' ? form : spaced, ends, last };
 }
 
 /** Where a piece of a line stands in it. */

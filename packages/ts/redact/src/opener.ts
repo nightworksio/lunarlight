@@ -147,10 +147,11 @@ export interface Here {
 
 /** What is said of the value that a here-document may stand in place of. */
 export interface Site {
-    /** Whether it is the argument of a flag, which no PHP is. */
-    readonly isFlag: boolean;
-    /** Whether a blank is between a key and it, as a shell has none after a name. */
-    readonly isSpaced: boolean;
+    /**
+     * What it stands after: a flag, whose argument no PHP is, or a blank between a key and it, as a
+     * shell has none after a name. Nothing where it is right after its key.
+     */
+    readonly after?: 'flag' | 'blank' | undefined;
     /** Whether the line ends where its bytes do, and no marker follows. */
     readonly ends: boolean;
     /** Whether what is read starts within a command that is given one, as a line before began it. */
@@ -244,13 +245,13 @@ export function hereIn(line: Uint8Array, from: number, site: Site): Here | undef
     };
     if (isString) {
         const isAlone = site.ends && run(line, isSpace, after) === line.length;
-        const isPhp = !isGiven && !site.isFlag && !site.isShort;
-        if (isPhp && (site.isSpaced || (isUsual && isAlone))) {
+        const isPhp = !isGiven && site.after !== 'flag' && !site.isShort;
+        if (isPhp && (site.after === 'blank' || (isUsual && isAlone))) {
             return { ...inCommand, isUsual: isUsual && isAlone, ends: 'php', command: undefined };
         }
         return { ...inCommand, isUsual: false };
     }
-    const isIndentedFar = sign === 0x7e || (!isGiven && site.isSpaced);
+    const isIndentedFar = sign === 0x7e || (!isGiven && site.after === 'blank');
     const indented = isIndentedFar ? 'blanks' : 'tabs';
     const ends = sign === undefined ? 'exact' : indented;
     return { ...inCommand, ends };

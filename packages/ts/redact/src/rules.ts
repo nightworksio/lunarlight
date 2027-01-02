@@ -723,27 +723,26 @@ export class Rules {
         const found = marked(spans, from, (order) => this.#shownAs(order), open);
         const end = leftOpen(found, to)?.start ?? to;
         const places = new Places(end);
-        this.#place(places, text, found, end);
+        this.#place(places, text, found);
         return places;
     }
 
     /**
-     * Moves `places` on over a writing of what is `found` in `text`, up to `end`: what is before
-     * where the writing starts is let go of, and each mark stands that much less far into it.
+     * Moves `places` on over a writing of what is `found` in `text`: what is before
+     * where the writing starts is let go of, and each mark stands that much less far into it. What is
+     * written of a mark is told from the text as it stands.
      */
-    #place(places: Places, text: Uint8Array, found: Marked, end: number): void {
+    #place(places: Places, text: Uint8Array, found: Marked): void {
         const { from } = found;
-        const back = ([start, stop]: Range): Range => [start - from, stop - from];
-        const marks = found.marks.map((mark): Mark => ({
-            ...mark,
+        const marks = found.marks.map((mark) => ({
             start: mark.start - from,
             end: mark.end - from,
-            value: { ...mark.value, end: mark.value.end - from },
-            ...(mark.quote === undefined ? {} : { quote: back(mark.quote) }),
+            order: mark.order,
+            taken: mark.taken,
+            mark,
         }));
-        const part = text.subarray(from);
         places.after(from);
-        places.read(marks, Math.max(end - from, 0), (mark) => this.#markerLength(part, mark));
+        places.read(marks, ({ mark }) => this.#markerLength(text, mark));
     }
 
     /**
@@ -872,7 +871,7 @@ export class Rules {
         // with nothing beside them. So what each reading starts with is nothing.
         const read = this.#readingMarked(text, before, {}, report);
         if (read !== undefined) {
-            places?.read(read.found.marks, text.length, (mark) => this.#markerLength(text, mark));
+            places?.read(read.found.marks, (mark) => this.#markerLength(text, mark));
         }
         return read?.out;
     }
@@ -890,7 +889,7 @@ export class Rules {
     ): Uint8Array | undefined {
         const read = this.#readingMarked(text, before, carried, report);
         if (read !== undefined && places !== undefined) {
-            this.#place(places, text, read.found, text.length);
+            this.#place(places, text, read.found);
         }
         return read?.out;
     }

@@ -127,7 +127,7 @@ export class Flags extends LineReader {
         { ends, last }: Pick<Site, 'ends' | 'last'>,
     ) {
         super(line, keys, references);
-        this.#site = { isFlag: true, isSpaced: false, ends, last };
+        this.#site = { after: 'flag', ends, last };
     }
 
     /** What the flag says that starts at `at`, where it is one that has a credential. */
