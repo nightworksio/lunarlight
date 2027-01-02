@@ -9,7 +9,7 @@ import {
 
 import { read, writtenAt } from './escaped.ts';
 import { withoutJwts } from './jwt.ts';
-import { isACommit, isLongEnough, readsAsKey, withoutRuns } from './key.ts';
+import { holdsARun, isACommit, isLongEnough, readsAsKey, withoutRuns } from './key.ts';
 import { Logins } from './logins.ts';
 import { holdsACredentialWord, isAKeyName, isSecret, namesACommit, namesAKey } from './names.ts';
 import { REDACTED } from './secret.ts';
@@ -240,7 +240,7 @@ export class Withholder {
 
     /** Whether `standing` holds a run that a strict reading takes for a key. */
     private holdsARun(standing: string): boolean {
-        return this.isStrict && withoutRuns(standing, '') !== standing;
+        return this.isStrict && holdsARun(standing);
     }
 
     /**
@@ -292,9 +292,8 @@ export class Withholder {
         if (!/^!?\//u.test(standing)) {
             return behind;
         }
-        // The `!` is no segment of the path.
-        const bang = behind.startsWith('!') ? '!' : '';
-        return `${bang}${this.withoutKeys(behind.slice(bang.length))}`;
+        // A `!` in front of the path is a segment that names nothing.
+        return this.withoutKeys(behind);
     }
 
     /** The value with the login and the path keys of its addresses withheld. */
@@ -456,13 +455,13 @@ export class Withholder {
         const words: string[] = [];
         let start = 0;
         let at = 0;
-        while (at < line.length) {
+        for (let character = line.charAt(0); character !== ''; character = line.charAt(at)) {
             if (line.startsWith(marker, at)) {
                 at += marker.length;
                 continue;
             }
             // Every white space is one unit of UTF-16.
-            if (isWhite(line.charAt(at))) {
+            if (isWhite(character)) {
                 words.push(line.slice(start, at));
                 start = at + 1;
             }
@@ -555,10 +554,11 @@ export class Withholder {
      * that it is one.
      */
     private withoutAsked(token: string): string {
-        const [address, rest] = cut(token, '?') ?? ['', ''];
-        if (!address.includes('://')) {
+        const parted = cut(token, '?');
+        if (parted?.[0].includes('://') !== true) {
             return token;
         }
+        const [address, rest] = parted;
         const query = String(rest.split('#', 1));
         return `${address}?${this.shownBehind(query)}${rest.slice(query.length)}`;
     }

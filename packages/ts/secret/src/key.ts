@@ -271,15 +271,24 @@ const SHORTEST = smallest(
     KEY_LENGTH,
 );
 
-/** A run of ASCII letters and digits as long as a key. */
-const LONG_RUN = new RegExp(`[A-Za-z0-9]{${String(KEY_LENGTH)},}`, 'g');
-
 /**
- * `text` with `marker` in place of each run of ASCII letters and digits that is as long as a key and
- * holds both: what a strict reading takes for one, whoever wrote it.
+ * A run of ASCII letters and digits that is as long as a key and holds both: what a strict reading
+ * takes for one, whoever wrote it. It is read from its start alone, so a long word is read once, and
+ * the rest of it as a class repeated at will, which takes no stack however long it is.
  */
+const LONG_RUN = new RegExp(
+    String.raw`(?<![A-Za-z0-9])(?=[A-Za-z]*\d)(?=\d*[A-Za-z])[A-Za-z0-9]{${String(KEY_LENGTH)}}[A-Za-z0-9]*`,
+    'g',
+);
+
+/** `text` with `marker` in place of each such run. */
 export function withoutRuns(text: string, marker: string): string {
-    return text.replace(LONG_RUN, (run) => (/\d/.test(run) && /[A-Za-z]/.test(run) ? marker : run));
+    return text.replace(LONG_RUN, () => marker);
+}
+
+/** Whether `text` holds such a run. */
+export function holdsARun(text: string): boolean {
+    return text.search(LONG_RUN) !== -1;
 }
 
 /** Whether `text` is, whole, written as a commit's hash is. */

@@ -279,6 +279,11 @@ test('a word of ten million letters is read without running out of stack', () =>
     );
 });
 
+test('a run of ten million letters and digits is one to a strict reading', () => {
+    const run = 'a1'.repeat(quick(5_000_000, 50_000));
+    expect(Withholder.of().strict().withheld(`at ${run} done`)).toBe('at [REDACTED] done');
+});
+
 test('a name is compared in lower case without what parts its words', () => {
     expect(plainName('To_KEN-of a\tB')).toBe('tokenofa\tb');
     expect(plainName('_- ')).toBe('');
