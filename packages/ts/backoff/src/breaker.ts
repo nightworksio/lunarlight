@@ -312,30 +312,41 @@ export class Breaker {
                 return Breaker.CLOSED;
             case 'untold':
                 return trial ? this.#givenBack() : this;
-            case 'throttled': {
-                const named =
-                    outcome.after === undefined
-                        ? undefined
-                        : checked(outcome.after, 'the wait a rate limit names');
-                // A wait of no time asks for none: the service may be asked again at once, so
-                // nothing is paused, and the trial it was is handed on.
-                if (named === 0) {
-                    return trial ? this.#givenBack() : this;
-                }
-                const pause = named === undefined ? undefined : Math.min(named, trip.longest());
-                if (trial || this.#openUntil === undefined) {
-                    return this.#opened(
-                        at,
-                        pause ?? trip.pause.wait(this.#trips, drawn),
-                        this.#failures,
-                        this.#target,
-                    );
-                }
-                return pause === undefined ? this : this.#extended(at, pause);
-            }
+            case 'throttled':
+                return this.#throttled(trip, outcome.after, trial, at, drawn);
             case 'failed':
                 return this.#failed(trip, outcome.target, trial, at, drawn);
         }
+    }
+
+    /**
+     * The breaker after a rate limit that names the wait `after`, where it names one: open for that
+     * wait, or for the trip's own where it names none and the breaker was shut or on `trial`.
+     */
+    #throttled(
+        trip: Trip,
+        after: number | undefined,
+        trial: boolean,
+        at: number,
+        drawn?: number,
+    ): Breaker {
+        const named =
+            after === undefined ? undefined : checked(after, 'the wait a rate limit names');
+        // A wait of no time asks for none: the service may be asked again at once, so nothing is
+        // paused, and the trial it was is handed on.
+        if (named === 0) {
+            return trial ? this.#givenBack() : this;
+        }
+        const pause = named === undefined ? undefined : Math.min(named, trip.longest());
+        if (trial || this.#openUntil === undefined) {
+            return this.#opened(
+                at,
+                pause ?? trip.pause.wait(this.#trips, drawn),
+                this.#failures,
+                this.#target,
+            );
+        }
+        return pause === undefined ? this : this.#extended(at, pause);
     }
 
     /** How many failures were counted in a row. */
