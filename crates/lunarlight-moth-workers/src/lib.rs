@@ -542,11 +542,13 @@ mod pure;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod wasm;
 
+#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
+pub use crate::pure::{unbound::Unbound, unsent::Unsent};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use crate::wasm::{
     ALARM_RETRIES, Alarm, Analytics, Calls, Connections, Console, Env, Handled, Object, Objects,
-    Opened, Said, Socket, Unbound, Uncalled, Unsent, Unset, Woken, Worker, WorkersQueues,
-    WorkersTimer, WorkersWorkflows, Working, Written, d1, durable_object, files_r2, http, sockets,
+    Opened, Said, Socket, Uncalled, Unset, Woken, Worker, WorkersQueues, WorkersTimer,
+    WorkersWorkflows, Working, Written, d1, durable_object, files_r2, http, sockets,
 };
 #[cfg(all(feature = "gateway", target_family = "wasm", target_os = "unknown"))]
 pub use crate::wasm::{

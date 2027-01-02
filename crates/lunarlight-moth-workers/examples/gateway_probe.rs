@@ -60,8 +60,8 @@ mod worker {
             Flow::On
         }
 
-        async fn lost(&self, cause: &Lost, _wait: Duration) -> Flow {
-            unconnected(cause)
+        fn lost(&self, cause: &Lost, _wait: Duration) -> impl Future<Output = Flow> + Send {
+            std::future::ready(unconnected(cause))
         }
     }
 

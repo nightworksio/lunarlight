@@ -52,8 +52,8 @@ struct Kept {
 }
 
 impl Marks for Kept {
-    async fn first(&self, name: &str) -> bool {
-        self.marked.lock().unwrap().insert(name.to_owned())
+    fn first(&self, name: &str) -> impl Future<Output = bool> + Send {
+        std::future::ready(self.marked.lock().unwrap().insert(name.to_owned()))
     }
 
     fn unfinished(&self, unfinished: &Unfinished) {
@@ -112,12 +112,12 @@ impl Held {
         let session = Session::new(token, Settings::new(), FakeRandom::of([])).unwrap();
         let driven = Driven::new(session, sockets, http, &self.clock, &reads);
         let serving = Serving::new(app, &self.kept, &reads, self.within);
-        let serves = async {
+        let work = async {
             let served = served(driven, &serving).await;
             serving.finished().await;
             served
         };
-        timer.ran(first(serves, beside)).unwrap()
+        timer.ran(first(work, beside)).unwrap()
     }
 
     /// The same, of a serving begun now.

@@ -283,8 +283,8 @@ fn a_bot_has_as_long_for_a_dispatch_as_it_was_told() {
 struct Deaf;
 
 impl discord::Handler for Deaf {
-    async fn dispatched(&self, _: Dispatch) -> Flow {
-        Flow::Stop
+    fn dispatched(&self, _: Dispatch) -> impl Future<Output = Flow> + Send {
+        std::future::ready(Flow::Stop)
     }
 
     async fn lost(&self, _: &Lost, _: Duration) -> Flow {
