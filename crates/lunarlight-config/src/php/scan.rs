@@ -50,7 +50,7 @@ impl Scan<'_> {
     /// The refusal of arrays, or code within strings, nested past
     /// [`MOST_DEPTH`], at the byte `at` that opens one level too many.
     pub(super) fn too_deep(self, at: usize) -> Error {
-        Error::new(Kind::TooDeep { limit: MOST_DEPTH }, self.text, at)
+        Error::new(Kind::TooDeep { most: MOST_DEPTH }, self.text, at)
     }
 
     /// The byte after the space and the comments at `at`. A comment that

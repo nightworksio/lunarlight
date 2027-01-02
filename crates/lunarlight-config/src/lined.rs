@@ -44,7 +44,7 @@ pub(crate) fn lines(text: &str, limits: Limits) -> Result<Vec<Line>, Error> {
 pub(crate) fn within(text: &str, limits: Limits, ends: Ends) -> Result<(), Error> {
     if text.len() > limits.most_bytes() {
         let kind = Kind::TooLarge {
-            limit: limits.most_bytes(),
+            most: limits.most_bytes(),
         };
         return Err(Error::placed(kind, text, ends, limits.most_bytes()));
     }
@@ -53,7 +53,7 @@ pub(crate) fn within(text: &str, limits: Limits, ends: Ends) -> Result<(), Error
         .nth(limits.most_lines());
     if let Some(line) = past {
         let kind = Kind::TooManyLines {
-            limit: limits.most_lines(),
+            most: limits.most_lines(),
         };
         return Err(Error::placed(kind, text, ends, line.whole.start));
     }

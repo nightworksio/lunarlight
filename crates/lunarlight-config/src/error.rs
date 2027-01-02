@@ -26,12 +26,12 @@ pub enum Kind {
     /// The file is longer than the caller allows.
     TooLarge {
         /// The most bytes the caller allows.
-        limit: usize,
+        most: usize,
     },
     /// The file has more lines than the caller allows.
     TooManyLines {
         /// The most lines the caller allows.
-        limit: usize,
+        most: usize,
     },
     /// What the file holds is nested deeper than its format's reader
     /// reads: JSON's arrays and objects, YAML's sequences and mappings,
@@ -40,7 +40,7 @@ pub enum Kind {
     /// nest them so.
     TooDeep {
         /// The deepest they may be nested.
-        limit: usize,
+        most: usize,
     },
     /// A region's owner holds a line end, which would end the line of its
     /// mark and start another the next reader takes as the file's own.
@@ -148,9 +148,9 @@ impl Kind {
     /// that refused the file.
     fn message(self) -> Message<'static> {
         match self {
-            Self::TooLarge { limit } => lunarlight_said::refused::file_too_long(limit).into(),
-            Self::TooManyLines { limit } => messages::kind_too_many_lines(limit),
-            Self::TooDeep { limit } => messages::kind_too_deep(limit),
+            Self::TooLarge { most } => lunarlight_said::refused::file_too_long(most).into(),
+            Self::TooManyLines { most } => messages::kind_too_many_lines(most),
+            Self::TooDeep { most } => messages::kind_too_deep(most),
             Self::LineBreak => messages::kind_line_break(),
             Self::Key => messages::kind_key(),
             Self::Path => messages::kind_path(),
@@ -192,8 +192,8 @@ impl Kind {
     /// The JSON reader's `kind`, a bound as this crate's own.
     pub(crate) const fn json(kind: lunarlight_json::Kind) -> Self {
         match kind {
-            lunarlight_json::Kind::TooLarge { limit } => Self::TooLarge { limit },
-            lunarlight_json::Kind::TooDeep { limit } => Self::TooDeep { limit },
+            lunarlight_json::Kind::TooLarge { limit } => Self::TooLarge { most: limit },
+            lunarlight_json::Kind::TooDeep { limit } => Self::TooDeep { most: limit },
             other => Self::Json(other),
         }
     }
@@ -202,8 +202,8 @@ impl Kind {
     /// this crate's own.
     pub(crate) const fn yaml(kind: lunarlight_yaml::Kind) -> Self {
         match kind {
-            lunarlight_yaml::Kind::TooLarge { limit } => Self::TooLarge { limit },
-            lunarlight_yaml::Kind::TooDeep { limit } => Self::TooDeep { limit },
+            lunarlight_yaml::Kind::TooLarge { limit } => Self::TooLarge { most: limit },
+            lunarlight_yaml::Kind::TooDeep { limit } => Self::TooDeep { most: limit },
             other => Self::Yaml(other),
         }
     }
@@ -211,9 +211,9 @@ impl Kind {
     /// The TOML reader's `kind`, a bound as this crate's own.
     pub(crate) const fn toml(kind: lunarlight_toml::Kind) -> Self {
         match kind {
-            lunarlight_toml::Kind::TooLarge { limit } => Self::TooLarge { limit },
-            lunarlight_toml::Kind::TooManyLines { limit } => Self::TooManyLines { limit },
-            lunarlight_toml::Kind::TooDeep { limit } => Self::TooDeep { limit },
+            lunarlight_toml::Kind::TooLarge { limit } => Self::TooLarge { most: limit },
+            lunarlight_toml::Kind::TooManyLines { limit } => Self::TooManyLines { most: limit },
+            lunarlight_toml::Kind::TooDeep { limit } => Self::TooDeep { most: limit },
             other => Self::Toml(other),
         }
     }
@@ -540,32 +540,32 @@ mod tests {
     fn every_kind_has_its_name_and_says_what_it_means() {
         let kinds = [
             (
-                Kind::TooLarge { limit: 2 },
+                Kind::TooLarge { most: 2 },
                 "too_large",
                 "the file is longer than 2 bytes",
             ),
             (
-                Kind::TooManyLines { limit: 2 },
+                Kind::TooManyLines { most: 2 },
                 "too_many_lines",
                 "the file has more than 2 lines",
             ),
             (
-                Kind::TooLarge { limit: 1 },
+                Kind::TooLarge { most: 1 },
                 "too_large",
                 "the file is longer than 1 byte",
             ),
             (
-                Kind::TooManyLines { limit: 1 },
+                Kind::TooManyLines { most: 1 },
                 "too_many_lines",
                 "the file has more than 1 line",
             ),
             (
-                Kind::TooDeep { limit: 2 },
+                Kind::TooDeep { most: 2 },
                 "too_deep",
                 "the file is nested more than 2 levels deep",
             ),
             (
-                Kind::TooDeep { limit: 1 },
+                Kind::TooDeep { most: 1 },
                 "too_deep",
                 "the file is nested more than 1 level deep",
             ),
@@ -663,15 +663,21 @@ mod tests {
         let mapped = [
             (
                 Kind::json(Json::TooLarge { limit }),
-                Kind::TooLarge { limit },
+                Kind::TooLarge { most: limit },
             ),
-            (Kind::json(Json::TooDeep { limit }), Kind::TooDeep { limit }),
+            (
+                Kind::json(Json::TooDeep { limit }),
+                Kind::TooDeep { most: limit },
+            ),
             (Kind::json(Json::Trailing), Kind::Json(Json::Trailing)),
             (
                 Kind::yaml(Yaml::TooLarge { limit }),
-                Kind::TooLarge { limit },
+                Kind::TooLarge { most: limit },
             ),
-            (Kind::yaml(Yaml::TooDeep { limit }), Kind::TooDeep { limit }),
+            (
+                Kind::yaml(Yaml::TooDeep { limit }),
+                Kind::TooDeep { most: limit },
+            ),
             (
                 Kind::yaml(Yaml::TooMany { limit }),
                 Kind::Yaml(Yaml::TooMany { limit }),
@@ -679,22 +685,25 @@ mod tests {
             (Kind::yaml(Yaml::NoPath), Kind::Yaml(Yaml::NoPath)),
             (
                 Kind::toml(Toml::TooLarge { limit }),
-                Kind::TooLarge { limit },
+                Kind::TooLarge { most: limit },
             ),
             (
                 Kind::toml(Toml::TooManyLines { limit }),
-                Kind::TooManyLines { limit },
+                Kind::TooManyLines { most: limit },
             ),
-            (Kind::toml(Toml::TooDeep { limit }), Kind::TooDeep { limit }),
+            (
+                Kind::toml(Toml::TooDeep { limit }),
+                Kind::TooDeep { most: limit },
+            ),
             (Kind::toml(Toml::NoPath), Kind::Toml(Toml::NoPath)),
         ];
         for (made, kind) in mapped {
             assert_eq!(made, kind);
         }
         let bounds = [
-            Kind::TooLarge { limit },
-            Kind::TooManyLines { limit },
-            Kind::TooDeep { limit },
+            Kind::TooLarge { most: limit },
+            Kind::TooManyLines { most: limit },
+            Kind::TooDeep { most: limit },
             Kind::Yaml(Yaml::TooMany { limit }),
             Kind::Yaml(Yaml::TooLong { limit }),
         ];
@@ -713,7 +722,7 @@ mod tests {
 
     #[test]
     fn an_error_says_where_the_file_is_the_reason_and_nothing_where_it_is_not() {
-        let placed = Error::new(Kind::TooManyLines { limit: 1 }, "a\nb\n", 2);
+        let placed = Error::new(Kind::TooManyLines { most: 1 }, "a\nb\n", 2);
         assert_eq!(
             (placed.at(), placed.line(), placed.column()),
             (Some(2), Some(2), Some(1))
@@ -722,10 +731,10 @@ mod tests {
             placed.to_string(),
             "line 2, column 1: the file has more than 1 line"
         );
-        assert_eq!(placed.reason(), Kind::TooManyLines { limit: 1 });
+        assert_eq!(placed.reason(), Kind::TooManyLines { most: 1 });
         assert_eq!(
             format!("{placed:?}"),
-            "Error { kind: TooManyLines { limit: 1 }, at: Some(2), line: Some(2), column: Some(1), steps: None }"
+            "Error { kind: TooManyLines { most: 1 }, at: Some(2), line: Some(2), column: Some(1), steps: None }"
         );
         let asked = Error::asked(Kind::Key);
         assert_eq!(
@@ -847,7 +856,7 @@ mod tests {
             .unwrap();
         assert_eq!(crate::path::dotted(path).unwrap(), steps);
         // About no one setting, it says what its message says.
-        let unplaced = Error::new(Kind::TooManyLines { limit: 1 }, "a\nb\n", 2);
+        let unplaced = Error::new(Kind::TooManyLines { most: 1 }, "a\nb\n", 2);
         assert_eq!(unplaced.with_path().to_string(), unplaced.to_string());
         assert_eq!(
             Error::asked(Kind::Key).with_path().to_string(),
