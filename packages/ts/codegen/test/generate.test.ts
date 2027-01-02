@@ -102,10 +102,12 @@ function refusal(command: string, args: readonly string[], text: string): string
 }
 
 /**
- * Each language's own grammar, as its compiler or interpreter reads a file. Rust's is syn's, in the
- * crate's tests, which read the same vectors.
+ * The own grammar of each language types are written in, as its compiler or interpreter reads a file.
+ * Rust's is syn's, in the crate's tests, which read the same vectors.
  */
-const GRAMMARS: Readonly<Record<Exclude<Language, 'rust'>, (file: File) => string | undefined>> = {
+const GRAMMARS: Readonly<
+    Record<Exclude<(typeof GENERATED)[number], 'rust'>, (file: File) => string | undefined>
+> = {
     typescript: (file) => {
         const { diagnostics = [] } = ts.transpileModule(file.text, {
             fileName: file.path,
