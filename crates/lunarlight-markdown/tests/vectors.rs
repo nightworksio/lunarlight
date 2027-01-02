@@ -138,7 +138,7 @@ mod runner {
 
     use lunarlight_lines::Measure;
     use lunarlight_markdown::chat::{
-        Escape, Fault, Fences, Heading, LastResort, Links, Message, Part, Profile, Written,
+        Escape, Fences, Heading, LastResort, Links, Message, Part, Profile, ProfileError, Written,
     };
     use lunarlight_markdown::mdast::Node;
     use lunarlight_markdown::{
@@ -617,7 +617,7 @@ mod runner {
         let own = own.profile(input.limits(), &owned);
         let prefixes = input.prefixes();
         let profile = input.profile(&prefixes);
-        let fault = |profile: Profile| profile.held_to(&own).err().map(Fault::kind);
+        let fault = |profile: Profile| profile.held_to(&own).err().map(ProfileError::kind);
         match &input.bullets {
             Some(bullets) => {
                 let faults = bullets.iter().map(|bullet| fault(profile.bullet(bullet)));

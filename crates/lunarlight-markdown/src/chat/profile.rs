@@ -529,18 +529,18 @@ impl<'a> Profile<'a> {
     /// reference, code or an escape.
     ///
     /// ```
-    /// use lunarlight_markdown::chat::{Escape, Fault, Links, Profile};
+    /// use lunarlight_markdown::chat::{Escape, Links, Profile, ProfileError};
     ///
     /// let own = Profile::new(Escape::Backslash, Links::Bracketed);
     /// assert_eq!(own.bullet("* ").rule("* * *").held_to(&own), Ok(()));
-    /// assert_eq!(own.bullet("@everyone ").held_to(&own), Err(Fault::Bullet));
+    /// assert_eq!(own.bullet("@everyone ").held_to(&own), Err(ProfileError::Bullet));
     /// ```
     ///
     /// # Errors
     ///
-    /// The first [`Fault`](super::Fault), in the order they are
+    /// The first [`ProfileError`](super::ProfileError), in the order they are
     /// declared, that the profile has.
-    pub fn held_to(&self, own: &Profile) -> Result<(), super::Fault> {
+    pub fn held_to(&self, own: &Profile) -> Result<(), super::ProfileError> {
         super::held::held_to(self, own)
     }
 
