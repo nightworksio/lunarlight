@@ -5,6 +5,7 @@ use lunarlight_testkit::{escaping_secret as secret, kept_secrets, long_secret};
 
 use super::*;
 use crate::spelling::Spelling;
+use crate::testing::looks;
 
 fn gate() -> Gate {
     Gate::new(&kept_secrets()).unwrap()
@@ -148,7 +149,7 @@ fn a_secret_is_found_as_utf_16_writes_it_in_either_order_and_at_either_byte() {
     assert!(!short.finds(b"a\0b\0"));
     assert!(short.finds(b"a\0b\0c\0"));
     assert!(short.finds(b"\0a\0b\0c"));
-    assert_eq!(from_utf16(b"a\0b\0cd\0e\0").count(), 0);
+    assert_eq!(from_utf16(Rc::from(&b"a\0b\0cd\0e\0"[..])).count(), 0);
 }
 
 #[test]
@@ -193,9 +194,6 @@ fn a_secret_broken_over_lines_is_found() {
         assert!(gate.finds(text.as_bytes()), "{text:?}");
     }
     assert!(!gate.finds(b"hunter2 hun ter3"));
-    assert_eq!(unbroken(b"of one line ").count(), 0);
-    let joined: Vec<_> = unbroken(b" a \n\n\tb").collect();
-    assert_eq!(joined, [b" a \tb".to_vec(), b"ab".to_vec()]);
 }
 
 /// A run of each line is read from the same place of its own, as it is
@@ -209,7 +207,7 @@ fn hexadecimal_is_read_line_by_line_as_well_as_across_lines() {
 
 #[test]
 fn a_reading_is_another_text_than_the_one_read_and_is_made_once() {
-    let all = |text: &[u8]| readings(text, 100).collect::<Vec<_>>();
+    let all = |text: &[u8]| readings(text, 100, &STRICT).collect::<Vec<_>>();
     assert_eq!(all(b"xyz"), [b""; 0]);
     assert_eq!(all(b"a=b%zz&no;\n"), [b""; 0]);
     assert_eq!(all(b"a\\/b"), [b"a/b"]);
@@ -218,8 +216,8 @@ fn a_reading_is_another_text_than_the_one_read_and_is_made_once() {
         [b"a&amp;b/c".to_vec(), b"a&b\\/c".to_vec()]
     );
     // Four places of Base64 and two of hexadecimal, for a run long enough.
-    assert_eq!(readings(b"61626364", 8).count(), 6);
-    assert_eq!(readings(b"61626364", 9).count(), 0);
+    assert_eq!(readings(b"61626364", 8, &STRICT).count(), 6);
+    assert_eq!(readings(b"61626364", 9, &STRICT).count(), 0);
 }
 
 #[test]
@@ -238,4 +236,154 @@ fn a_reading_that_held_nothing_is_read_again_only_deeper() {
     assert!(read.holds(&[b'b'; Read::MOST - 1], 1));
     read.keep(b"c".to_vec(), 1);
     assert!(!read.holds(b"c", 1));
+}
+
+#[test]
+fn a_gap_with_a_break_in_it_may_be_a_fold_and_any_other_is_the_secrets_own() {
+    let holds = |text: &str, secret: &str| {
+        let gate = Gate::new(&[Secret::new(secret)]).unwrap();
+        gate.finds(text.as_bytes())
+    };
+    for (text, secret) in [
+        ("x pass  \n\t word", "pass word"),
+        ("pa\rss\n word y", "pass word"),
+        ("pass\nword", "pass\tword"),
+        ("a\n pass \n", "  pass  "),
+        ("a\t pass  b", " pass "),
+        // The first place its signs stand at is not the secret, and the next is.
+        ("a b ab\n", "ab"),
+    ] {
+        assert!(holds(text, secret), "{text:?}");
+    }
+    for (text, secret) in [
+        ("pass  word\n", "pass word"),
+        ("pa ss word\n", "pass word"),
+        ("pass wo\n", "pass word"),
+        ("a pass b\n", "  pass"),
+        ("a pass b\n", "pass  "),
+        ("apass\n", " pass"),
+        ("passb\na", "pass "),
+    ] {
+        assert!(!holds(text, secret), "{text:?}");
+    }
+}
+
+/// What a gate reads is a stranger's, so twice as much of it is twice the work,
+/// whatever it is made of: bytes are counted, those of each reading and of the
+/// blanks an escape is followed by, and not seconds.
+#[test]
+fn twice_the_text_is_twice_the_work_of_a_gate() {
+    let gate = Gate::new(&[Secret::new("hunter2hunter2")]).unwrap();
+    for line in [
+        " an ordinary line of text\n",
+        "  aHVudGVyMWh1bnRlcjFodW50ZXIxaHVudGVyMQ\n",
+        "  6162636465666768\n",
+        " =41%41&#65;\\u0041+ab=\n",
+        "=\n       ",
+        "=       ",
+    ] {
+        let folded = |times: usize| line.repeat(times);
+        let nested = |times: usize| {
+            let text = encode_base64(line.repeat(times).as_bytes());
+            let lines = text.as_bytes().chunks(38).map(String::from_utf8_lossy);
+            let lines: Vec<_> = lines.map(|line| format!("  {line}\n")).collect();
+            lines.concat()
+        };
+        for text in [&folded as &dyn Fn(usize) -> String, &nested] {
+            let work = |times| {
+                let text = text(times);
+                looks(|| assert!(!gate.finds(text.as_bytes())))
+            };
+            let (once, twice) = (work(60), work(120));
+            assert!(twice < once * 5 / 2, "{line:?} {once} {twice}");
+        }
+    }
+}
+
+/// How many bytes the readings of `text` hold, each made in the order `within` makes
+/// them and read no deeper than it reads them.
+fn made(text: &[u8], depth: usize, pass: &Pass, read: &mut Read) -> usize {
+    let Some(left) = depth.checked_sub(1) else {
+        return 0;
+    };
+    let mut bytes = 0;
+    for reading in readings(&mended(text, pass.joins), 14, pass) {
+        bytes += reading.len();
+        if !read.holds(&reading, left) {
+            bytes += made(&reading, left, pass, read);
+            read.keep(reading, left);
+        }
+    }
+    bytes
+}
+
+/// Each way to read a text is one more for each reading of it, so a way too many is
+/// a cost for whoever lets a stranger write the text. These are the costliest mixes of
+/// escapes and breaks known, without UTF-16 and with it, at about 250 and 900 times
+/// their length.
+#[test]
+fn a_text_of_every_encoding_is_read_no_more_than_so_many_times_its_length() {
+    let escapes = [
+        "=41",
+        "%41",
+        "&#65;",
+        "\\u0041",
+        "+",
+        "=\n  ",
+        "\n  ",
+        "=\n",
+        "%4\n  1",
+        "\\",
+        "&",
+        "=",
+        "%",
+        " ",
+        "aHVu",
+        "6162",
+        "\\u00\n 41",
+        "&amp;",
+        "\\n",
+        "%0A",
+        "=3D",
+        "%25",
+        "\\\\",
+    ];
+    let units = [
+        "a\0b\0c\0",
+        "%61%00",
+        "=61=00",
+        "\n",
+        "%4\n1",
+        "=\n",
+        "\\",
+        "=4\n1",
+        "\0",
+        "%00",
+        "&#0;",
+        "a",
+        "%25",
+        "=3D",
+        "+",
+        "\\u0000",
+        "aHVu",
+    ];
+    for (pieces, times, more, most) in [(&escapes[..], 340, 642, 270), (&units[..], 110, 507, 930)]
+    {
+        let mut at = 1;
+        let mut text = String::new();
+        for _ in 0..300 {
+            at = (at * times + more) % 1009;
+            text += pieces[at % pieces.len()];
+        }
+        let read = |pass| {
+            made(
+                text.as_bytes(),
+                MOST_LAYERS,
+                pass,
+                &mut Read::new(text.len()),
+            )
+        };
+        let bytes: usize = PASSES.iter().map(read).sum();
+        assert!(bytes < text.len() * most, "{bytes} of {}", text.len());
+    }
 }
