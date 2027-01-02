@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use http::header::CONTENT_TYPE;
 use lunarlight_http::{MediaType, media};
-use lunarlight_json::strict::{self, Unread};
+use lunarlight_json::strict::{self, ReadError};
 use lunarlight_json::{Options, parse_unique};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -111,7 +111,7 @@ impl<T: DeserializeOwned> Json<T> {
     /// [`Refusal::Unfit`] where it is not one.
     pub fn of(text: &str) -> Result<Self, Refusal> {
         let read = strict::from_str(text);
-        read.map(Self).map_err(|unfit: Unread| Refusal::Unfit {
+        read.map(Self).map_err(|unfit: ReadError| Refusal::Unfit {
             line: unfit.line(),
             column: unfit.column().unwrap_or_default(),
         })

@@ -117,7 +117,7 @@ impl Explain for Invalid<'_> {
 /// serde did not read it, by the line and column it stopped at, never by
 /// what the text holds there, which may be a credential.
 #[cfg(feature = "serde")]
-impl Explain for crate::strict::Unread {
+impl Explain for crate::strict::ReadError {
     fn explain(&self, code: Code) -> Problem {
         match self {
             Self::Json(error) => error.explain(code),

@@ -17,7 +17,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use lunarlight_json::strict::{Mark, Unread, unique};
+use lunarlight_json::strict::{Mark, ReadError, unique};
 use lunarlight_json::{Itemised, Kind, Limits, Node, Options, Toward, Value, parse, parse_unique};
 use serde_json::Value as Json;
 
@@ -106,7 +106,7 @@ fn once(text: &str) {
                 assert_eq!(refused, None);
                 assert_eq!(serde_json::from_str::<Json>(read).ok(), Some(value));
             }
-            Err(Unread::Json(error)) => assert_eq!(refused, Some(error)),
+            Err(ReadError::Json(error)) => assert_eq!(refused, Some(error)),
             Err(error) => {
                 assert_eq!((refused, error.kind()), (None, "unfit"));
                 assert!(serde_json::from_str::<Json>(read).is_err(), "{error}");

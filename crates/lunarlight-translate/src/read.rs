@@ -1,7 +1,7 @@
 //! An answer read whole within its limits.
 
 use lunarlight_http::{Response, TooLong};
-use lunarlight_json::strict::{self, Mark, Unread};
+use lunarlight_json::strict::{self, Mark, ReadError};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
@@ -31,8 +31,8 @@ pub(crate) fn json(text: &str, limits: &Limits) -> Result<Value, Kind> {
 /// JSON, starts with a byte order mark, holds a number no double does, or
 /// holds a key twice: two readers of such an object could each keep another
 /// value.
-fn kind(unread: Unread) -> Kind {
-    let Unread::Json(error) = unread else {
+fn kind(unread: ReadError) -> Kind {
+    let ReadError::Json(error) = unread else {
         return Kind::Malformed;
     };
     match error.reason() {
