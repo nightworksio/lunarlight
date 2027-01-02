@@ -10,7 +10,8 @@ use lunarlight_said::Sentence;
 /// The host and the port are those of a connection the program makes. The reason is a message of its own.
 pub(crate) fn dial_host(reason: &dyn Says) -> Message<'_> {
     let english = format!("the host is neither an address nor a host name: {reason}");
-    Message::new("socket.dial.host", english).public("reason", reason.said())
+    Message::new("socket.dial.host", english)
+        .public("reason", reason.said())
 }
 
 /// The host and the port are those of a connection the program makes.
@@ -86,7 +87,8 @@ pub(crate) fn connection_timed_out<'m>(place: &'m str, reason: &'m str) -> Messa
 /// A WebSocket is a connection that stays open, and a frame is a piece of what is sent over it. The reason is one of the messages under `broken`.
 pub(crate) fn fault_protocol(reason: &dyn Says) -> Message<'_> {
     let english = format!("the other side broke the WebSocket protocol: {reason}");
-    Message::new("socket.fault.protocol", english).public("reason", reason.said())
+    Message::new("socket.fault.protocol", english)
+        .public("reason", reason.said())
 }
 
 /// A WebSocket is a connection that stays open, and a frame is a piece of what is sent over it. UTF-8 is how text is written in bytes.
