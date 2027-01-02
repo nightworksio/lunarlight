@@ -1,0 +1,20 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/empty-link-with-a-title-that-ends-in-a-line-end-beside-what-is-none",
+  "input": {
+    "text": "[](f \"g \n\") ](h \"i  \n\")"
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..23",
+        "  paragraph 0..23",
+        "    link 0..11",
+        "    text 11..18",
+        "    break 18..21",
+        "    text 21..23"
+      ]
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/empty-link-with-a-title-that-ends-in-a-line-end-in-a-block-quote",
+  "input": {
+    "text": "> [](f \"g \n> \")\n"
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..16",
+        "  blockquote 0..15",
+        "    paragraph 2..15",
+        "      link 2..15"
+      ]
+    }
+  }
+}
