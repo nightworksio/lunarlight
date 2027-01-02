@@ -73,11 +73,14 @@ fn a_client_that_draws_no_key_sends_nothing() {
 
 #[test]
 fn a_connection_that_says_it_took_too_much_took_the_frame() {
-    let mut server = Session::server(MOST, place());
-    server.ping().unwrap();
-    server.send_binary(vec![9]).unwrap();
-    server.written(50).unwrap();
-    assert_eq!(server.unwritten(), Some([0x82, 1, 9].as_slice()));
+    // A client, as a server sends nothing behind a frame it has not written.
+    let keys = FakeRandom::of([1, 2, 3, 4, 5, 6, 7, 8]);
+    let mut client = Session::client(MOST, place(), keys);
+    client.ping().unwrap();
+    client.send_binary(vec![9]).unwrap();
+    client.written(50).unwrap();
+    let next = [0x82, 0x81, 5, 6, 7, 8, 9 ^ 5];
+    assert_eq!(client.unwritten(), Some(next.as_slice()));
 }
 
 #[test]
