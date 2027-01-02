@@ -20,10 +20,10 @@ pub const MOST_ENCODED_WORD: usize = 75;
 pub const MOST_FIELD_NAME: usize = 77;
 /// The most characters one character takes in Q-encoded text: four bytes of
 /// UTF-8, each written `=XX`.
-const ENCODED_CHARACTER: usize = 12;
+const MOST_ENCODED_CHARACTER: usize = 12;
 /// The most characters an encoded-word of one character takes after its
 /// space: an encoded-word is started only on a line with room for this.
-const WIDEST: usize = 1 + OPEN.len() + ENCODED_CHARACTER + CLOSE.len();
+const MOST_WIDTH: usize = 1 + OPEN.len() + MOST_ENCODED_CHARACTER + CLOSE.len();
 
 const OPEN: &str = "=?UTF-8?Q?";
 const CLOSE: &str = "?=";
@@ -158,7 +158,7 @@ impl Field<'_> {
         let mut ahead = before;
         while let Some(first) = characters.next() {
             let beside = ahead.len().saturating_add(after.len());
-            if self.width.saturating_add(WIDEST).saturating_add(beside) > MOST_ENCODED_LINE {
+            if self.width.saturating_add(MOST_WIDTH).saturating_add(beside) > MOST_ENCODED_LINE {
                 self.fold();
             }
             let room = MOST_ENCODED_WORD.min(
