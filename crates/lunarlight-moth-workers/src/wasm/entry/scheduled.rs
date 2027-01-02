@@ -1,8 +1,9 @@
 //! A firing of the Worker's cron trigger.
 
+use lunarlight_apart::apart;
 use lunarlight_log::{Level, Log as _};
 use lunarlight_moth::Hold;
-use lunarlight_moth_fetch_handler::{Build, Console, Erased, apart};
+use lunarlight_moth_fetch_handler::{Build, Console, Erased};
 use lunarlight_queue::Polled;
 use wasm_bindgen::JsValue;
 use worker::worker_sys::{Context, ScheduledEvent};

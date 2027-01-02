@@ -1,8 +1,9 @@
 //! A batch of messages, each settled as its consumer said.
 
 use js_sys::{ArrayBuffer, JSON, Object as Dictionary, Reflect};
+use lunarlight_apart::apart;
 use lunarlight_moth::Hold;
-use lunarlight_moth_fetch_handler::{Build, Erased, apart};
+use lunarlight_moth_fetch_handler::{Build, Erased};
 use wasm_bindgen::{JsCast, JsValue};
 use worker::worker_sys::{Context, Message, MessageBatch, Queue};
 

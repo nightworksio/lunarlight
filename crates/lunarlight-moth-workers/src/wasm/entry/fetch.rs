@@ -1,7 +1,8 @@
 //! A request of the Worker's, answered or sent on to an object.
 
+use lunarlight_apart::apart;
 use lunarlight_moth::{Hold, Response as Answer, Wake};
-use lunarlight_moth_fetch_handler::{Answered, Build, Erased, apart, respond};
+use lunarlight_moth_fetch_handler::{Answered, Build, Erased, respond};
 use lunarlight_store_js::message as thrown_message;
 use lunarlight_withheld::Quoted;
 use wasm_bindgen::{JsCast, JsValue};

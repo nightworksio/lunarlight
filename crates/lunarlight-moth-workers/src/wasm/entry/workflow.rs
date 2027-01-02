@@ -2,9 +2,10 @@
 
 use std::rc::Rc;
 
+use lunarlight_apart::apart;
 use lunarlight_http::isomorphic_bytes;
 use lunarlight_moth::Hold;
-use lunarlight_moth_fetch_handler::{Build, Erased, apart};
+use lunarlight_moth_fetch_handler::{Build, Erased};
 use lunarlight_rand::SystemRandom;
 use lunarlight_store_js::member;
 use lunarlight_workflow::{InstanceId, WorkflowName};
