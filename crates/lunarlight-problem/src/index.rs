@@ -35,7 +35,7 @@ use crate::code::{Declaration, FAILURE, Severity, exits_with, explained, means_s
 
 mod refused;
 
-pub use refused::{Refusal, Refused};
+pub use refused::{IndexError, Refusal};
 
 /// The version of the file's format. A change that a reader of the file would
 /// have to know about raises it.
@@ -191,7 +191,7 @@ impl Index {
     /// moved to another `type`, answered with another status or given to
     /// another problem; a code declared twice; one that explains nothing;
     /// and one whose `type` does not point at its heading on the page.
-    pub fn after(self, published: &Self) -> Result<Self, Refused> {
+    pub fn after(self, published: &Self) -> Result<Self, IndexError> {
         let mut refusals = Vec::new();
         for (at, entry) in self.codes.iter().enumerate() {
             if !explained(&entry.code, entry.status, &entry.title, &entry.docs)
@@ -214,7 +214,7 @@ impl Index {
             let now = self.codes.iter().find(|now| now.code == was.code);
             refusals.extend(Refusal::of(was, now));
         }
-        Refused::of(refusals).map_or(Ok(self), Err)
+        IndexError::of(refusals).map_or(Ok(self), Err)
     }
 
     /// The page, as Markdown: each code under a heading of its own, which is
@@ -316,7 +316,7 @@ pub fn filter(input: &mut dyn Read, out: &mut dyn Write, errors: &mut dyn Write)
 const USAGE: &str = "usage: cat <declared.json> [<published.json>] | lunarlight-problem-index";
 
 /// The index `input` holds, checked against the published one after it.
-fn checked(input: &mut dyn Read) -> Result<Result<Index, Refused>, io::Error> {
+fn checked(input: &mut dyn Read) -> Result<Result<Index, IndexError>, io::Error> {
     let text = io::read_to_string(input)?;
     let mut read = serde_json::Deserializer::from_str(&text)
         .into_iter::<Index>()

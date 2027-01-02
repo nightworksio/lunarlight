@@ -76,12 +76,12 @@ lunarlight_said::says!(Refusal);
 /// Every way an index may not take the place of the published one, and at
 /// least one: all of them, so they are put right in one go.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Refused {
+pub struct IndexError {
     reason: Refusal,
     refusals: Vec<Refusal>,
 }
 
-impl Refused {
+impl IndexError {
     /// Each of `refusals`, when there is one: an index that nothing refuses
     /// takes the place of the published one.
     pub(super) fn of(refusals: Vec<Refusal>) -> Option<Self> {
@@ -112,11 +112,11 @@ impl Refused {
 }
 
 /// A line for each.
-impl fmt::Display for Refused {
+impl fmt::Display for IndexError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let lines: Vec<String> = self.refusals.iter().map(ToString::to_string).collect();
         f.write_str(&lines.join("\n"))
     }
 }
 
-impl std::error::Error for Refused {}
+impl std::error::Error for IndexError {}

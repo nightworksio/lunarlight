@@ -261,13 +261,13 @@ fn a_code_that_explains_nothing_is_refused() {
 
 #[test]
 fn nothing_refused_is_no_refusal() {
-    assert_eq!(Refused::of(Vec::new()), None);
+    assert_eq!(IndexError::of(Vec::new()), None);
 }
 
 #[test]
 fn every_refusal_says_what_to_do_on_a_line_of_its_own() {
     let code = || "A-1".to_owned();
-    let refused = Refused::of(vec![
+    let refused = IndexError::of(vec![
         Refusal::Removed(code()),
         Refusal::Revived(code()),
         Refusal::Reused(code()),
