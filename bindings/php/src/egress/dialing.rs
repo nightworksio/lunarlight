@@ -58,7 +58,7 @@ fn looked_up(at: At, host: &str) -> Option<Vec<IpAddr>> {
         Some(lookup) => calling::callable(lookup),
         None => calling::named(LOOKUP),
     };
-    let answered = calling::call(&callable.ok()?, vec![&host]);
+    let answered = calling::call(&callable.ok()?, &[&host]);
     if let Some(thrown) = ExecutorGlobals::take_exception() {
         *held.thrown.borrow_mut() = Some(thrown);
         return None;

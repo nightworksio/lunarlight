@@ -88,7 +88,7 @@ fn holding(call: &mut ExecuteData) {
     let parsed = call.parser().arg(&mut callable).parse().is_ok();
     let callable = callable.zval().filter(|_| parsed);
     let callable = callable.and_then(|callable| calling::callable(callable).ok());
-    let _ = callable.map(|callable| calling::call(&callable, vec![]));
+    let _ = callable.map(|callable| calling::call(&callable, &[]));
 }
 
 /// Has PHP meet a fatal error in a handler of the extension's own, outside

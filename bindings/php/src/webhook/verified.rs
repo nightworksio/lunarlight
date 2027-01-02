@@ -111,7 +111,7 @@ impl Verified {
     ) -> Result<&'a ZendClassObject<Verified>, PhpException> {
         let verified = self_.try_borrow()?.0.clone();
         let asked = time::instant(Some(until))?;
-        let given = failure::call("DateTimeImmutable::createFromInterface", vec![until])?;
+        let given = failure::call("DateTimeImmutable::createFromInterface", &[until])?;
         let store = Store {
             seen: seen.0,
             asked: Some((asked, given)),
@@ -246,7 +246,7 @@ impl Store<'_> {
     fn answer(&self, asked: &Asked) -> Result<Result<bool, SeenError>, PhpException> {
         let answered = match asked {
             Asked::Release { id } => {
-                let released = calling::method(self.seen, "release", vec![&id.as_str()]);
+                let released = calling::method(self.seen, "release", &[&id.as_str()]);
                 released.ok().map(|_| true)
             }
             Asked::Insert { id, until } => {
@@ -260,7 +260,7 @@ impl Store<'_> {
                 };
                 let answered = until.and_then(|until| {
                     let id = id.as_str();
-                    calling::method(self.seen, "insert", vec![&id, &until]).ok()
+                    calling::method(self.seen, "insert", &[&id, &until]).ok()
                 });
                 answered.and_then(|answer| answer.bool())
             }

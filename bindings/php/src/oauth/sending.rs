@@ -71,7 +71,7 @@ fn answered(at: At, request: lunarlight_http::Request) -> Option<lunarlight_http
     let callable = calling::callable(&held.send).ok()?;
     let reads = request.reads();
     let handed = Request(Some(request)).into_zval(false).ok()?;
-    let answered = calling::call(&callable, vec![&handed]);
+    let answered = calling::call(&callable, &[&handed]);
     if let Some(thrown) = ExecutorGlobals::take_exception() {
         held.thrown.borrow_mut().get_or_insert(thrown);
         return None;

@@ -133,7 +133,7 @@ pub(in crate::trace) fn sent(
         };
         let records = taken.engine.records();
         let unsettled = Unsettled { held, records };
-        let answered = calling::call(&send, vec![&object(taken)]);
+        let answered = calling::call(&send, &[&object(taken)]);
         let Some(answer) = answered
             .as_ref()
             .ok()
