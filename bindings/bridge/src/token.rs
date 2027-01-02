@@ -30,9 +30,9 @@
 //! place, as [`Answer`] says, and a TOTP code as a secret alone: the host
 //! sends it, and it never prints there.
 //!
-//! `now` is a moment in milliseconds since 1970, as a host's date gives
-//! it, read to its whole second; `lasts` and `leeway` are seconds, and
-//! `issued`, `expires` and `until` whole seconds since 1970. The random
+//! `now`, `issued`, `expires` and `until` are each an [`Instant`], the first
+//! read to its whole second and the others whole seconds; `lasts` and
+//! `leeway` are seconds. The random
 //! bytes a host hands are the `jti`'s 16, a token's 32, or a code's draws
 //! of 8 each, up to 4. A TOTP `step` and `after` are steps of 30 seconds
 //! since 1970. Each signature is made and checked by the pure
@@ -44,8 +44,6 @@
 
 use std::time::Duration;
 
-use jiff::Timestamp;
-use lunarlight_clock::Clock;
 use lunarlight_crypto::{Jwk, PrivateKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_token::{
@@ -58,6 +56,7 @@ use serde_json::{Value, json};
 use crate::failure::{Failure, Kinded, at_once, read, written};
 use crate::given::never_null;
 use crate::handed::Handed;
+use crate::instant::Instant;
 use crate::secret::{Answer, Secret, whole};
 
 /// A place among the secrets a call is handed.
@@ -91,7 +90,7 @@ struct Minting {
     issuer: Option<String>,
     #[serde(default, deserialize_with = "never_null")]
     audience: Option<String>,
-    now: i64,
+    now: Instant,
 }
 
 /// A token to read.
@@ -106,7 +105,7 @@ struct Reading {
     issuer: Option<String>,
     #[serde(default, deserialize_with = "never_null")]
     audience: Option<String>,
-    now: i64,
+    now: Instant,
     token: Place,
     #[serde(default, deserialize_with = "never_null")]
     written: Option<bool>,
@@ -149,7 +148,7 @@ struct Totping {
     #[serde(default, deserialize_with = "never_null")]
     digits: Option<usize>,
     #[serde(default, deserialize_with = "never_null")]
-    now: Option<i64>,
+    now: Option<Instant>,
     #[serde(default, deserialize_with = "never_null")]
     presented: Option<Place>,
     /// Named here so no other field is taken; read by [`step`].
@@ -158,22 +157,6 @@ struct Totping {
     /// Named here so no other field is taken; read by [`step`].
     #[serde(rename = "after")]
     _after: Option<IgnoredAny>,
-}
-
-/// The instant a host told, as a clock reads it.
-struct Told(Timestamp);
-
-impl Clock for Told {
-    fn now(&self) -> Timestamp {
-        self.0
-    }
-}
-
-/// The instant `milliseconds` since 1970 names.
-fn told(milliseconds: i64) -> Result<Told, Failure> {
-    Timestamp::from_millisecond(milliseconds)
-        .map(Told)
-        .map_err(|_| Failure::new(Failure::REQUEST, "`now` is no moment a time holds"))
 }
 
 impl Kinded for Error {
@@ -205,11 +188,6 @@ fn unkeyed(id: &str, what: &str) -> Failure {
         Failure::REQUEST,
         format_args!("the key {id} is no key that {what}"),
     )
-}
-
-/// `at` in whole seconds since 1970.
-fn seconds(at: Timestamp) -> i64 {
-    at.as_second()
 }
 
 /// Mints the token `request` asks for, its `jti` drawn from `random`.
@@ -245,7 +223,7 @@ pub fn mint(request: &str, random: &[u8], secrets: &[&Secret]) -> Result<Answer,
     if let Some(audience) = &minting.audience {
         asked = asked.audience(audience);
     }
-    let clock = told(minting.now)?;
+    let clock = minting.now;
     let crypto = RustCrypto::new(Handed::new(&[]));
     let minted = at_once(
         signing.mint(&crypto, &Handed::new(random), &clock, &asked),
@@ -255,8 +233,8 @@ pub fn mint(request: &str, random: &[u8], secrets: &[&Secret]) -> Result<Answer,
         &json!({
             "token": { "secret": 0 },
             "hash": minted.hash().to_string(),
-            "issued": seconds(minted.issued()),
-            "expires": seconds(minted.expires()),
+            "issued": Instant::cut_up(minted.issued()),
+            "expires": Instant::cut_up(minted.expires()),
         }),
         vec![Secret::new(minted.token().expose().as_bytes(), None)],
     ))
@@ -295,7 +273,7 @@ pub fn read_token(request: &str, secrets: &[&Secret]) -> Result<String, Failure>
     if let Some(audience) = &reading.audience {
         expect = expect.audience(audience);
     }
-    let clock = told(reading.now)?;
+    let clock = reading.now;
     let token = whole(secrets, reading.token.secret)?;
     let crypto = RustCrypto::verifying();
     let mut claims = at_once(
@@ -308,12 +286,12 @@ pub fn read_token(request: &str, secrets: &[&Secret]) -> Result<String, Failure>
     Ok(written(&json!({
         "key_id": claims.key_id(),
         "purpose": claims.purpose(),
-        "issued": seconds(claims.issued()),
-        "expires": seconds(claims.expires()),
+        "issued": Instant::cut_up(claims.issued()),
+        "expires": Instant::cut_up(claims.expires()),
         "subject": claims.subject(),
         "issuer": claims.issuer(),
         "hash": claims.hash().to_string(),
-        "until": seconds(claims.spend().until()),
+        "until": Instant::cut_up(claims.spend().until()),
     })))
 }
 
@@ -493,10 +471,9 @@ pub fn totp_check(request: &str, secrets: &[&Secret]) -> Result<String, Failure>
     let totping: Totping = read(request)?;
     let after = step(request, "after")?;
     let totp = totp(&totping, secrets)?;
-    let now = totping
+    let clock = totping
         .now
         .ok_or_else(|| Failure::new(Failure::REQUEST, "the request names no `now`"))?;
-    let clock = told(now)?;
     let presented = named(totping.presented.as_ref(), "presented", secrets)?;
     let held = totp
         .check(&clock, presented.expose(), after)

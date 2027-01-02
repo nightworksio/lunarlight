@@ -12,7 +12,7 @@ fn answered(written: &str) -> Value {
 #[test]
 fn a_token_minted_is_read_back_and_its_hash_holds_it() {
     let key = Secret::new(SHARED.as_bytes(), None);
-    let request = r#"{ "signing": { "id": "k1", "jwk": { "secret": 0 } }, "purpose": "invite", "lasts": 60, "subject": "ada", "now": 1800000000500 }"#;
+    let request = r#"{ "signing": { "id": "k1", "jwk": { "secret": 0 } }, "purpose": "invite", "lasts": 60, "subject": "ada", "now": { "milliseconds": 1800000000500 } }"#;
     let answer = mint(request, &[7; 16], &[&key]).unwrap();
     assert_eq!(
         answered(answer.json())["token"],
@@ -20,13 +20,19 @@ fn a_token_minted_is_read_back_and_its_hash_holds_it() {
     );
     assert_eq!(answer.secrets().len(), 1);
     let minted = shown(&answer);
-    assert_eq!(minted["issued"], 1_800_000_000);
-    assert_eq!(minted["expires"], 1_800_000_060);
+    assert_eq!(minted["issued"]["milliseconds"], 1_800_000_000_000_i64);
+    assert_eq!(minted["expires"]["milliseconds"], 1_800_000_060_000_i64);
     let token = Secret::new(minted["token"].as_str().unwrap().as_bytes(), None);
-    let request = r#"{ "keys": [{ "id": "k1", "jwk": { "secret": 0 } }], "purpose": "invite", "now": 1800000001000, "token": { "secret": 1 } }"#;
+    let request = r#"{ "keys": [{ "id": "k1", "jwk": { "secret": 0 } }], "purpose": "invite", "now": { "milliseconds": 1800000001000 }, "token": { "secret": 1 } }"#;
     let claims = answered(&read_token(request, &[&key, &token]).unwrap());
     assert_eq!(claims["subject"], "ada");
     assert_eq!(claims["hash"], minted["hash"]);
+    for at in ["issued", "expires"] {
+        assert_eq!(claims[at], minted[at]);
+    }
+    // Its hash is kept for the leeway past its expiry, a minute.
+    let until = serde_json::json!({ "milliseconds": 1_800_000_120_000_i64 });
+    assert_eq!(claims["until"], until);
     let holds = format!(
         r#"{{ "token": {{ "secret": 0 }}, "written": {} }}"#,
         minted["hash"]
@@ -53,12 +59,12 @@ fn a_kept_hash_is_named_one_way() {
 #[test]
 fn a_token_is_read_by_whom_it_is_for_as_made_by_its_issuer() {
     let key = Secret::new(SHARED.as_bytes(), None);
-    let request = r#"{ "signing": { "id": "k1", "jwk": { "secret": 0 } }, "purpose": "invite", "lasts": 60, "issuer": "id", "audience": "notes", "now": 1800000000000 }"#;
+    let request = r#"{ "signing": { "id": "k1", "jwk": { "secret": 0 } }, "purpose": "invite", "lasts": 60, "issuer": "id", "audience": "notes", "now": { "milliseconds": 1800000000000 } }"#;
     let minted = shown(&mint(request, &[7; 16], &[&key]).unwrap());
     let token = Secret::new(minted["token"].as_str().unwrap().as_bytes(), None);
     let reading = |named: &str| {
         let request = format!(
-            r#"{{ "keys": [{{ "id": "k1", "jwk": {{ "secret": 0 }} }}], "purpose": "invite", {named} "now": 1800000000000, "token": {{ "secret": 1 }} }}"#
+            r#"{{ "keys": [{{ "id": "k1", "jwk": {{ "secret": 0 }} }}], "purpose": "invite", {named} "now": {{ "milliseconds": 1800000000000 }}, "token": {{ "secret": 1 }} }}"#
         );
         read_token(&request, &[&key, &token]).map_err(|failure| failure.kind)
     };
@@ -88,13 +94,13 @@ fn a_random_token_leaves_as_a_handle_beside_its_hash() {
 #[test]
 fn a_key_of_another_kind_or_no_jwk_is_the_callers_mistake() {
     let not = Secret::new(b"not json", None);
-    let request = r#"{ "signing": { "id": "k1", "jwk": { "secret": 0 } }, "purpose": "invite", "lasts": 60, "now": 0 }"#;
+    let request = r#"{ "signing": { "id": "k1", "jwk": { "secret": 0 } }, "purpose": "invite", "lasts": 60, "now": { "milliseconds": 0 } }"#;
     assert_eq!(
         mint(request, &[0; 16], &[&not]).unwrap_err().kind,
         "request"
     );
     assert_eq!(mint(request, &[0; 16], &[]).unwrap_err().kind, "request");
-    let far = r#"{ "signing": { "id": "k1", "jwk": { "secret": 0 } }, "purpose": "invite", "lasts": 60, "now": 9223372036854775807 }"#;
+    let far = r#"{ "signing": { "id": "k1", "jwk": { "secret": 0 } }, "purpose": "invite", "lasts": 60, "now": { "milliseconds": 9223372036854775807 } }"#;
     let key = Secret::new(SHARED.as_bytes(), None);
     assert_eq!(mint(far, &[0; 16], &[&key]).unwrap_err().kind, "request");
     let codes = r#"{ "key": { "secret": 0 }, "purpose": "sign-in", "subject": "ada" }"#;
@@ -139,27 +145,27 @@ const PUBLIC: &str =
 #[test]
 fn a_token_signed_under_the_pem_of_a_private_key_is_read_under_its_public_half() {
     let pem = Secret::new(PEM.as_bytes(), None);
-    let request = r#"{ "signing": { "id": "e1", "pem": { "secret": 0 } }, "purpose": "invite", "lasts": 60, "now": 1800000000000 }"#;
+    let request = r#"{ "signing": { "id": "e1", "pem": { "secret": 0 } }, "purpose": "invite", "lasts": 60, "now": { "milliseconds": 1800000000000 } }"#;
     let minted = shown(&mint(request, &[1; 16], &[&pem]).unwrap());
     let public = Secret::new(PUBLIC.as_bytes(), None);
     let token = Secret::new(minted["token"].as_str().unwrap().as_bytes(), None);
-    let request = r#"{ "keys": [{ "id": "e1", "jwk": { "secret": 0 } }], "purpose": "invite", "now": 1800000000000, "token": { "secret": 1 } }"#;
+    let request = r#"{ "keys": [{ "id": "e1", "jwk": { "secret": 0 } }], "purpose": "invite", "now": { "milliseconds": 1800000000000 }, "token": { "secret": 1 } }"#;
     let claims = answered(&read_token(request, &[&public, &token]).unwrap());
     assert_eq!(claims["key_id"], "e1");
     let not = Secret::new(b"no PEM", None);
-    let signing = r#"{ "signing": { "id": "e1", "pem": { "secret": 0 } }, "purpose": "invite", "lasts": 60, "now": 0 }"#;
+    let signing = r#"{ "signing": { "id": "e1", "pem": { "secret": 0 } }, "purpose": "invite", "lasts": 60, "now": { "milliseconds": 0 } }"#;
     assert_eq!(
         mint(signing, &[1; 16], &[&not]).unwrap_err().kind,
         "request"
     );
-    let nothing = r#"{ "signing": { "id": "e1" }, "purpose": "invite", "lasts": 60, "now": 0 }"#;
+    let nothing = r#"{ "signing": { "id": "e1" }, "purpose": "invite", "lasts": 60, "now": { "milliseconds": 0 } }"#;
     assert_eq!(mint(nothing, &[1; 16], &[]).unwrap_err().kind, "request");
-    let unread = r#"{ "keys": [{ "id": "e1", "pem": { "secret": 0 } }], "purpose": "invite", "now": 0, "token": { "secret": 1 } }"#;
+    let unread = r#"{ "keys": [{ "id": "e1", "pem": { "secret": 0 } }], "purpose": "invite", "now": { "milliseconds": 0 }, "token": { "secret": 1 } }"#;
     assert_eq!(
         read_token(unread, &[&pem, &token]).unwrap_err().kind,
         "request"
     );
-    let public_signs = r#"{ "signing": { "id": "e1", "jwk": { "secret": 0 } }, "purpose": "invite", "lasts": 60, "now": 0 }"#;
+    let public_signs = r#"{ "signing": { "id": "e1", "jwk": { "secret": 0 } }, "purpose": "invite", "lasts": 60, "now": { "milliseconds": 0 } }"#;
     assert_eq!(
         mint(public_signs, &[1; 16], &[&public]).unwrap_err().kind,
         "request"
@@ -172,10 +178,9 @@ fn a_totp_code_holds_at_its_step_once() {
     let request = r#"{ "secret": { "secret": 0 }, "digits": 8, "step": 1 }"#;
     assert_eq!(text(&totp_code(request, &[&secret]).unwrap()), "94287082");
     let code = Secret::new(b"94287082", None);
-    let check =
-        r#"{ "secret": { "secret": 0 }, "digits": 8, "now": 59000, "presented": { "secret": 1 } }"#;
+    let check = r#"{ "secret": { "secret": 0 }, "digits": 8, "now": { "milliseconds": 59000 }, "presented": { "secret": 1 } }"#;
     assert_eq!(answered(&totp_check(check, &[&secret, &code]).unwrap()), 1);
-    let taken = r#"{ "secret": { "secret": 0 }, "digits": 8, "now": 59000, "presented": { "secret": 1 }, "after": 1 }"#;
+    let taken = r#"{ "secret": { "secret": 0 }, "digits": 8, "now": { "milliseconds": 59000 }, "presented": { "secret": 1 }, "after": 1 }"#;
     assert_eq!(
         answered(&totp_check(taken, &[&secret, &code]).unwrap()),
         Value::Null
@@ -188,7 +193,7 @@ fn a_totp_code_holds_at_its_step_once() {
         totp_check(stepless, &[&secret]).unwrap_err().kind,
         "request"
     );
-    let unpresented = r#"{ "secret": { "secret": 0 }, "now": 0 }"#;
+    let unpresented = r#"{ "secret": { "secret": 0 }, "now": { "milliseconds": 0 } }"#;
     assert_eq!(
         totp_check(unpresented, &[&secret]).unwrap_err().kind,
         "request"
@@ -205,7 +210,7 @@ fn a_totp_code_holds_at_its_step_once() {
         "[]",
     ] {
         let odd = format!(
-            r#"{{ "secret": {{ "secret": 0 }}, "digits": 8, "now": 59000, "presented": {{ "secret": 1 }}, "after": {after} }}"#
+            r#"{{ "secret": {{ "secret": 0 }}, "digits": 8, "now": {{ "milliseconds": 59000 }}, "presented": {{ "secret": 1 }}, "after": {after} }}"#
         );
         assert_eq!(
             totp_check(&odd, &[&secret, &code]).unwrap_err().kind,
@@ -219,9 +224,38 @@ fn a_totp_code_holds_at_its_step_once() {
             "{after}"
         );
     }
-    let far = r#"{ "secret": { "secret": 0 }, "now": 9223372036854775807, "presented": { "secret": 1 } }"#;
+    let far = r#"{ "secret": { "secret": 0 }, "now": { "milliseconds": 9223372036854775807 }, "presented": { "secret": 1 } }"#;
     assert_eq!(
         totp_check(far, &[&secret, &code]).unwrap_err().kind,
         "request"
     );
+}
+
+#[test]
+fn a_token_and_a_code_are_held_to_instants_and_to_no_bare_count() {
+    let key = Secret::new(SHARED.as_bytes(), None);
+    let minting = |now: &Value| {
+        let request = serde_json::json!({
+            "signing": { "id": "k1", "jwk": { "secret": 0 } },
+            "purpose": "invite", "lasts": 60, "now": now,
+        });
+        mint(&request.to_string(), &[7; 16], &[&key])
+    };
+    crate::testing::instants_alone(minting);
+    let reading = |now: &Value| {
+        let request = serde_json::json!({
+            "keys": [{ "id": "k1", "jwk": { "secret": 0 } }],
+            "purpose": "invite", "now": now, "token": { "secret": 0 },
+        });
+        read_token(&request.to_string(), &[&key])
+    };
+    crate::testing::instants_alone(reading);
+    let (secret, code) = (Secret::new(b"GEZDGNBV", None), Secret::new(b"000000", None));
+    let checking = |now: &Value| {
+        let request = serde_json::json!({
+            "secret": { "secret": 0 }, "now": now, "presented": { "secret": 1 },
+        });
+        totp_check(&request.to_string(), &[&secret, &code])
+    };
+    crate::testing::instants_alone(checking);
 }

@@ -1,10 +1,9 @@
 //! `vectors/token/`, through the surface's `token` module: every key, token
 //! and code handed as a secret beside the request, as a binding hands
-//! them, and every instant crossing as its milliseconds or seconds.
+//! them.
 
 #![cfg(feature = "token")]
 
-use jiff::Timestamp;
 use lunarlight_testkit::vectors::{self, Vector};
 use lunarlight_token::Totp;
 use serde_json::{Value, json};
@@ -14,6 +13,7 @@ use crate::surface::secret::Secret;
 use crate::surface::token::{
     code_holds, code_kept, code_mint, hash, mint, random, read_token, totp_check, totp_code,
 };
+use crate::time;
 
 /// The directory of the vectors, read whole when the test runs.
 const VECTORS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/token");
@@ -59,22 +59,6 @@ fn shown(json: &str, secrets: &[Secret]) -> Value {
         }
     }
     answer
-}
-
-/// The milliseconds of an instant a vector writes in RFC 3339.
-fn milliseconds(value: &Value) -> i64 {
-    value
-        .as_str()
-        .unwrap()
-        .parse::<Timestamp>()
-        .unwrap()
-        .as_millisecond()
-}
-
-/// An instant of whole seconds as a vector writes it: to the second, in UTC.
-fn instant(value: &Value) -> Value {
-    let at = Timestamp::from_second(value.as_i64().unwrap()).unwrap();
-    json!(at.strftime("%Y-%m-%dT%H:%M:%SZ").to_string())
 }
 
 fn unhexed(value: &Value) -> Vec<u8> {
@@ -124,7 +108,7 @@ fn totp(case: &str, input: &Value, lent: &mut Lent) -> Result<Value, Failure> {
     if case.starts_with("totp/check/") {
         let mut request = json!({
             "secret": lent.lend(input["secret"].as_str().unwrap()),
-            "now": milliseconds(&input["now"]),
+            "now": time::json(time::instant(&input["now"])),
             "presented": lent.lend(input["presented"].as_str().unwrap()),
         });
         for optional in ["digits", "after"] {
@@ -166,20 +150,15 @@ fn answer(case: &str, input: &Value) -> Value {
                 "signing": lent.key(&input["signing"]),
                 "purpose": input["purpose"],
                 "lasts": input["lasts"],
-                "now": milliseconds(&input["now"]),
+                "now": time::json(time::instant(&input["now"])),
             });
             for optional in ["subject", "issuer", "audience"] {
                 if let Some(given) = input.get(optional) {
                     request[optional] = given.clone();
                 }
             }
-            mint(&request.to_string(), &unhexed(&input["nonce"]), &lent.all()).map(|answer| {
-                let mut minted = shown(answer.json(), answer.secrets());
-                for at in ["issued", "expires"] {
-                    minted[at] = instant(&minted[at]);
-                }
-                minted
-            })
+            mint(&request.to_string(), &unhexed(&input["nonce"]), &lent.all())
+                .map(|answer| time::told(shown(answer.json(), answer.secrets())))
         }
         "read" | "once" => {
             let keys: Vec<Value> = input["keys"]
@@ -191,7 +170,7 @@ fn answer(case: &str, input: &Value) -> Value {
             let mut request = json!({
                 "keys": keys,
                 "purpose": input["purpose"],
-                "now": milliseconds(&input["now"]),
+                "now": time::json(time::instant(&input["now"])),
                 "token": lent.lend(input["token"].as_str().unwrap()),
             });
             for optional in ["leeway", "issuer", "audience", "written"] {
@@ -199,13 +178,8 @@ fn answer(case: &str, input: &Value) -> Value {
                     request[optional] = given.clone();
                 }
             }
-            read_token(&request.to_string(), &lent.all()).map(|written| {
-                let mut claims: Value = serde_json::from_str(&written).unwrap();
-                for at in ["issued", "expires", "until"] {
-                    claims[at] = instant(&claims[at]);
-                }
-                claims
-            })
+            read_token(&request.to_string(), &lent.all())
+                .map(|written| time::told(serde_json::from_str(&written).unwrap()))
         }
         "hash" => {
             let mut request = json!({ "token": lent.lend(input["token"].as_str().unwrap()) });
