@@ -242,14 +242,14 @@ const placed = (address) => {
 };
 
 // How a connection may be secured: not at all, from its first byte, or in place.
-const TRANSPORTS = ["off", "on", "starttls"];
+const TRANSPORTS = new Set(["off", "on", "starttls"]);
 
 // A `connect` that reaches the addresses `reaches` allows.
 const opener =
   (reaches) =>
   (address, { secureTransport = "off", allowHalfOpen = false } = {}) => {
     const place = placed(address);
-    if (!TRANSPORTS.includes(secureTransport)) throw new TypeError("a connection is off, on or starttls");
+    if (!TRANSPORTS.has(secureTransport)) throw new TypeError("a connection is off, on or starttls");
     const opening = async (signal) => {
       const socket = await connected(place, { reaches, signal, allowHalfOpen });
       return secureTransport === "on" ? secured(socket, place.hostname, signal) : socket;
@@ -258,11 +258,11 @@ const opener =
   };
 
 // The statuses `fetch` follows, and how many redirects it does at most.
-const REDIRECTS = [301, 302, 303, 307, 308];
+const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 const MOST_REDIRECTS = 20;
 
 // The statuses whose answer has no body.
-const BODILESS = [204, 205, 304];
+const BODILESS = new Set([204, 205, 304]);
 
 // What is a connection's own, and never the caller's to say.
 const OF_THE_CONNECTION = ["connection", "content-length", "expect", "host", "keep-alive", "te", "trailer", "transfer-encoding", "upgrade"];
@@ -317,11 +317,34 @@ const sent = async ({ url, method, headers, body, signal }, reaches) => {
 
 // The `Response` of `answer`, to a request for `url`.
 const responded = ({ status, statusText, headers, incoming }, url, method, redirected) => {
-  const bodied = method !== "HEAD" && !BODILESS.includes(status);
+  const bodied = method !== "HEAD" && !BODILESS.has(status);
   // Its connection ends with it, whether or not the server ends it.
   if (!bodied) incoming.destroy();
   const response = new Response(bodied ? Readable.toWeb(decoded(incoming)) : null, { status, statusText, headers });
   return Object.defineProperties(response, { url: { value: url.href }, redirected: { value: redirected } });
+};
+
+// Why a `fetch` that reaches nowhere failed.
+const failed = (why, cause) => new TypeError(`fetch failed: ${why}`, { cause });
+
+// Refuses `url` where Fetch asks no server for it.
+const fetchable = (url) => {
+  if (!["http:", "https:"].includes(url.protocol)) throw failed("its URL is not one of HTTP");
+  if (url.username || url.password) throw failed("its URL names a user");
+};
+
+// Turns what is `asked` into what is asked at `next`, to which an answer of `status` led:
+// what is for the one origin is not told to another, and a form that was posted is not
+// posted again, as Fetch has it.
+const redirected = (asked, status, next) => {
+  if (next.origin !== asked.url.origin) for (const name of OF_THE_ORIGIN) asked.headers.delete(name);
+  const posted = asked.method === "POST" && [301, 302].includes(status);
+  if (posted || (status === 303 && !["GET", "HEAD"].includes(asked.method))) {
+    asked.method = "GET";
+    asked.body = undefined;
+    for (const name of ["content-encoding", "content-language", "content-location", "content-type"]) asked.headers.delete(name);
+  }
+  asked.url = next;
 };
 
 // A `fetch` that reaches the addresses `reaches` allows, at each redirect it follows.
@@ -340,11 +363,9 @@ const fetcher = (reaches) => async (input, init) => {
     body: request.body ? new Uint8Array(await request.arrayBuffer()) : undefined,
     signal,
   };
-  const failed = (why, cause) => new TypeError(`fetch failed: ${why}`, { cause });
   for (let followed = 0; ; followed += 1) {
     asked.url.hash = "";
-    if (!["http:", "https:"].includes(asked.url.protocol)) throw failed("its URL is not one of HTTP");
-    if (asked.url.username || asked.url.password) throw failed("its URL names a user");
+    fetchable(asked.url);
     let answer;
     try {
       answer = await sent(asked, reaches);
@@ -352,21 +373,14 @@ const fetcher = (reaches) => async (input, init) => {
       signal.throwIfAborted();
       throw failed(error.message, error);
     }
-    const location = REDIRECTS.includes(answer.status) ? answer.headers.get("location") : null;
+    const location = REDIRECTS.has(answer.status) ? answer.headers.get("location") : null;
     if (location === null || redirect === "manual") return responded(answer, asked.url, asked.method, followed > 0);
     answer.incoming.destroy();
     if (redirect === "error") throw failed("it was answered with a redirect");
     if (followed === MOST_REDIRECTS) throw failed("it was redirected too often");
     const next = URL.parse(location, asked.url.href);
     if (next === null) throw failed("it was redirected to no URL");
-    if (next.origin !== asked.url.origin) for (const name of OF_THE_ORIGIN) asked.headers.delete(name);
-    const posted = asked.method === "POST" && [301, 302].includes(answer.status);
-    if (posted || (answer.status === 303 && !["GET", "HEAD"].includes(asked.method))) {
-      asked.method = "GET";
-      asked.body = undefined;
-      for (const name of ["content-encoding", "content-language", "content-location", "content-type"]) asked.headers.delete(name);
-    }
-    asked.url = next;
+    redirected(asked, answer.status, next);
   }
 };
 

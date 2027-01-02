@@ -48,7 +48,7 @@ const unwaiting = () => {
 // answered all the same, as what it did is done. One that work left after the answer
 // wakes is kept within `waitUntil`. A `wake` that throws as it is called leaves the job
 // to the application's host, which waits for its instant itself.
-const handed = async (given = {}, event, unwaited) => {
+const handed = async (event, unwaited, given = {}) => {
   const keeping = [];
   const waiting = given.waitUntil ? { ...given } : { ...given, waitUntil: logged, unwaited };
   const wake = (job, at) => {
@@ -70,10 +70,10 @@ export const host = (app, ports) => {
   return {
     // The answer to `request`, a `Request` of Fetch. Work of it that is to go on where
     // its client hangs up is handed to `waitUntil` before it begins, and no other.
-    fetch: (request, given) => handed(given, (given) => moth.fetch(request, given), unwaited),
+    fetch: (request, given) => handed((given) => moth.fetch(request, given), unwaited, given),
     // The job `job` run for the instant `at`, in milliseconds since the epoch, or
     // for now.
-    run: (job, at, given) => handed(given, (given) => moth.run(job, at, given)),
+    run: (job, at, given) => handed((given) => moth.run(job, at, given), undefined, given),
     // Each job, `{ name, every }`, `every` its period in milliseconds where it
     // has one.
     jobs: () => moth.jobs(),

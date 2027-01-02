@@ -182,7 +182,10 @@ export const object = (DurableObject, app, portsOf) =>
       });
       // What the run wakes, and, once that is kept, what work it left wakes after it.
       let woken = [];
-      const given = this.#given((job, at) => (woken ? void woken.push([job, at]) : this.wake(job, at)));
+      const given = this.#given((job, at) => {
+        if (!woken) return this.wake(job, at);
+        woken.push([job, at]);
+      });
       const failure = await this.#served.run(wake.job, wake.at, given).then(
         () => undefined,
         (error) => ({ error }),
