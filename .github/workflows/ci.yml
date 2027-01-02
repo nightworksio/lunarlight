@@ -645,9 +645,12 @@ jobs:
           package-manager-cache: false
       - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
       - run: .github/scripts/wasm.sh
-      - run: .github/scripts/hosted.sh node --install
-      - run: .github/scripts/page.sh --install
-      - run: .github/scripts/built.sh
+      - if: ${{ !cancelled() && (env.KEEP_GOING == 'true' || success()) }}
+        run: .github/scripts/hosted.sh node --install
+      - if: ${{ !cancelled() && (env.KEEP_GOING == 'true' || success()) }}
+        run: .github/scripts/page.sh --install
+      - if: ${{ !cancelled() && (env.KEEP_GOING == 'true' || success()) }}
+        run: .github/scripts/built.sh
       - *save
 
   # The packages an application installs whole, each the module of one

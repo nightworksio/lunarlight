@@ -91,8 +91,8 @@ class Workflows(unittest.TestCase):
         # The layout job builds no crate: it makes the fixture of the one its suite names.
         self.assertEqual(affected.CRATES["codegen-layout"], {"lunarlight-codegen"})
         self.assertIn("      - run: python3 .github/scripts/codegen_layout.py --check\n", jobs("ci")["codegen-layout"])
-        self.assertIn("      - run: .github/scripts/page.sh --install\n", jobs("ci")["wasm"])
-        self.assertIn("      - run: .github/scripts/built.sh\n", jobs("ci")["wasm"])
+        self.assertIn("        run: .github/scripts/page.sh --install\n", jobs("ci")["wasm"])
+        self.assertIn("        run: .github/scripts/built.sh\n", jobs("ci")["wasm"])
         page = (HERE / "page.sh").read_text() + (HERE / "built.sh").read_text()
         self.assertEqual(set(re.findall(PACKAGE, page)) | affected.hosted("node"),
                          affected.CRATES["wasm"])
