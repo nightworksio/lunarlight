@@ -218,7 +218,10 @@ try {
     // One that cannot be built answers alone, and is built again at its next event.
     const halted = { ...ports, vars: {} };
     const halting = host(app, halted);
+    const building = log.length;
     const unbuilt = await halting.fetch(new Request("http://localhost/region"), {});
+    const unsaid = log.slice(building);
+    check(`the host says the application could not be built: ${unsaid}`, unsaid.includes("lunarlight-moth-fetch: the application could not be built"));
     halted.vars = { REGION: "sa-east" };
     const rebuilt = await regionOf(halting);
     check(`an application that could not be built: ${unbuilt.status} ${rebuilt}`, unbuilt.status === 503 && rebuilt === "sa-east");
