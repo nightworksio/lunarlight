@@ -57,7 +57,7 @@ use lunarlight_json::{Pointer, Step};
 use lunarlight_schema::Failure;
 use serde_json::{Map, Value};
 
-use crate::error::{Error, Kind};
+use crate::error::{InferError, Kind};
 
 /// The name a schema is sent under where the caller gives none.
 pub const DEFAULT_NAME: &str = "answer";
@@ -158,14 +158,14 @@ impl Schema {
     /// }))?;
     /// assert!(schema.check(&json!({ "priority": "low" })).is_ok());
     /// assert_eq!(schema.check(&json!({ "priority": "soon" })).unwrap_err().at(), Some("/priority"));
-    /// # Ok::<(), lunarlight_llm::Error>(())
+    /// # Ok::<(), lunarlight_llm::InferError>(())
     /// ```
     ///
     /// # Errors
     ///
     /// [`Kind::BadSchema`] where it is outside the subset, naming the place
     /// of the schema that is and the keyword there.
-    pub fn new(value: Value) -> Result<Self, Error> {
+    pub fn new(value: Value) -> Result<Self, InferError> {
         Walk::over(&value)?;
         let written = value.to_string();
         // The subset holds no number and no key twice, and a schema within
@@ -197,13 +197,13 @@ impl Schema {
     ///
     /// [`Kind::BadName`] where it is not 1 to [`MOST_NAME`] ASCII letters,
     /// digits, `_` and `-`.
-    pub fn named(self, name: &str) -> Result<Self, Error> {
+    pub fn named(self, name: &str) -> Result<Self, InferError> {
         let fits = (1..=MOST_NAME).contains(&name.len())
             && name
                 .bytes()
                 .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-');
         if !fits {
-            return Err(Error::new(Kind::BadName));
+            return Err(InferError::new(Kind::BadName));
         }
         Ok(Self {
             name: name.to_owned(),
@@ -242,14 +242,14 @@ impl Schema {
     /// arrays, never of a key the answer wrote: a property the schema does
     /// not name is refused at the object that holds it. [`Kind::TooCostly`]
     /// where the check takes more than [`STEPS`].
-    pub fn check(&self, answer: &Value) -> Result<(), Error> {
+    pub fn check(&self, answer: &Value) -> Result<(), InferError> {
         self.check_within(answer, STEPS)
     }
 
     /// Whether `answer` meets the schema, checked in at most `steps`: by
     /// what was read when the schema was made, or, for a check held to
     /// other work, by the schema read again within it.
-    pub(crate) fn check_within(&self, answer: &Value, steps: usize) -> Result<(), Error> {
+    pub(crate) fn check_within(&self, answer: &Value, steps: usize) -> Result<(), InferError> {
         let text = answer.to_string();
         let other;
         let checker = if steps == STEPS {
@@ -264,16 +264,16 @@ impl Schema {
             Ok(Some(failure)) => Err(self.missed(&text, &failure)),
             // The answer is JSON, and the schema is within the subset, so a
             // check stops short only for the work it was given.
-            Err(_) => Err(Error::new(Kind::TooCostly)),
+            Err(_) => Err(InferError::new(Kind::TooCostly)),
         }
     }
 
     /// Where `text`, an answer written out, is off the schema as `failure`
     /// says: the place in the answer, made of the schema's property names
     /// and the indexes of arrays, and the keyword it does not meet.
-    fn missed(&self, text: &str, failure: &Failure) -> Error {
+    fn missed(&self, text: &str, failure: &Failure) -> InferError {
         let off = |at: Pointer, keyword: &str| {
-            Error::new(Kind::OffSchema).placed(at.to_string(), keyword)
+            InferError::new(Kind::OffSchema).placed(at.to_string(), keyword)
         };
         let limits = lunarlight_json::Limits::default()
             .bytes(text.len())
@@ -297,8 +297,8 @@ impl Schema {
         &self,
         node: &lunarlight_json::Node<'_>,
         failure: &Failure,
-        off: impl Fn(Pointer, &str) -> Error,
-    ) -> Error {
+        off: impl Fn(Pointer, &str) -> InferError,
+    ) -> InferError {
         match failure.keyword() {
             // `additionalProperties: false` is the schema no value meets,
             // applied to each member the schema does not name. That member
@@ -355,8 +355,8 @@ fn checker(
 }
 
 /// A schema refused at `at` for its `keyword`.
-fn refused(at: &Pointer, keyword: &str) -> Error {
-    Error::new(Kind::BadSchema).placed(at.to_string(), keyword)
+fn refused(at: &Pointer, keyword: &str) -> InferError {
+    InferError::new(Kind::BadSchema).placed(at.to_string(), keyword)
 }
 
 /// What a schema's `type` says: the type, and whether `null` is allowed
@@ -448,7 +448,7 @@ struct Walk<'s> {
 
 impl<'s> Walk<'s> {
     /// Walks `schema` whole, the root's rules first.
-    fn over(schema: &'s Value) -> Result<(), Error> {
+    fn over(schema: &'s Value) -> Result<(), InferError> {
         let root = Pointer::root();
         let Value::Object(map) = schema else {
             return Err(refused(&root, "type"));
@@ -481,7 +481,7 @@ impl<'s> Walk<'s> {
     /// Walks the schema `$defs` names `name`, once, first reached below
     /// `outer`, and gives its height. Its height is its own, wherever it is
     /// reached; the walk below `outer` bounds how deep the walk itself goes.
-    fn def(&mut self, name: &'s str, def: &'s Value, outer: Height) -> Result<Height, Error> {
+    fn def(&mut self, name: &'s str, def: &'s Value, outer: Height) -> Result<Height, InferError> {
         let at = Pointer::root().child("$defs").child(name);
         if name.contains(['/', '~']) {
             return Err(refused(&at, "$defs"));
@@ -495,7 +495,12 @@ impl<'s> Walk<'s> {
 
     /// Walks `schema`, written at `at` below `outer`, the schemas and the
     /// objects it is within, and gives its height.
-    fn node(&mut self, schema: &'s Value, at: &Pointer, outer: Height) -> Result<Height, Error> {
+    fn node(
+        &mut self,
+        schema: &'s Value,
+        at: &Pointer,
+        outer: Height,
+    ) -> Result<Height, InferError> {
         let Value::Object(map) = schema else {
             return Err(refused(at, "type"));
         };
@@ -529,7 +534,7 @@ impl<'s> Walk<'s> {
 
     /// The keywords of `map` beside its form that no schema of that form
     /// may have.
-    fn only(map: &Map<String, Value>, at: &Pointer, allowed: &[&str]) -> Result<(), Error> {
+    fn only(map: &Map<String, Value>, at: &Pointer, allowed: &[&str]) -> Result<(), InferError> {
         let structural = [
             "properties",
             "required",
@@ -552,7 +557,7 @@ impl<'s> Walk<'s> {
         map: &'s Map<String, Value>,
         at: &Pointer,
         outer: Height,
-    ) -> Result<Height, Error> {
+    ) -> Result<Height, InferError> {
         Self::only(map, at, &[])?;
         // The name is read as the checker reads a fragment, its
         // percent-escapes decoded, so both follow a reference to one schema.
@@ -587,7 +592,7 @@ impl<'s> Walk<'s> {
         map: &'s Map<String, Value>,
         at: &Pointer,
         outer: Height,
-    ) -> Result<Height, Error> {
+    ) -> Result<Height, InferError> {
         Self::only(map, at, &[])?;
         let members = match map.get("anyOf") {
             Some(Value::Array(members)) if !members.is_empty() => members,
@@ -615,7 +620,7 @@ impl<'s> Walk<'s> {
     }
 
     /// Counts one union, refused past [`MOST_UNIONS`].
-    fn count_union(&mut self, at: &Pointer, keyword: &str) -> Result<(), Error> {
+    fn count_union(&mut self, at: &Pointer, keyword: &str) -> Result<(), InferError> {
         self.unions = self.unions.saturating_add(1);
         if self.unions > MOST_UNIONS {
             return Err(refused(at, keyword));
@@ -629,7 +634,7 @@ impl<'s> Walk<'s> {
         map: &'s Map<String, Value>,
         at: &Pointer,
         outer: Height,
-    ) -> Result<Height, Error> {
+    ) -> Result<Height, InferError> {
         let Some(typed) = map.get("type").and_then(typed) else {
             return Err(refused(at, "type"));
         };
@@ -662,7 +667,7 @@ impl<'s> Walk<'s> {
     }
 
     /// An `enum`: different strings, and `null` where the type allows it.
-    fn listed(&mut self, listed: &Value, nullable: bool, at: &Pointer) -> Result<(), Error> {
+    fn listed(&mut self, listed: &Value, nullable: bool, at: &Pointer) -> Result<(), InferError> {
         let Value::Array(values) = listed else {
             return Err(refused(at, "enum"));
         };
@@ -692,7 +697,7 @@ impl<'s> Walk<'s> {
         map: &'s Map<String, Value>,
         at: &Pointer,
         outer: Height,
-    ) -> Result<Height, Error> {
+    ) -> Result<Height, InferError> {
         Self::only(map, at, &["properties", "required", "additionalProperties"])?;
         // The object past the bound is refused itself, on the way down; a
         // reference's height is checked where it is used.

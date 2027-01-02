@@ -19,7 +19,7 @@ use serde_json::{Map, Value, json};
 use crate::answer::{Said, Usage};
 use crate::api::{Api, ChatFormat, Limits};
 use crate::ask::{Ask, Part, Role};
-use crate::error::{Error, Kind};
+use crate::error::{InferError, Kind};
 use crate::write::{KeyIn, data_url, post, shape, total};
 
 /// The request asking `ask` of a chat-completions server.
@@ -135,7 +135,11 @@ struct Counted {
 /// success, quoting it; [`Kind::Refused`] where the model declined,
 /// quoting it, or a content filter stopped it; [`Kind::CutOff`] at the
 /// most tokens.
-pub(crate) fn said(envelope: Value, format: ChatFormat, limits: &Limits) -> Result<Said, Error> {
+pub(crate) fn said(
+    envelope: Value,
+    format: ChatFormat,
+    limits: &Limits,
+) -> Result<Said, InferError> {
     let completion: Completion = shape(envelope)?;
     let mut said = Said {
         text: None,
@@ -151,7 +155,7 @@ pub(crate) fn said(envelope: Value, format: ChatFormat, limits: &Limits) -> Resu
         .and_then(|choices| choices.into_iter().next())
     else {
         let Some(error) = completion.error else {
-            return Err(Error::new(Kind::Malformed));
+            return Err(InferError::new(Kind::Malformed));
         };
         let message = error.get("message").and_then(Value::as_str);
         return Err(said.refusal(Kind::ServerError, message, limits));

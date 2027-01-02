@@ -35,7 +35,7 @@
 //!     "https://api.anthropic.com/v1/messages"
 //! );
 //! // `lunarlight_http::run(call, &client).await?.value()` is the answer.
-//! # Ok::<(), lunarlight_llm::Error>(())
+//! # Ok::<(), lunarlight_llm::InferError>(())
 //! ```
 //!
 //! A model a host runs beside its caller, Workers AI's through a Worker's
@@ -69,7 +69,7 @@
 //!   to find in an image, which [`Api::decide`] asks of `TypeSafe`'s System
 //!   One API and whose [`Decision`] holds a [`Judgement`] of each, with
 //!   the probability of every option.
-//! - [`Error`], whose [`Kind`] tells a refused key, a rate limit with the
+//! - [`InferError`], whose [`Kind`] tells a refused key, a rate limit with the
 //!   wait the provider asked for, a spent budget, an overloaded provider, a
 //!   prompt longer than the model's context, a refusal by the model or its
 //!   safety layer, an answer cut off, an answer that is not JSON or does
@@ -101,7 +101,7 @@
 //! `lunarlight_aws`, for the service [`BEDROCK_SERVICE`]; this crate reads
 //! no clock and holds no AWS keys.
 //!
-//! With the `problem` feature, which is off by default, an [`Error`]
+//! With the `problem` feature, which is off by default, an [`InferError`]
 //! explains itself as a `lunarlight_problem::Problem`.
 //!
 //! The answers are shared with any other implementation in `vectors/llm/`.
@@ -147,7 +147,7 @@ pub use api::{
 pub use ask::{Ask, Image, ImageType, MOST_MODEL, MOST_TEMPERATURE, Message, Part, Role};
 pub use bound::{DynInfer, Infer};
 pub use call::Call;
-pub use error::{Error, Kind};
+pub use error::{InferError, Kind};
 pub use infer::Inference;
 pub use questions::{
     MOST_LEVELS, MOST_OPTIONS, MOST_REFERENCE, MOST_REFERENCES, MOST_STATE_DEPTH, Question,

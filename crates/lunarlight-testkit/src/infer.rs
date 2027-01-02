@@ -1,7 +1,7 @@
 //! A host that runs models beside its caller, answering what a test
 //! scripted.
 
-use lunarlight_llm::{Answer, Error, Infer, Inference, Kind, Usage};
+use lunarlight_llm::{Answer, Infer, InferError, Inference, Kind, Usage};
 
 use crate::awaited::awaited;
 use crate::script::{Script, ScriptError};
@@ -24,12 +24,12 @@ use crate::script::{Script, ScriptError};
 /// [`finish`](Self::finish), which fails on it.
 ///
 /// ```
-/// use lunarlight_llm::{Error, Kind};
+/// use lunarlight_llm::{InferError, Kind};
 /// use lunarlight_testkit::ScriptedInfer;
 ///
 /// let host = ScriptedInfer::default()
 ///     .answering("@cf/meta/llama-3.1-8b-instruct", r#"{"response":{"priority":"high"}}"#)
-///     .failing("llama2-chat", Error::new(Kind::Overloaded));
+///     .failing("llama2-chat", InferError::new(Kind::Overloaded));
 /// // What is tested is handed `&host` here, and asks once.
 /// # assert!(host.finish().is_err());
 /// ```
@@ -51,7 +51,7 @@ enum Reply {
     /// Throws these words.
     Threw(String),
     /// Fails with this error, as it is.
-    Failed(Error),
+    Failed(InferError),
 }
 
 impl ScriptedInfer {
@@ -79,7 +79,7 @@ impl ScriptedInfer {
 
     /// The same host, failing an inference of `model` with `error` as it is.
     #[must_use]
-    pub fn failing(self, model: &str, error: Error) -> Self {
+    pub fn failing(self, model: &str, error: InferError) -> Self {
         self.with(model, Reply::Failed(error))
     }
 
@@ -108,12 +108,12 @@ impl ScriptedInfer {
     }
 
     /// The answer to `inference`.
-    fn answer(&self, inference: &Inference) -> Result<Answer, Error> {
+    fn answer(&self, inference: &Inference) -> Result<Answer, InferError> {
         let model = inference.model();
         let is = |one: &Exchange| one.model == model;
         let Some(Exchange { reply, .. }) = self.0.take(model.to_owned(), inference.clone(), is)
         else {
-            return Err(Error::new(Kind::Unsupported));
+            return Err(InferError::new(Kind::Unsupported));
         };
         match reply {
             Reply::Handed(answered, None) => inference.read(&answered),
@@ -125,7 +125,7 @@ impl ScriptedInfer {
 }
 
 impl Infer for ScriptedInfer {
-    async fn infer(&self, inference: &Inference) -> Result<Answer, Error> {
+    async fn infer(&self, inference: &Inference) -> Result<Answer, InferError> {
         awaited(|| self.answer(inference)).await
     }
 }
@@ -150,7 +150,7 @@ mod tests {
         api.infer(&ask).unwrap()
     }
 
-    fn asked(host: &impl Infer, inference: &Inference) -> Result<Answer, Error> {
+    fn asked(host: &impl Infer, inference: &Inference) -> Result<Answer, InferError> {
         answered(host.infer(inference)).unwrap()
     }
 
@@ -188,7 +188,7 @@ mod tests {
     #[test]
     fn what_a_binding_throws_is_told_by_its_kind_and_an_error_is_handed_on_whole() {
         let workers = inference(&Api::workers_ai(), "m");
-        let error = Error::new(Kind::RateLimited);
+        let error = InferError::new(Kind::RateLimited);
         let host = ScriptedInfer::default()
             .throwing("m", "AiError: 3040: Capacity temporarily exceeded")
             .failing("m", error.clone());

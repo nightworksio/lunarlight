@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use crate::api::Api;
 use crate::ask::Image;
-use crate::error::{Error, Kind};
+use crate::error::{InferError, Kind};
 
 /// How a provider takes its key where the caller names no header.
 pub(crate) enum KeyIn {
@@ -65,8 +65,8 @@ pub(crate) fn data_url(image: &Image) -> String {
 /// # Errors
 ///
 /// [`Kind::Malformed`] where it is not.
-pub(crate) fn shape<T: DeserializeOwned>(envelope: Value) -> Result<T, Error> {
-    lunarlight_json::strict::from_value(envelope).map_err(|_| Error::new(Kind::Malformed))
+pub(crate) fn shape<T: DeserializeOwned>(envelope: Value) -> Result<T, InferError> {
+    lunarlight_json::strict::from_value(envelope).map_err(|_| InferError::new(Kind::Malformed))
 }
 
 /// The sum of the counts, which no provider's count reaches the end of.

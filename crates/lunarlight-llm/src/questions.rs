@@ -17,7 +17,7 @@ use std::fmt;
 use serde_json::Value;
 
 use crate::ask::{Image, ImageType, named};
-use crate::error::{Error, Kind};
+use crate::error::{InferError, Kind};
 
 /// The most options a choice offers: `TypeSafe` takes no more.
 pub const MOST_OPTIONS: usize = 255;
@@ -352,15 +352,15 @@ impl Questions {
     /// empty, blank, longer than [`MOST_REFERENCE`], given twice, or found
     /// in no text, or the references together are longer than
     /// [`MOST_REFERENCES`].
-    pub(crate) fn checked(&self) -> Result<(), Error> {
+    pub(crate) fn checked(&self) -> Result<(), InferError> {
         named(&self.model)?;
-        let bad = || Error::new(Kind::BadQuestions);
+        let bad = || InferError::new(Kind::BadQuestions);
         if self
             .assets
             .iter()
             .any(|(_, image)| !matches!(image.kind(), ImageType::Png | ImageType::Jpeg))
         {
-            return Err(Error::new(Kind::Unsupported));
+            return Err(InferError::new(Kind::Unsupported));
         }
         let ids: BTreeSet<&str> = self.asked.iter().map(|(id, _)| id.as_str()).collect();
         if ids.is_empty() || ids.len() != self.asked.len() || ids.contains("") {

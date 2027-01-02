@@ -4,7 +4,7 @@
 use lunarlight_http::{Base, Credential, Plain};
 use lunarlight_secret::Secret;
 
-use crate::error::{Error, Kind};
+use crate::error::{InferError, Kind};
 use crate::schema::STEPS;
 
 /// Anthropic's API. Anthropic's models on Microsoft Foundry and on Claude
@@ -352,8 +352,8 @@ pub struct Api {
 
 impl Api {
     /// The API of `provider` at `base`, checked as `plain` allows.
-    fn new(provider: Provider, base: &str, plain: Plain) -> Result<Self, Error> {
-        let base = Base::new(base, plain).map_err(|_| Error::new(Kind::BadUrl))?;
+    fn new(provider: Provider, base: &str, plain: Plain) -> Result<Self, InferError> {
+        let base = Base::new(base, plain).map_err(|_| InferError::new(Kind::BadUrl))?;
         Ok(Self {
             provider,
             base: base.as_str().trim_end_matches('/').to_owned(),
@@ -448,7 +448,7 @@ impl Api {
     /// # Errors
     ///
     /// [`Kind::BadUrl`] where `base` is no such URL.
-    pub fn chat(base: &str) -> Result<Self, Error> {
+    pub fn chat(base: &str) -> Result<Self, InferError> {
         Self::new(Provider::Chat, base, Plain::Loopback)
     }
 
@@ -461,7 +461,7 @@ impl Api {
     /// # Errors
     ///
     /// [`Kind::BadUrl`] where `base` is no URL of a host.
-    pub fn chat_allowing_http(base: &str) -> Result<Self, Error> {
+    pub fn chat_allowing_http(base: &str) -> Result<Self, InferError> {
         Self::new(Provider::Chat, base, Plain::Allowed)
     }
 
@@ -479,7 +479,7 @@ impl Api {
     /// # Errors
     ///
     /// [`Kind::BadUrl`] where `base` is not an `https` URL.
-    pub fn bedrock(base: &str) -> Result<Self, Error> {
+    pub fn bedrock(base: &str) -> Result<Self, InferError> {
         Self::new(Provider::Bedrock, base, Plain::Refused)
     }
 
@@ -492,7 +492,7 @@ impl Api {
     /// # Errors
     ///
     /// [`Kind::BadUrl`] where `base` is no URL of a host.
-    pub fn bedrock_allowing_http(base: &str) -> Result<Self, Error> {
+    pub fn bedrock_allowing_http(base: &str) -> Result<Self, InferError> {
         Self::new(Provider::Bedrock, base, Plain::Allowed)
     }
 
@@ -504,7 +504,7 @@ impl Api {
     ///
     /// [`Kind::BadUrl`] where `base` is no such URL, and
     /// [`Kind::Unsupported`] for a model a host runs, which has no URL.
-    pub fn at(self, base: &str) -> Result<Self, Error> {
+    pub fn at(self, base: &str) -> Result<Self, InferError> {
         self.reached()?;
         let moved = Self::new(self.provider, base, self.plain)?;
         Ok(Self {
@@ -521,7 +521,7 @@ impl Api {
     ///
     /// [`Kind::BadUrl`] where `base` is no URL of a host, and
     /// [`Kind::Unsupported`] for a model a host runs, which has no URL.
-    pub fn at_allowing_http(self, base: &str) -> Result<Self, Error> {
+    pub fn at_allowing_http(self, base: &str) -> Result<Self, InferError> {
         self.reached()?;
         let moved = Self::new(self.provider, base, Plain::Allowed)?;
         Ok(Self {
@@ -542,9 +542,9 @@ impl Api {
     /// not carry it as it is, and a line end in it would end the header and
     /// write another. [`Kind::Unsupported`] for a model a host runs, which
     /// its binding reaches with no key.
-    pub fn key(self, key: Secret<String>) -> Result<Self, Error> {
+    pub fn key(self, key: Secret<String>) -> Result<Self, InferError> {
         self.reached()?;
-        let key = Credential::new(key).map_err(|_| Error::new(Kind::BadKey))?;
+        let key = Credential::new(key).map_err(|_| InferError::new(Kind::BadKey))?;
         Ok(Self {
             key: Some(key),
             ..self
@@ -609,9 +609,9 @@ impl Api {
     /// # Errors
     ///
     /// [`Kind::Unsupported`] where its host runs it.
-    fn reached(&self) -> Result<(), Error> {
+    fn reached(&self) -> Result<(), InferError> {
         if self.provider.bound() {
-            return Err(Error::new(Kind::Unsupported));
+            return Err(InferError::new(Kind::Unsupported));
         }
         Ok(())
     }

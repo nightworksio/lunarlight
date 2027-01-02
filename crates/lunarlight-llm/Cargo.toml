@@ -12,7 +12,7 @@ keywords = ["llm", "anthropic", "openai", "gemini", "json-schema"]
 categories = ["artificial-intelligence", "api-bindings"]
 
 [features]
-# `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
+# `InferError` converts into a `lunarlight_problem::Problem`. Off by default, so
 # that taking this crate never brings in the error model.
 problem = ["dep:lunarlight-problem"]
 

@@ -24,7 +24,7 @@ use crate::answer::Usage;
 use crate::api::{Api, Limits, Provider};
 use crate::ask::ImageType;
 use crate::call::envelope;
-use crate::error::{Error, Kind};
+use crate::error::{InferError, Kind};
 use crate::questions::{Question, QuestionType, Questions};
 use crate::write::{KeyIn, base64, post, shape, total};
 
@@ -52,7 +52,7 @@ impl Api {
     ///     "https://api.typesafe.ai/v1/systemone"
     /// );
     /// // `lunarlight_http::run(decide, &client).await?.answer("billing")` is its answer.
-    /// # Ok::<(), lunarlight_llm::Error>(())
+    /// # Ok::<(), lunarlight_llm::InferError>(())
     /// ```
     ///
     /// # Errors
@@ -61,9 +61,9 @@ impl Api {
     /// where the questions are not what `TypeSafe` takes, as
     /// [`Questions`] says, and [`Kind::Unsupported`] where this API is not
     /// `TypeSafe`'s: no other provider answers such questions.
-    pub fn decide(&self, questions: &Questions) -> Result<Decide, Error> {
+    pub fn decide(&self, questions: &Questions) -> Result<Decide, InferError> {
         if self.provider() != Provider::TypeSafe {
-            return Err(Error::new(Kind::Unsupported));
+            return Err(InferError::new(Kind::Unsupported));
         }
         questions.checked()?;
         let asked: Map<String, Value> = questions
@@ -170,7 +170,7 @@ impl Decide {
     /// its answer is of another kind (`type`), or names an option it was
     /// not offered, or a probability outside 0 to 1, by the question's id
     /// and the field that does not hold.
-    pub fn read(&self, response: &Response) -> Result<Decision, Error> {
+    pub fn read(&self, response: &Response) -> Result<Decision, InferError> {
         let envelope = envelope(response, &self.limits)?;
         let answered: Answered = shape(envelope)?;
         let usage = answered.usage.map(|counted| Usage {
@@ -190,7 +190,7 @@ impl Decide {
                 }
                 Err(keyword) => {
                     let at = Pointer::root().child(id.as_str()).to_string();
-                    return Err(Error::new(Kind::OffSchema)
+                    return Err(InferError::new(Kind::OffSchema)
                         .placed(at, keyword)
                         .stopped(None, usage));
                 }
@@ -206,7 +206,7 @@ impl Decide {
 
 impl Flow for Decide {
     type Output = Decision;
-    type Error = Error;
+    type Error = InferError;
 
     fn start(&mut self) -> Request {
         self.request.clone()
@@ -215,7 +215,7 @@ impl Flow for Decide {
     /// # Errors
     ///
     /// As [`Decide::read`] says.
-    fn answer(&mut self, response: Response) -> Result<Step<Decision>, Error> {
+    fn answer(&mut self, response: Response) -> Result<Step<Decision>, InferError> {
         self.read(&response).map(Step::Done)
     }
 }

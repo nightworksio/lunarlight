@@ -88,7 +88,7 @@ fn a_model_a_host_runs_has_no_base_and_takes_no_url_or_key() {
         assert_eq!(api.provider(), provider);
         assert_eq!(api.base(), "");
         assert!(!api.signed_by_caller());
-        let refused = |result: Result<Api, Error>| result.unwrap_err().reason();
+        let refused = |result: Result<Api, InferError>| result.unwrap_err().reason();
         assert_eq!(
             refused(api.clone().at("https://x.example")),
             Kind::Unsupported
@@ -170,7 +170,7 @@ fn plain_http_to_any_host_is_asked_for_by_name() {
         "ftp://x.example",
         "http://x.example/?q=1",
     ] {
-        let refused = |api: Result<Api, Error>| api.unwrap_err().reason();
+        let refused = |api: Result<Api, InferError>| api.unwrap_err().reason();
         assert_eq!(
             refused(Api::chat_allowing_http(base)),
             Kind::BadUrl,

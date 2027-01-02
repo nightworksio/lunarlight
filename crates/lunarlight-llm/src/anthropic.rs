@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use crate::answer::{Said, Usage};
 use crate::api::{ANTHROPIC_VERSION, Api, Limits};
 use crate::ask::{Ask, Part, Role};
-use crate::error::{Error, Kind};
+use crate::error::{InferError, Kind};
 use crate::write::{KeyIn, base64, post, shape, total};
 
 /// The request asking `ask` of Anthropic's API.
@@ -21,9 +21,9 @@ use crate::write::{KeyIn, base64, post, shape, total};
 ///
 /// [`Kind::Unsupported`] where it sets a temperature, which the version
 /// the requests are written for refuses on every model.
-pub(crate) fn request(api: &Api, ask: &Ask) -> Result<Request, Error> {
+pub(crate) fn request(api: &Api, ask: &Ask) -> Result<Request, InferError> {
     if ask.at_temperature().is_some() {
-        return Err(Error::new(Kind::Unsupported));
+        return Err(InferError::new(Kind::Unsupported));
     }
     let messages: Vec<Value> = ask
         .messages()
@@ -106,7 +106,7 @@ struct Counted {
 /// [`Kind::Malformed`] where it is not a message; [`Kind::Refused`] where
 /// the model declined, quoting what it said; [`Kind::CutOff`] at the most
 /// tokens; [`Kind::ContextTooLong`] where the model's context filled.
-pub(crate) fn said(envelope: Value, limits: &Limits) -> Result<Said, Error> {
+pub(crate) fn said(envelope: Value, limits: &Limits) -> Result<Said, InferError> {
     let message: Message = shape(envelope)?;
     let text = message
         .content

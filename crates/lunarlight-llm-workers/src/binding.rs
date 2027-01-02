@@ -4,7 +4,7 @@ use std::fmt;
 use std::future::Future;
 
 use js_sys::JSON;
-use lunarlight_llm::{Answer, Error, Infer, Inference, Kind};
+use lunarlight_llm::{Answer, Infer, InferError, Inference, Kind};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 
@@ -57,11 +57,14 @@ impl fmt::Debug for WorkersAi {
 }
 
 impl Infer for WorkersAi {
-    fn infer(&self, inference: &Inference) -> impl Future<Output = Result<Answer, Error>> + Send {
+    fn infer(
+        &self,
+        inference: &Inference,
+    ) -> impl Future<Output = Result<Answer, InferError>> + Send {
         let binding = self.binding.clone();
         SendWrapper::new(async move {
             let Some(inputs) = inference.inputs() else {
-                return Err(Error::new(Kind::Unsupported));
+                return Err(InferError::new(Kind::Unsupported));
             };
             let thrown = |thrown: JsValue| inference.failed(&words(&thrown));
             let inputs = JSON::parse(&inputs.to_string()).map_err(thrown)?;

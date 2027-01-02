@@ -6,7 +6,7 @@ use lunarlight_withheld::Quoted;
 use serde_json::Value;
 
 use crate::api::Limits;
-use crate::error::{Error, Kind};
+use crate::error::{InferError, Kind};
 use crate::schema::Schema;
 
 /// The longest word for why a model stopped that is kept, in bytes: every
@@ -106,8 +106,8 @@ pub(crate) struct Said {
 impl Said {
     /// The refusal of `kind` this answer is, quoting `words`, the model's
     /// own, where it gave any.
-    pub(crate) fn refusal(&self, kind: Kind, words: Option<&str>, limits: &Limits) -> Error {
-        Error::new(kind)
+    pub(crate) fn refusal(&self, kind: Kind, words: Option<&str>, limits: &Limits) -> InferError {
+        InferError::new(kind)
             .saying(words.and_then(|words| quoted(words, limits)))
             .stopped(self.stop.clone(), self.usage)
     }
@@ -123,10 +123,10 @@ impl Said {
     /// [`Kind::TooCostly`] where checking it takes more steps than the
     /// limits take, each quoting the start of the text and keeping the
     /// usage.
-    pub(crate) fn answer(self, schema: &Schema, limits: &Limits) -> Result<Answer, Error> {
+    pub(crate) fn answer(self, schema: &Schema, limits: &Limits) -> Result<Answer, InferError> {
         let text = self.text.as_deref().unwrap_or_default();
         let refused = |kind| {
-            Error::new(kind)
+            InferError::new(kind)
                 .saying(quoted(text, limits))
                 .stopped(self.stop.clone(), self.usage)
         };

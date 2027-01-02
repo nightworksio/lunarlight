@@ -19,7 +19,7 @@ use serde_json::Value;
 use crate::answer::{Said, Usage};
 use crate::api::{ChatFormat, Limits};
 use crate::chat;
-use crate::error::{Error, Kind};
+use crate::error::{InferError, Kind};
 use crate::refusal::TOO_LONG_SAID;
 use crate::write::{shape, total};
 
@@ -42,7 +42,11 @@ struct Counted {
 ///
 /// [`Kind::Malformed`] where it is neither shape; and as a chat server's
 /// answer is refused, where it is a chat completion.
-pub(crate) fn said(envelope: Value, format: ChatFormat, limits: &Limits) -> Result<Said, Error> {
+pub(crate) fn said(
+    envelope: Value,
+    format: ChatFormat,
+    limits: &Limits,
+) -> Result<Said, InferError> {
     if envelope.get("choices").is_some() {
         return chat::said(envelope, format, limits);
     }
