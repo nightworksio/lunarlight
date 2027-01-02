@@ -136,14 +136,14 @@ mod tests {
         let limit = 9;
         let name = "Datum".to_owned();
         let all = [
-            (Error::TooLarge { limit }, SHORTER),
-            (Error::LineTooLong { line, limit }, SHORTER),
-            (Error::TooManyLines { limit }, SHORTER),
-            (Error::FieldTooLong { line, limit }, SHORTER),
-            (Error::TooManyCells { line, limit }, SHORTER),
-            (Error::TooManyFileCells { limit }, SHORTER),
-            (Error::TooManyEntries { limit }, SHORTER),
-            (Error::TooDeep { limit }, SHORTER),
+            (Error::TooLarge { most: limit }, SHORTER),
+            (Error::LineTooLong { line, most: limit }, SHORTER),
+            (Error::TooManyLines { most: limit }, SHORTER),
+            (Error::FieldTooLong { line, most: limit }, SHORTER),
+            (Error::TooManyCells { line, most: limit }, SHORTER),
+            (Error::TooManyFileCells { most: limit }, SHORTER),
+            (Error::TooManyEntries { most: limit }, SHORTER),
+            (Error::TooDeep { most: limit }, SHORTER),
             (Error::Unreadable(io::ErrorKind::TimedOut), "Try again, and"),
             (Error::NotText, "as the bank wrote it"),
             (Error::Dtd { line }, "no document type"),

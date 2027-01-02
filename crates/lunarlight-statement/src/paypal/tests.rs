@@ -599,13 +599,13 @@ fn a_ragged_row_and_the_limits_refuse_the_file() {
     );
     let with = |limits: Limits| read(two.as_bytes(), &Options { limits, year: 2026 });
     let entries = with(Limits::new().entries(1));
-    assert_eq!(entries, Err(Error::TooManyEntries { limit: 1 }));
+    assert_eq!(entries, Err(Error::TooManyEntries { most: 1 }));
     let exact = with(Limits::new().entries(2));
     assert_eq!(exact.map(|read| read[0].entries.len()), Ok(1));
     let bytes = with(Limits::new().bytes(10));
-    assert_eq!(bytes, Err(Error::TooLarge { limit: 10 }));
+    assert_eq!(bytes, Err(Error::TooLarge { most: 10 }));
     let line = with(Limits::new().line(20));
-    assert_eq!(line, Err(Error::LineTooLong { line: 1, limit: 20 }));
+    assert_eq!(line, Err(Error::LineTooLong { line: 1, most: 20 }));
 }
 
 #[test]

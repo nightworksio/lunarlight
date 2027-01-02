@@ -67,7 +67,7 @@ pub(crate) fn fields(text: &str, limits: &Limits) -> Result<Vec<Field>, Error> {
         {
             return Err(Error::FieldTooLong {
                 line: number,
-                limit: limits.most_field(),
+                most: limits.most_field(),
             });
         }
     }
@@ -189,7 +189,7 @@ mod tests {
         assert_eq!(fields("\n\n", &limits), Ok(Vec::new()));
         assert_eq!(
             fields("\n\n\n", &limits),
-            Err(Error::TooManyLines { limit: 2 })
+            Err(Error::TooManyLines { most: 2 })
         );
     }
 
@@ -199,7 +199,7 @@ mod tests {
         assert_eq!(fields(":20:abcd", &limits).map(|read| read.len()), Ok(1));
         assert_eq!(
             fields(":20:A\n:20:abcde", &limits),
-            Err(Error::LineTooLong { line: 2, limit: 8 })
+            Err(Error::LineTooLong { line: 2, most: 8 })
         );
     }
 
@@ -212,11 +212,11 @@ mod tests {
         );
         assert_eq!(
             fields(":86:ab\ncd\ne", &limits),
-            Err(Error::FieldTooLong { line: 3, limit: 5 })
+            Err(Error::FieldTooLong { line: 3, most: 5 })
         );
         assert_eq!(
             fields(":20:A\n:86:abcdef", &limits),
-            Err(Error::FieldTooLong { line: 2, limit: 5 })
+            Err(Error::FieldTooLong { line: 2, most: 5 })
         );
     }
 

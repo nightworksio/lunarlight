@@ -78,7 +78,7 @@ fn elements_nest_no_deeper_than_the_limit() {
     let limits = Limits::new().depth(2);
     assert_eq!(
         refusal("<a><b><c/></b></a>", &limits),
-        Error::TooDeep { limit: 2 }
+        Error::TooDeep { most: 2 }
     );
     let mut source = reader("<a><b>x</b><b/></a>", &limits);
     let Ok(Event::Start(root)) = source.read() else {
@@ -99,17 +99,17 @@ fn the_text_of_one_element_is_no_longer_than_the_field_limit() {
     let long = "<a>\nab<b>cd</b>\nc&amp;c</a>";
     assert_eq!(
         held(&tree(long), long, 4),
-        Err(Error::FieldTooLong { line: 2, limit: 4 })
+        Err(Error::FieldTooLong { line: 2, most: 4 })
     );
     let inner = "<a>ab<b>\n\ncdefg</b></a>";
     assert_eq!(
         held(&tree(inner), inner, 4),
-        Err(Error::FieldTooLong { line: 1, limit: 4 })
+        Err(Error::FieldTooLong { line: 1, most: 4 })
     );
     let cdata = "<a>ab<!--c--><?p?><![CDATA[cde]]></a>";
     assert_eq!(
         held(&tree(cdata), cdata, 4),
-        Err(Error::FieldTooLong { line: 1, limit: 4 })
+        Err(Error::FieldTooLong { line: 1, most: 4 })
     );
     assert_eq!(held(&tree(cdata), cdata, 5), Ok(()));
 }

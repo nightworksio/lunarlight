@@ -1,79 +1,79 @@
 [kind.too_large]
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{het bestand is groter dan {$limit :integer useGrouping=never} byte}}
-* {{het bestand is groter dan {$limit :integer useGrouping=never} bytes}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{het bestand is groter dan {$most :integer useGrouping=never} byte}}
+* {{het bestand is groter dan {$most :integer useGrouping=never} bytes}}
 """
 state = "reviewed"
 source = "5639c16cb06207bf"
 
 [kind.line_too_long]
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{regel {$line :integer useGrouping=never} is langer dan {$limit :integer useGrouping=never} byte}}
-* {{regel {$line :integer useGrouping=never} is langer dan {$limit :integer useGrouping=never} bytes}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{regel {$line :integer useGrouping=never} is langer dan {$most :integer useGrouping=never} byte}}
+* {{regel {$line :integer useGrouping=never} is langer dan {$most :integer useGrouping=never} bytes}}
 """
 state = "reviewed"
 source = "26d424dfaece7975"
 
 [kind.too_many_lines]
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{het bestand heeft meer dan {$limit :integer useGrouping=never} regel}}
-* {{het bestand heeft meer dan {$limit :integer useGrouping=never} regels}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{het bestand heeft meer dan {$most :integer useGrouping=never} regel}}
+* {{het bestand heeft meer dan {$most :integer useGrouping=never} regels}}
 """
 state = "reviewed"
 source = "3d3d43369a59dc99"
 
 [kind.field_too_long]
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{het veld dat eindigt op regel {$line :integer useGrouping=never} is langer dan {$limit :integer useGrouping=never} byte}}
-* {{het veld dat eindigt op regel {$line :integer useGrouping=never} is langer dan {$limit :integer useGrouping=never} bytes}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{het veld dat eindigt op regel {$line :integer useGrouping=never} is langer dan {$most :integer useGrouping=never} byte}}
+* {{het veld dat eindigt op regel {$line :integer useGrouping=never} is langer dan {$most :integer useGrouping=never} bytes}}
 """
 state = "reviewed"
 source = "18ec3a80dd08e351"
 
 [kind.too_many_cells]
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{de rij op regel {$line :integer useGrouping=never} heeft meer dan {$limit :integer useGrouping=never} cel}}
-* {{de rij op regel {$line :integer useGrouping=never} heeft meer dan {$limit :integer useGrouping=never} cellen}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{de rij op regel {$line :integer useGrouping=never} heeft meer dan {$most :integer useGrouping=never} cel}}
+* {{de rij op regel {$line :integer useGrouping=never} heeft meer dan {$most :integer useGrouping=never} cellen}}
 """
 state = "reviewed"
 source = "dae8c49cb7a824aa"
 
 [kind.too_many_file_cells]
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{het bestand heeft meer dan {$limit :integer useGrouping=never} cel}}
-* {{het bestand heeft meer dan {$limit :integer useGrouping=never} cellen}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{het bestand heeft meer dan {$most :integer useGrouping=never} cel}}
+* {{het bestand heeft meer dan {$most :integer useGrouping=never} cellen}}
 """
 state = "reviewed"
 source = "be8e87aba5cdbc08"
 
 [kind.too_many_entries]
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{het bestand bevat meer dan {$limit :integer useGrouping=never} boeking}}
-* {{het bestand bevat meer dan {$limit :integer useGrouping=never} boekingen}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{het bestand bevat meer dan {$most :integer useGrouping=never} boeking}}
+* {{het bestand bevat meer dan {$most :integer useGrouping=never} boekingen}}
 """
 state = "reviewed"
 source = "b786a0d3a51cf847"
 
 [kind.too_deep]
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{de XML is dieper genest dan {$limit :integer useGrouping=never} element}}
-* {{de XML is dieper genest dan {$limit :integer useGrouping=never} elementen}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{de XML is dieper genest dan {$most :integer useGrouping=never} element}}
+* {{de XML is dieper genest dan {$most :integer useGrouping=never} elementen}}
 """
 state = "reviewed"
 source = "0e16eb80e1e29cda"
