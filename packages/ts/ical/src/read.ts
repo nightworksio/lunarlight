@@ -28,8 +28,8 @@ export function isName(name: string): boolean {
 /** The name at the place a text is read from. */
 const NEXT_NAME = /[A-Za-z0-9-]+/uy;
 
-/** The characters an unquoted value of a parameter may hold, from the place a text is read from. */
-const UNQUOTED = /[^;:,"]*/uy;
+/** What ends an unquoted value of a parameter, from the place a text is read from, or the text's end. */
+const UNQUOTED_END = /[;:,"]|$/gu;
 
 /** A space and a tab, the bytes a fold starts with. */
 const BLANKS = new Set([0x20, 0x09]);
@@ -248,10 +248,8 @@ class Line {
             }
             this.#at = end + 1;
         } else {
-            // It matches at every place, if only none, and ends where it is left.
-            UNQUOTED.lastIndex = from;
-            UNQUOTED.test(this.#text);
-            end = UNQUOTED.lastIndex;
+            UNQUOTED_END.lastIndex = from;
+            end = Number(UNQUOTED_END.exec(this.#text)?.index);
             // A quote within it is refused before it is counted, as it would be refused after.
             if (this.#text.startsWith('"', end)) {
                 return undefined;

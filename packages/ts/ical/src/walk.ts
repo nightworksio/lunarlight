@@ -63,6 +63,11 @@ export const MOST_TIMES_OF_AN_EXPANSION = 200_000;
  */
 export const MOST_STEPS_OF_AN_EXPANSION: number = CYCLE * 32;
 
+/** Whether each of `parts` of a rule names nothing. */
+function none(...parts: readonly (readonly unknown[])[]): boolean {
+    return parts.every((part) => part.length === 0);
+}
+
 /** What the walks of one expansion may still do together: the times they name, and their steps. */
 export class Budget {
     times: number;
@@ -208,8 +213,6 @@ class Filter {
      * many it names.
      */
     daysOfEach(): number | undefined {
-        const none = (...parts: (readonly unknown[])[]): boolean =>
-            parts.every((part) => part.length === 0);
         switch (this.frequency) {
             case 'DAILY':
                 return none(this.months, this.monthDays, this.days) ? 1 : undefined;
@@ -220,17 +223,21 @@ class Filter {
                     ? inEvery(this.monthDays, SHORTEST_MONTH)
                     : undefined;
             // A year: a rule of hours or less holds no days to count.
-            default: {
-                if (none(this.weeks, this.yearDays, this.days)) {
-                    const months = this.months.length === 0 ? 12 : this.months.length;
-                    const days = inEvery(this.monthDays, SHORTEST_MONTH);
-                    return days === undefined ? undefined : days * months;
-                }
-                return none(this.months, this.weeks, this.monthDays, this.days)
-                    ? inEvery(this.yearDays, SHORTEST_YEAR)
-                    : undefined;
-            }
+            default:
+                return this.#daysOfEachYear();
         }
+    }
+
+    /** What {@link daysOfEach} answers of a rule of years: days of months, or days of the year. */
+    #daysOfEachYear(): number | undefined {
+        if (none(this.weeks, this.yearDays, this.days)) {
+            const months = this.months.length === 0 ? 12 : this.months.length;
+            const days = inEvery(this.monthDays, SHORTEST_MONTH);
+            return days === undefined ? undefined : days * months;
+        }
+        return none(this.months, this.weeks, this.monthDays, this.days)
+            ? inEvery(this.yearDays, SHORTEST_YEAR)
+            : undefined;
     }
 
     /**

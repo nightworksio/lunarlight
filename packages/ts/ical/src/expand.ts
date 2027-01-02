@@ -193,7 +193,7 @@ export class Held {
 
     /** Why each other cannot, in the order of the file. */
     unread(): IcalError[] {
-        return this.#unread.sort(([one], [other]) => one - other).map(([, error]) => error);
+        return this.#unread.toSorted(([one], [other]) => one - other).map(([, error]) => error);
     }
 }
 
@@ -704,6 +704,38 @@ class Expanding {
     }
 }
 
+/** What the events of a file are to each other, by the `UID` they share. */
+interface Related {
+    /** Each override, in the order of the file. */
+    readonly overridesOf: Map<string, Override[]>;
+    /** Each `UID` of an event that is no override. */
+    readonly masters: ReadonlySet<string>;
+}
+
+/**
+ * What `events` are to each other, so that each is found at once and not by a pass over every event.
+ * An event with no `UID` shares it with none: it overrides nothing and nothing overrides it.
+ */
+function related(events: readonly Event[]): Related {
+    const overridesOf = new Map<string, Override[]>();
+    const masters = new Set<string>();
+    for (const event of events) {
+        const uid = event.uid();
+        const id = event.recurrenceId();
+        if (uid === undefined) {
+            continue;
+        }
+        if (id === undefined) {
+            masters.add(uid);
+        } else {
+            const all = overridesOf.get(uid) ?? [];
+            all.push([event, ...id]);
+            overridesOf.set(uid, all);
+        }
+    }
+    return { overridesOf, masters };
+}
+
 /**
  * The occurrences of the events `calendar` holds within `window`. What it holds is read into `held`,
  * which is left with the events whose times were answered: those every `TZID` of which is known.
@@ -731,25 +763,7 @@ export function expand(
         expanding.zonesOf(component, event);
     });
     const events = held.events();
-    // Each override by the `UID` it shares with its event, in the order of the file, and each `UID`
-    // of an event that is none, so that each is found at once and not by a pass over every event.
-    // An event with no `UID` shares it with none: it overrides nothing and nothing overrides it.
-    const overridesOf = new Map<string, Override[]>();
-    const masters = new Set<string>();
-    for (const event of events) {
-        const uid = event.uid();
-        const id = event.recurrenceId();
-        if (uid === undefined) {
-            continue;
-        }
-        if (id === undefined) {
-            masters.add(uid);
-        } else {
-            const all = overridesOf.get(uid) ?? [];
-            all.push([event, ...id]);
-            overridesOf.set(uid, all);
-        }
-    }
+    const { overridesOf, masters } = related(events);
     for (const event of events) {
         const uid = event.uid();
         const id = event.recurrenceId();
