@@ -188,9 +188,9 @@ impl Files for Turned {
             Turn::TellsOneTime => Ok(told?.map(|_| UNIX_EPOCH)),
             Turn::TellsATimeThatGoesBack => {
                 let mut asked = self.2.lock().unwrap();
-                *asked += 1;
-                let earlier = UNIX_EPOCH - Duration::from_secs(u64::from(*asked));
-                Ok(told?.map(|_| earlier))
+                *asked = asked.saturating_add(1);
+                let earlier = UNIX_EPOCH.checked_sub(Duration::from_secs(u64::from(*asked)));
+                Ok(told?.and(earlier))
             }
             _ => told,
         }

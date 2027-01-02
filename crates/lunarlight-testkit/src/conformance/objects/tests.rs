@@ -150,7 +150,7 @@ impl Bent {
     /// A number that is one more each time it is asked.
     fn counted(&self) -> u32 {
         let mut asked = self.asked.lock().unwrap();
-        *asked += 1;
+        *asked = asked.saturating_add(1);
         *asked
     }
 
@@ -238,7 +238,7 @@ impl Objects for Bent {
             Flaw::TellsOneTime => told.map(|_| UNIX_EPOCH),
             Flaw::TellsATimeThatGoesBack => {
                 let back = Duration::from_secs(u64::from(self.counted()));
-                told.map(|_| UNIX_EPOCH - back)
+                told.and(UNIX_EPOCH.checked_sub(back))
             }
             _ => told,
         })
@@ -262,7 +262,9 @@ impl Objects for Bent {
         let held = self.objects.keys().contains(&after);
         match self.flaw {
             Flaw::HasTheLeast => return unable(),
-            Flaw::WidensThePrefix => prefix.truncate(prefix.rfind('/').map_or(0, |at| at + 1)),
+            Flaw::WidensThePrefix => {
+                prefix.truncate(prefix.rfind('/').map_or(0, |at| at.saturating_add(1)));
+            }
             Flaw::NamesTheKeyAfter if held => {
                 after.pop();
             }
@@ -318,7 +320,9 @@ impl RangedObjects for Bent {
             return Ok(self.is(Flaw::TellsOfNothing).then_some(nothing));
         };
         match self.flaw {
-            Flaw::TellsAnotherLength => version.length += 1,
+            Flaw::TellsAnotherLength => {
+                version.length = version.length.saturating_add(1);
+            }
             Flaw::TellsTwoTags => version.tag = format!("\"{}\"", self.counted()),
             Flaw::TellsOneTag => "\"one\"".clone_into(&mut version.tag),
             _ => {}

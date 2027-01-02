@@ -258,7 +258,7 @@ mod tests {
         let none = Versionstamp("none".to_owned());
         assert_eq!(finished(kv.delete_if(&other, none)), Err(down));
         assert!(finished(kv.get(&other)).unwrap().is_none());
-        assert!(finished(kv.list(&key(&["session"]))).unwrap().is_empty());
+        assert_eq!(finished(kv.list(&key(&["session"]))), Ok(Vec::new()));
         assert!(made(&kv, &key(&["limit", "one"])).unwrap().is_some());
         assert_eq!(kv.calls().len(), 8);
     }
