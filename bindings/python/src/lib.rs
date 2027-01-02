@@ -89,6 +89,10 @@
 //! nothing, or an object of this module, which holds the bridge's own and
 //! is used from any thread.
 //!
+//! A call handed 2,048 bytes or more to read lets go of the interpreter while
+//! it reads them, so a long log or a bank's export holds no other thread up. One
+//! handed less is done sooner than the interpreter would be had back.
+//!
 //! Its names are the bridge's: a function of a component is named
 //! `<component>_<function>`, and a class by the bridge's type.
 //!
@@ -108,6 +112,10 @@
 //! any component's and matches on it. `Fault` is one, of kind `fault`.
 //! Its `said` is its failure's, given by `error()`, and `None` for one the
 //! caller's own code raised.
+//!
+//! A package makes each of its calls in a `Refusing`, `with refusing:`, which
+//! raises a `Failure` as the error of its kind, so that none leaves a package,
+//! and a number past what the engine counts as a `ValueError`.
 //!
 //! The bridge's kinds `request`, of what was handed in wrong, and
 //! `unanswered` are joined by `fault`, of a call that broke off where the
