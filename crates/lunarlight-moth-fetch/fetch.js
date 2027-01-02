@@ -25,7 +25,7 @@ export const logged = (work) => {
 
 // Whether this is a Worker of Cloudflare, by what it alone has. It cuts a request whose
 // client hung up, unless something of it was handed to `waitUntil`; a process does not.
-const cuts = () => globalThis.WebSocketPair !== undefined;
+const cuts = () => "WebSocketPair" in globalThis;
 
 // What is told of work that is to go on where its client hangs up and that no
 // `waitUntil` was handed in for: an error the first time, where the runtime cuts it.

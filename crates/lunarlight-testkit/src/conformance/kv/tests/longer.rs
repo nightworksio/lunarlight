@@ -35,6 +35,10 @@ enum Flaw {
     KeepsIt,
     /// It lists no longer key.
     Lists,
+    /// It lists a longer key with another value.
+    ListsAnother,
+    /// It lists the value of a longer key under another key.
+    ListsElsewhere,
     /// It answers no longer key where the keys alone are asked for.
     Keys,
     /// It writes a longer key again where there is one.
@@ -124,6 +128,14 @@ impl Kv for Short {
     async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
         let mut pairs = self.kv.list(prefix).await?;
         pairs.retain(|pair| !(self.is(Flaw::Lists) && long(&pair.key)));
+        for pair in pairs.iter_mut().filter(|pair| long(&pair.key)) {
+            if self.is(Flaw::ListsAnother) {
+                pair.value.push(0);
+            }
+            if self.is(Flaw::ListsElsewhere) {
+                pair.key = key(&["elsewhere"]);
+            }
+        }
         Ok(pairs)
     }
 
@@ -260,6 +272,8 @@ fn a_store_that_does_not_read_move_and_delete_a_longer_key_fails() {
             "a record under a longer key was read as another",
         ),
         (Flaw::Lists, true, LISTED),
+        (Flaw::ListsAnother, true, LISTED),
+        (Flaw::ListsElsewhere, true, LISTED),
         (Flaw::Keys, true, LISTED),
         (
             Flaw::Replaces,
