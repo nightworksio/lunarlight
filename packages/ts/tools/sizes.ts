@@ -572,8 +572,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // JSON of its own, which reads a document once. Raised for a list grown, its largest and
     // smallest number and the text of its code points, an item at a time. Raised for the
     // characters `{:?}` writes as their escape, the unicode crate's table, which `shared` holds
-    // a copy of itself, since it reads no other package.
-    shared: 13_300,
+    // a copy of itself, since it reads no other package. Raised for each text the crate's XML
+    // reader refuses, and the lenient one.
+    shared: 13_500,
     // The keys a shortcut is, read, written and held against each other, who keeps them already, the
     // list with its scopes and the sequence under way, and the words of each key and punctuation
     // mark for the help, near 900 of it. Raised for what the number pad's signs and the keys a
