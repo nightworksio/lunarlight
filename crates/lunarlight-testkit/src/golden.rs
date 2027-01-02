@@ -42,6 +42,8 @@ use std::{env, fmt, fs, io};
 use crate::difference::first_difference;
 use crate::round_trip::{RoundTrip, Trip, trip};
 
+pub use crate::failures::Failures;
+
 /// The variable of the environment that, set to `1`, writes the `.golden` files
 /// anew, and a crate's [`tables`](crate::tables) file where that is built. It
 /// is off unless it is set to exactly that.
@@ -204,7 +206,10 @@ impl Golden {
     }
 
     fn failed(&self, why: &str) -> Failures {
-        Failures(format!("the fixtures in `{}`: {why}", self.root.display()))
+        Failures::new(
+            "fixtures_failed",
+            format!("the fixtures in `{}`: {why}", self.root.display()),
+        )
     }
 }
 
@@ -329,33 +334,6 @@ impl Checked {
     #[must_use]
     pub fn refreshed(&self) -> &[String] {
         &self.refreshed
-    }
-}
-
-/// Why the fixtures did not hold, as sentences, each failure on a line of its
-/// own.
-#[derive(Clone, PartialEq, Eq)]
-pub struct Failures(String);
-
-impl Failures {
-    /// The kind of the error, in `snake_case`: the name it has in every
-    /// language, whatever its message is worded as. It has one.
-    #[must_use]
-    pub const fn kind(&self) -> &'static str {
-        "fixtures_failed"
-    }
-}
-
-impl fmt::Display for Failures {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-/// The sentences, so that a test that unwraps a failure shows them as they read.
-impl fmt::Debug for Failures {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Display::fmt(self, f)
     }
 }
 

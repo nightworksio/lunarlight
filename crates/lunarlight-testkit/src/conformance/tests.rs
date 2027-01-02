@@ -8,7 +8,7 @@ use crate::testing::finished;
 /// Holds that `ran`, a suite's run over what is `flawed`, failed exactly the
 /// cases of `fails`, and each for the reason it is named with.
 #[cfg(feature = "files")]
-pub(super) fn fails_exactly(ran: Result<(), Failures>, flawed: &str, fails: &[(&str, &str)]) {
+pub(super) fn fails_exactly(ran: Result<(), FailedCases>, flawed: &str, fails: &[(&str, &str)]) {
     let failures = ran.unwrap_err();
     let cases: Vec<&str> = fails.iter().map(|(case, _)| *case).collect();
     assert_eq!(

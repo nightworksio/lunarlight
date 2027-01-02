@@ -194,6 +194,7 @@ mod dialer;
 mod difference;
 #[cfg(feature = "http")]
 pub mod exchange;
+mod failures;
 #[cfg(feature = "files")]
 mod files;
 #[cfg(feature = "gateway")]

@@ -201,7 +201,7 @@ impl<T> Suite<T> {
     /// # Errors
     ///
     /// Each case that failed, and why.
-    pub async fn run(&self, implementation: &T) -> Result<(), Failures> {
+    pub async fn run(&self, implementation: &T) -> Result<(), FailedCases> {
         let mut failed = Vec::new();
         for (name, case) in &self.cases {
             let mut running = case(implementation);
@@ -218,7 +218,7 @@ impl<T> Suite<T> {
         if failed.is_empty() {
             return Ok(());
         }
-        Err(Failures {
+        Err(FailedCases {
             suite: self.name,
             of: self.cases.len(),
             failed,
@@ -228,13 +228,13 @@ impl<T> Suite<T> {
 
 /// The cases an implementation failed.
 #[derive(Clone, PartialEq, Eq)]
-pub struct Failures {
+pub struct FailedCases {
     suite: &'static str,
     of: usize,
     failed: Vec<(String, Failure)>,
 }
 
-impl Failures {
+impl FailedCases {
     /// The kind of the error, in `snake_case`: the name it has in every
     /// language, whatever its message is worded as. It has one.
     #[must_use]
@@ -248,7 +248,7 @@ impl Failures {
     }
 }
 
-impl fmt::Display for Failures {
+impl fmt::Display for FailedCases {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let (suite, failed, of) = (self.suite, self.failed.len(), self.of);
         write!(f, "{suite}: {failed} of {of} cases failed")?;
@@ -260,13 +260,13 @@ impl fmt::Display for Failures {
 }
 
 /// The list as it reads, for the test that unwraps it.
-impl fmt::Debug for Failures {
+impl fmt::Debug for FailedCases {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Display::fmt(self, f)
     }
 }
 
-impl std::error::Error for Failures {}
+impl std::error::Error for FailedCases {}
 
 /// Declares a suite: a function that makes the [`Suite`] of the cases it names,
 /// for any implementation of a trait. The [module](self) has an example.

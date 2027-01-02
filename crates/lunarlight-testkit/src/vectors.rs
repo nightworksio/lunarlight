@@ -55,6 +55,7 @@ mod refused;
 mod runner;
 
 #[cfg(all(feature = "http", feature = "vectors"))]
+pub use crate::failures::Failures;
 pub use answered::Answered;
 #[cfg(all(feature = "http", feature = "vectors"))]
 pub use poll::{PollCursor, conditional_headers};
@@ -273,7 +274,10 @@ fn under(
 
 /// Why `directory` could not be read.
 fn failed(directory: &Path, why: &str) -> Failures {
-    Failures(format!("`{}`: {why}", directory.display()))
+    Failures::new(
+        "vectors_failed",
+        format!("`{}`: {why}", directory.display()),
+    )
 }
 
 /// Answers every one of `cases`, each a name and what `answer` is handed. For
@@ -326,43 +330,22 @@ where
         }
     }
     if answered == 0 {
-        return Err(Failures("there was no case to answer".to_owned()));
+        return Err(Failures::new(
+            "vectors_failed",
+            "there was no case to answer".to_owned(),
+        ));
     }
     if wrong.is_empty() {
         return Ok(answered);
     }
-    Err(Failures(format!(
-        "{} of {answered} cases were answered otherwise\n{}",
-        wrong.len(),
-        wrong.join("\n")
-    )))
-}
-
-/// The cases that were answered otherwise, each with what it expected and what
-/// it was answered.
-#[derive(Clone, PartialEq, Eq)]
-pub struct Failures(String);
-
-impl Failures {
-    /// The kind of the error, in `snake_case`: the name it has in every
-    /// language, whatever its message is worded as. It has one.
-    #[must_use]
-    pub const fn kind(&self) -> &'static str {
-        "vectors_failed"
-    }
-}
-
-impl fmt::Display for Failures {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-/// The cases, so that a test that unwraps the failure shows them as they read.
-impl fmt::Debug for Failures {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Display::fmt(self, f)
-    }
+    Err(Failures::new(
+        "vectors_failed",
+        format!(
+            "{} of {answered} cases were answered otherwise\n{}",
+            wrong.len(),
+            wrong.join("\n")
+        ),
+    ))
 }
 
 #[cfg(test)]

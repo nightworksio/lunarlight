@@ -8,7 +8,7 @@ use lunarlight_crypto::{
 use super::boxed::box_key;
 use super::*;
 use crate::FakeCrypto;
-use crate::conformance::Failures;
+use crate::conformance::FailedCases;
 use crate::testing::finished;
 
 /// One way an implementation of the ports is written wrong.
@@ -561,7 +561,7 @@ fn swapped(sealed: &[u8]) -> Option<Vec<u8>> {
 }
 
 /// What every suite fails for `flawed`.
-fn failures(flawed: &Flawed) -> Vec<Failures> {
+fn failures(flawed: &Flawed) -> Vec<FailedCases> {
     [
         finished(signing_conformance().run(flawed)),
         finished(sealer_conformance().run(flawed)),

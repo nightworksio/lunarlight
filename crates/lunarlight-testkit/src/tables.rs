@@ -32,12 +32,14 @@
 //! ```
 
 use std::path::{Path, PathBuf};
-use std::{env, fmt, fs, io};
+use std::{env, fs, io};
 
 use serde_json::Value;
 
 use crate::difference::first_difference;
 use crate::golden::{REFRESH, asks_refresh};
+
+pub use crate::failures::Failures;
 
 /// Every variant of the enum `$kind`, in the order listed, each with what
 /// it holds, for a table its twins read. The list is matched too, with no
@@ -151,7 +153,10 @@ impl Tables {
     }
 
     fn failed(&self, why: &str) -> Failures {
-        Failures(format!("the tables in `{}`: {why}", self.path.display()))
+        Failures::new(
+            "tables_failed",
+            format!("the tables in `{}`: {why}", self.path.display()),
+        )
     }
 }
 
@@ -210,30 +215,4 @@ pub enum Held {
     Unchanged,
     /// The file was written anew, as was asked.
     Refreshed,
-}
-
-/// Why the file did not hold, as sentences.
-#[derive(Clone, PartialEq, Eq)]
-pub struct Failures(String);
-
-impl Failures {
-    /// The kind of the error, in `snake_case`: the name it has in every
-    /// language, whatever its message is worded as. It has one.
-    #[must_use]
-    pub const fn kind(&self) -> &'static str {
-        "tables_failed"
-    }
-}
-
-impl fmt::Display for Failures {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-/// The sentences, so that a test that unwraps a failure shows them as they read.
-impl fmt::Debug for Failures {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Display::fmt(self, f)
-    }
 }
