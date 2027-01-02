@@ -83,7 +83,9 @@ extern "C" fn panicked_and_went_on(_: &mut ExecuteData, answered: &mut Zval) {
 /// where the first was not.
 fn panicking() {
     let _ = unwound(|| refused(SAID));
-    refused(PANICKED.get().then_some(ELSEWHERE).unwrap_or_default());
+    if PANICKED.get() {
+        refused(ELSEWHERE);
+    }
 }
 
 /// Panics with `said`, as a check would that quotes what it was handed:
