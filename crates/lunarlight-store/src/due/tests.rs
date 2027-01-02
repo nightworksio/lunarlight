@@ -270,17 +270,21 @@ impl Kv for Overtaken {
         self.0.get(key).await
     }
 
-    async fn set_if(
+    fn set_if(
         &self,
         _: &[String],
         _: Vec<u8>,
         _: Option<Versionstamp>,
-    ) -> Result<Option<Versionstamp>, StoreError> {
-        Ok(None)
+    ) -> impl Future<Output = Result<Option<Versionstamp>, StoreError>> + Send {
+        std::future::ready(Ok(None))
     }
 
-    async fn delete_if(&self, _: &[String], _: Versionstamp) -> Result<bool, StoreError> {
-        Ok(false)
+    fn delete_if(
+        &self,
+        _: &[String],
+        _: Versionstamp,
+    ) -> impl Future<Output = Result<bool, StoreError>> + Send {
+        std::future::ready(Ok(false))
     }
 
     async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
