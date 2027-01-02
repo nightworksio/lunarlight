@@ -158,6 +158,7 @@
 
 #[cfg(any(
     feature = "aws",
+    feature = "aws-lambda",
     feature = "claim",
     feature = "crypto",
     feature = "daemon",
@@ -165,6 +166,7 @@
     feature = "files",
     feature = "forge",
     feature = "http",
+    feature = "llm",
     feature = "mailer",
     feature = "pace",
     feature = "promql",
