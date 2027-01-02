@@ -12,7 +12,7 @@ import { MESSAGE } from './handshake.ts';
 import * as messages from './messages.ts';
 
 /** The most bytes of a control frame's payload (RFC 6455 §5.5): a close, a ping and a pong carry no more. */
-export const CONTROL = 125;
+export const MOST_CONTROL_BYTES = 125;
 
 /** What a frame is, by the name it has in every language. */
 export type Opcode = 'text' | 'binary' | 'close' | 'ping' | 'pong';
@@ -69,7 +69,7 @@ export function closing(code: number): Uint8Array<ArrayBuffer> {
 /**
  * `payload` as one whole frame a client sends: masked with `key` (RFC 6455 §5.3), four bytes no one
  * could have foretold, drawn afresh for each frame. Nothing where a control frame's payload is
- * longer than {@link CONTROL}.
+ * longer than {@link MOST_CONTROL_BYTES}.
  *
  * @throws {RangeError} where `key` is not four bytes
  */
@@ -86,7 +86,7 @@ export function frame(
 
 /**
  * `payload` as one whole frame a server sends, which it masks with no key (RFC 6455 §5.1). Nothing
- * where a control frame's payload is longer than {@link CONTROL}.
+ * where a control frame's payload is longer than {@link MOST_CONTROL_BYTES}.
  */
 export function unmasked(opcode: Opcode, payload: Uint8Array): Uint8Array<ArrayBuffer> | undefined {
     return written(opcode, payload, undefined);
@@ -99,7 +99,7 @@ function written(
     key: Uint8Array | undefined,
 ): Uint8Array<ArrayBuffer> | undefined {
     const length = payload.length;
-    if (controls(opcode) && length > CONTROL) {
+    if (controls(opcode) && length > MOST_CONTROL_BYTES) {
         return undefined;
     }
     const masked = key === undefined ? 0 : MASKED;
@@ -451,7 +451,7 @@ export class Frames {
         if (controls(opcode) && (first & FIN) === 0) {
             return broke(messages.brokenFragmented());
         }
-        if (controls(opcode) && (second & 0x7f) > CONTROL) {
+        if (controls(opcode) && (second & 0x7f) > MOST_CONTROL_BYTES) {
             return broke(messages.brokenLongControl());
         }
         if (!controls(opcode) && this.#text !== undefined) {
