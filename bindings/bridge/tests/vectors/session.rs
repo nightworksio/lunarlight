@@ -6,6 +6,7 @@
 
 use crate::surface::secret::Secret;
 use crate::surface::session::{check, draw, key, standing};
+use crate::time;
 use lunarlight_testkit::vectors::{self, Vector};
 use serde_json::{Value, json};
 
@@ -33,6 +34,15 @@ fn lend(value: &str, secrets: &mut Vec<Secret>) -> Value {
     json!({ "secret": secrets.len() - 1 })
 }
 
+/// The session `input` describes, each of its times an instant.
+fn judged(input: &Value) -> String {
+    let mut judged = input.clone();
+    for member in ["created", "seen", "now"] {
+        time::placed(&mut judged, member);
+    }
+    judged.to_string()
+}
+
 fn answer(case: &str, input: &Value) -> Value {
     let mut secrets = Vec::new();
     let answer = match case.split('/').next().unwrap() {
@@ -47,7 +57,7 @@ fn answer(case: &str, input: &Value) -> Value {
             };
             key(&request.to_string(), &secrets.iter().collect::<Vec<_>>())
         }
-        "standing" => standing(&input.to_string()).map(|written| {
+        "standing" => standing(&judged(input)).map(|written| {
             let mut answer: Value = serde_json::from_str(&written).unwrap();
             // Past what a double holds apart, the README writes it tagged.
             if let Some(left) = answer["left"].as_u64().filter(|left| *left >= 1 << 53) {

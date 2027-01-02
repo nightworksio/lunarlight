@@ -10,8 +10,8 @@
 //! check     { "origins", "method", "site", "origin", "form"? } → { "sent" }
 //! ```
 //!
-//! Times are whole seconds since the Unix epoch, and `idle`, `absolute`
-//! and `left` are seconds. A header the check reads is `null` where the
+//! `created`, `seen` and `now` are each an [`Instant`], read to its whole
+//! second, and `idle`, `absolute` and `left` are seconds. A header the check reads is `null` where the
 //! request carries none, its text where it carries one, and a list of its
 //! values where it may carry more. `form` is the session's form token,
 //! `expected`, and the one the request carried back, `presented` or
@@ -34,6 +34,7 @@ use serde_json::json;
 use crate::failure::{Failure, Kinded, read, written};
 use crate::given::never_null;
 use crate::handed::Handed;
+use crate::instant::Instant;
 use crate::object::read_object;
 use crate::secret::{Answer, Secret, whole};
 
@@ -58,9 +59,9 @@ struct Keyed {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Judged {
-    created: i64,
-    seen: i64,
-    now: i64,
+    created: Instant,
+    seen: Instant,
+    now: Instant,
     #[serde(default, deserialize_with = "never_null")]
     idle: Option<u64>,
     #[serde(default, deserialize_with = "never_null")]
@@ -165,8 +166,9 @@ pub fn standing(request: &str) -> Result<String, Failure> {
     if let Some(absolute) = judged.absolute {
         limits = limits.absolute(Duration::from_secs(absolute));
     }
-    let standing = limits.standing(judged.created, judged.seen, judged.now);
-    let left = limits.left(judged.created, judged.now);
+    let [created, seen, now] = [judged.created, judged.seen, judged.now].map(Instant::whole_second);
+    let standing = limits.standing(created, seen, now);
+    let left = limits.left(created, now);
     Ok(written(
         &json!({ "standing": standing.name(), "left": left.as_secs() }),
     ))
