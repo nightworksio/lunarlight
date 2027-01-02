@@ -23,7 +23,7 @@ from enum import StrEnum
 from typing import Any, Final, NamedTuple, final
 
 import lunarlight_native
-from lunarlight_native import Failed, Refusal, Refusing, _native, instant_read, instant_written, shown
+from lunarlight_native import Failed, Refusal, Refusing, _native, instant_read, instant_written, moment_of, shown
 
 __all__ = [
     "VERSION",
@@ -192,7 +192,7 @@ class Zone:
         """
         with _refusing:
             placed = self._zone.instant(json.dumps({"wall": wall, "gap": str(gap)}))
-        return None if placed is None else instant_read(json.loads(placed))
+        return None if placed is None else moment_of(placed)
 
 
 def cron(text: str) -> Cron:
