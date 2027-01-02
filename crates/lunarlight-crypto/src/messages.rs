@@ -142,11 +142,11 @@ pub(crate) fn failure_unsealed(key: &dyn Says) -> Message<'_> {
 }
 
 /// To seal a value is to encrypt it so that a change is seen.
-pub(crate) fn failure_too_long(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("the value is longer than the {limit} bytes it may have to be sealed");
+pub(crate) fn failure_too_long(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = format!("the value is longer than the {most} bytes it may have to be sealed");
     Message::new("crypto.failure.too_long", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// A body is encrypted in pieces of one size, its records. The key id is a name of the key sent with it.

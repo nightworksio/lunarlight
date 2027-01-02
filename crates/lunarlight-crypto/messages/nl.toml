@@ -88,7 +88,7 @@ message = "wat onder {$key} is verzegeld, kan niet worden geopend: het is onder 
 state = "reviewed"
 source = "7b44988274320f96"
 [failure.too_long]
-message = "de waarde is langer dan de {$limit :integer useGrouping=never} bytes die ze mag hebben om te worden verzegeld"
+message = "de waarde is langer dan de {$most :integer useGrouping=never} bytes die ze mag hebben om te worden verzegeld"
 state = "reviewed"
 source = "f696351159fce498"
 [failure.uncodable]

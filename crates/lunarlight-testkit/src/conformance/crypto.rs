@@ -558,7 +558,7 @@ async fn a_message_past_the_most_a_push_holds_is_too_long<C: PushSealer + KeyAgr
 ) -> Result<(), Failure> {
     let (key, to) = browser(crypto).await?;
     let too_long = CryptoError::TooLong {
-        limit: MOST_PUSH_BYTES,
+        most: MOST_PUSH_BYTES,
     };
     let longest = vec![b'x'; MOST_PUSH_BYTES];
     refused(

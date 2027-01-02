@@ -112,8 +112,8 @@ arguments.key = { kind = "message", shown = "public" }
 
 [failure.too_long]
 note = "To seal a value is to encrypt it so that a change is seen."
-message = "the value is longer than the {$limit :integer useGrouping=never} bytes it may have to be sealed"
-arguments.limit = { kind = "whole", shown = "public" }
+message = "the value is longer than the {$most :integer useGrouping=never} bytes it may have to be sealed"
+arguments.most = { kind = "whole", shown = "public" }
 
 [failure.uncodable]
 note = "A body is encrypted in pieces of one size, its records. The key id is a name of the key sent with it."

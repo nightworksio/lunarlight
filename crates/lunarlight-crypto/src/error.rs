@@ -173,7 +173,7 @@ pub enum CryptoError {
     /// message and its padding past what a push service takes.
     TooLong {
         /// The most bytes it may have.
-        limit: usize,
+        most: usize,
     },
     /// The coding asked for cannot be written: records of fewer than
     /// [`FEWEST_RECORD_BYTES`](crate::FEWEST_RECORD_BYTES), which leave no
@@ -246,7 +246,7 @@ impl CryptoError {
             Self::Unsealed { name } => {
                 messages::failure_unsealed(&key(name.as_deref())).into_owned()
             }
-            Self::TooLong { limit } => messages::failure_too_long(*limit),
+            Self::TooLong { most } => messages::failure_too_long(*most),
             Self::Uncodable => messages::failure_uncodable(crate::FEWEST_RECORD_BYTES),
         }
     }
