@@ -88,7 +88,7 @@ async fn outdone_after(held: &Held, seconds: u32) {
         .sleep(SECOND.saturating_mul(seconds))
         .await;
     held.live.begin(held.clock.now());
-    pending().await
+    pending::<()>().await;
 }
 
 #[test]
