@@ -13,19 +13,19 @@ test.each([
         messages.kindTooManyLines(1),
         'the file has more than 1 line',
         'toml.kind.too_many_lines',
-        { limit: 1 },
+        { most: 1 },
     ],
     [
         messages.kindTooManyLines(2),
         'the file has more than 2 lines',
         'toml.kind.too_many_lines',
-        { limit: 2 },
+        { most: 2 },
     ],
     [
         messages.kindTooDeep(80),
         'lists and tables are nested deeper than 80',
         'toml.kind.too_deep',
-        { limit: 80 },
+        { most: 80 },
     ],
     [messages.kindNoPath(), 'the path names no value', 'toml.kind.no_path', {}],
     [

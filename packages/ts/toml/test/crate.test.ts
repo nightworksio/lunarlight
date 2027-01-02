@@ -315,9 +315,14 @@ describe('a file past its bounds', () => {
         expect(Toml.read('a = 1\n', new Limits().bytes(6)).text).toBe('a = 1\n');
         expect(Toml.read('a = 1\n', new Limits().bytes(7)).text).toBe('a = 1\n');
         const error = thrown(() => Toml.read('a = 1\n', new Limits().bytes(5)));
-        expect([error.reason, error.kind, error.at, error.line, error.column, error.limit]).toEqual(
-            ['too_large', 'too_large', 5, 1, 6, 5],
-        );
+        expect([error.reason, error.kind, error.at, error.line, error.column, error.most]).toEqual([
+            'too_large',
+            'too_large',
+            5,
+            1,
+            6,
+            5,
+        ]);
         expect(error.message).toBe('line 1, column 6: the file is longer than 5 bytes');
         expect([error.path, error.fix]).toEqual([undefined, undefined]);
         expect(thrown(() => Toml.read('ab', new Limits().bytes(1))).message).toBe(
@@ -335,9 +340,14 @@ describe('a file past its bounds', () => {
         expect(Toml.read('a = 1\nb = 2\n', new Limits().lines(2)).text).toBe('a = 1\nb = 2\n');
         expect(Toml.read('a = 1\nb = 2', new Limits().lines(2)).text).toBe('a = 1\nb = 2');
         const error = thrown(() => Toml.read('a = 1\nb = 2\n', new Limits().lines(1)));
-        expect([error.reason, error.kind, error.at, error.line, error.column, error.limit]).toEqual(
-            ['too_many_lines', 'too_many_lines', 6, 2, 1, 1],
-        );
+        expect([error.reason, error.kind, error.at, error.line, error.column, error.most]).toEqual([
+            'too_many_lines',
+            'too_many_lines',
+            6,
+            2,
+            1,
+            1,
+        ]);
         expect(error.message).toBe('line 2, column 1: the file has more than 1 line');
         // A last line with no line end is a line, and a line end alone is one too.
         expect(thrown(() => Toml.read('a = 1\nb = 2', new Limits().lines(1))).at).toBe(6);
@@ -348,7 +358,7 @@ describe('a file past its bounds', () => {
     test('holds no line where it holds no character', () => {
         expect(Toml.read('', new Limits().lines(0).bytes(0)).text).toBe('');
         const error = thrown(() => Toml.read('é\n', new Limits().lines(0)));
-        expect([error.kind, error.at, error.line, error.column, error.limit]).toEqual([
+        expect([error.kind, error.at, error.line, error.column, error.most]).toEqual([
             'too_many_lines',
             0,
             1,
@@ -363,7 +373,7 @@ describe('a file past its bounds', () => {
     test('is held to the bounds of anything that says them', () => {
         const bounds = { mostBytes: () => 5, mostLines: () => 9 };
         const error = thrown(() => Toml.read('a = 1\n', bounds));
-        expect([error.kind, error.limit]).toEqual(['too_large', 5]);
+        expect([error.kind, error.most]).toEqual(['too_large', 5]);
         const file = Toml.read('a = 1', bounds);
         const grown = thrown(() => {
             file.set(['a'], Value.integer(10n));
@@ -390,7 +400,7 @@ describe('a refusal', () => {
             'line 2, column 1: the path steps into a value of another kind',
         );
         expect(missing.path).toEqual(['KEYNAME', 'b']);
-        expect([missing.fix, missing.limit]).toEqual([undefined, undefined]);
+        expect([missing.fix, missing.most]).toEqual([undefined, undefined]);
         expect(missing.withPath().english).toBe(
             'line 2, column 1, setting KEYNAME.b: the path steps into a value of another kind',
         );
@@ -459,7 +469,7 @@ describe('a refusal', () => {
 
     test('with no place and no setting says what is wrong and nothing more', () => {
         const error = new TomlError('no_path');
-        expect([error.at, error.line, error.column, error.limit, error.path]).toEqual([
+        expect([error.at, error.line, error.column, error.most, error.path]).toEqual([
             undefined,
             undefined,
             undefined,

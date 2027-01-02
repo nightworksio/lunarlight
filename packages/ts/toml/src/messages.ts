@@ -6,20 +6,20 @@
 import * as said from '@nightworksio/lunarlight-said';
 
 /** TOML is a way to write settings as text, a setting on each line. */
-export function kindTooManyLines(limit: number | bigint): said.Message {
+export function kindTooManyLines(most: number | bigint): said.Message {
     const given = [
-        said.publicly('limit', said.whole(limit)),
+        said.publicly('most', said.whole(most)),
     ];
-    if (String(limit) === '1') {
-        return new said.Message('toml.kind.too_many_lines', `the file has more than ${limit} line`, given);
+    if (String(most) === '1') {
+        return new said.Message('toml.kind.too_many_lines', `the file has more than ${most} line`, given);
     }
-    return new said.Message('toml.kind.too_many_lines', `the file has more than ${limit} lines`, given);
+    return new said.Message('toml.kind.too_many_lines', `the file has more than ${most} lines`, given);
 }
 
 /** A list holds values in order, and a table is a group of settings under one name. */
-export function kindTooDeep(limit: number | bigint): said.Message {
-    return new said.Message('toml.kind.too_deep', `lists and tables are nested deeper than ${limit}`, [
-        said.publicly('limit', said.whole(limit)),
+export function kindTooDeep(most: number | bigint): said.Message {
+    return new said.Message('toml.kind.too_deep', `lists and tables are nested deeper than ${most}`, [
+        said.publicly('most', said.whole(most)),
     ]);
 }
 
