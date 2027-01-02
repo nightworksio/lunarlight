@@ -66,7 +66,7 @@ fn a_wrong_answer_is_asked_again_as_often_as_a_question_is_tried() {
     assert_eq!(written, "Go? [y/n]: \n".repeat(3));
     let (answer, written) = asked("a\nb\nc\ny\n", |prompt| prompt.confirm("Go?", None));
     assert_eq!(refused(answer), "wrong");
-    assert_eq!(written, "Go? [y/n]: \n".repeat(TRIES));
+    assert_eq!(written, "Go? [y/n]: \n".repeat(MOST_TRIES));
 }
 
 #[test]
@@ -138,7 +138,7 @@ fn an_answer_the_caller_refuses_is_asked_again_after_its_reason() {
     });
     assert_eq!(refused(answer), "wrong");
     assert!(written.ends_with("Port: \n\"c\" is no port\n"), "{written}");
-    assert_eq!(written.matches("Port: ").count(), TRIES);
+    assert_eq!(written.matches("Port: ").count(), MOST_TRIES);
 }
 
 #[test]

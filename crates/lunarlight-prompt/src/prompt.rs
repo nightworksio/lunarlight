@@ -16,12 +16,12 @@ use crate::error::PromptError;
 pub const MOST_ANSWER: usize = 4096;
 
 /// How often a question is asked before it is refused as answered wrongly.
-pub const TRIES: usize = 3;
+pub const MOST_TRIES: usize = 3;
 
 /// The most bytes one read of an answer takes: [`MOST_ANSWER`], and the two
 /// of a line's end, `\r\n`. Held as both of the types it is used as.
-const READ: usize = 4098;
-const READ_BYTES: u64 = 4098;
+const MOST_READ: usize = 4098;
+const MOST_READ_BYTES: u64 = 4098;
 
 /// Questions asked on an output and answered by lines of an input.
 ///
@@ -126,7 +126,7 @@ impl<I: BufRead, O: Write> Prompt<I, O> {
     ///
     /// # Errors
     ///
-    /// [`PromptError::Wrong`] where `check` refused [`TRIES`] answers, each
+    /// [`PromptError::Wrong`] where `check` refused [`MOST_TRIES`] answers, each
     /// with its reason written, and the refusals of every answer.
     pub fn ask_checked<T, R: fmt::Display>(
         &mut self,
@@ -151,7 +151,7 @@ impl<I: BufRead, O: Write> Prompt<I, O> {
     ///
     /// # Errors
     ///
-    /// [`PromptError::Wrong`] where none of these is typed [`TRIES`] times
+    /// [`PromptError::Wrong`] where none of these is typed [`MOST_TRIES`] times
     /// over, and the refusals of every answer.
     pub fn confirm(&mut self, question: &str, default: Option<bool>) -> Result<bool, PromptError> {
         let marks = match default {
@@ -178,7 +178,7 @@ impl<I: BufRead, O: Write> Prompt<I, O> {
     ///
     /// [`PromptError::NoChoices`] where `choices` is empty,
     /// [`PromptError::NoDefault`] where `default` is none of their places,
-    /// [`PromptError::Wrong`] where none is chosen [`TRIES`] times over, and
+    /// [`PromptError::Wrong`] where none is chosen [`MOST_TRIES`] times over, and
     /// the refusals of every answer.
     pub fn choose(
         &mut self,
@@ -240,14 +240,14 @@ impl<I: BufRead, O: Write> Prompt<I, O> {
     }
 
     /// The answer to what `asked` writes that `read` takes, asked again
-    /// until it is one, [`TRIES`] times at most. What `read` refuses one for,
+    /// until it is one, [`MOST_TRIES`] times at most. What `read` refuses one for,
     /// where it says, is written on a line of its own.
     fn until<T>(
         &mut self,
         asked: &str,
         mut read: impl FnMut(&str) -> Result<T, Option<String>>,
     ) -> Result<T, PromptError> {
-        for _ in 0..TRIES {
+        for _ in 0..MOST_TRIES {
             let answer = self.answer(asked)?;
             match read(&answer) {
                 Ok(taken) => return Ok(taken),
@@ -284,9 +284,9 @@ impl<I: BufRead, O: Write> Prompt<I, O> {
     /// they are dropped. A line too long is read to its end and dropped, so
     /// the next question is not answered by its rest.
     fn line(&mut self) -> Result<Zeroizing<String>, PromptError> {
-        let mut bytes = Zeroizing::new(Vec::with_capacity(READ));
+        let mut bytes = Zeroizing::new(Vec::with_capacity(MOST_READ));
         let read = (&mut self.input)
-            .take(READ_BYTES)
+            .take(MOST_READ_BYTES)
             .read_until(b'\n', &mut bytes)?;
         if read == 0 {
             return Err(PromptError::Closed);
@@ -296,7 +296,7 @@ impl<I: BufRead, O: Write> Prompt<I, O> {
             if bytes.last() == Some(&b'\r') {
                 bytes.pop();
             }
-        } else if read == READ {
+        } else if read == MOST_READ {
             self.drain()?;
             return Err(PromptError::TooLong);
         }
