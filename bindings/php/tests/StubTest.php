@@ -87,6 +87,8 @@ final class StubTest extends TestCase
 
         $of = require $declaration;
         self::assertInstanceOf(Closure::class, $of);
+        // Every class that differs is told at once, as a run that stopped at the first hides the rest.
+        [$wider, $stubs, $registers] = [[], [], []];
         foreach ($declared as $class => $stubbed) {
             self::assertIsArray($stubbed);
             [$stub, $declaration] = $stubbed;
@@ -97,11 +99,18 @@ final class StubTest extends TestCase
             $extension = $of(new ReflectionClass($class));
             self::assertIsArray($declaration);
             self::assertIsArray($extension);
-            $wider = self::wider($class, $declaration['types'] ?? null, $extension['types'] ?? null);
-            self::assertSame([], $wider, "{$class} says a type the extension does not take or answer");
+            array_push($wider, ...self::wider(
+                $class,
+                $declaration['types'] ?? null,
+                $extension['types'] ?? null,
+            ));
             unset($declaration['types'], $extension['types']);
-            self::assertSame($declaration, $extension, $class);
+            if ($declaration !== $extension) {
+                [$stubs[$class], $registers[$class]] = [$declaration, $extension];
+            }
         }
+        self::assertSame([], $wider, 'these say a type the extension does not take or answer');
+        self::assertSame($stubs, $registers);
     }
 
     /**

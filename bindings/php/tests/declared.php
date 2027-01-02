@@ -83,7 +83,8 @@ return static function (ReflectionClass $class): array {
     return [
         'extends' => $class->getParentClass() === false ? null : $class->getParentClass()->name,
         'implements' => $interfaces,
-        'final' => $class->isFinal(),
+        // PHP lets nobody extend an enum, and says it is final of one written in PHP alone.
+        'final' => $class->isFinal() || $class->isEnum(),
         'constants' => $constants,
         'backed' => $cases === null ? null : (string) (new ReflectionEnum($enum))->getBackingType(),
         'cases' => $cases,
