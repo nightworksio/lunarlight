@@ -77,16 +77,16 @@ jobs:
             echo "${language}=${base}" >> "$GITHUB_OUTPUT"
           done
 
-  # The Go module's (go.sh mutants, gremlins): each package with a line of
-  # the change in one of four shards by its place in the sorted list, each
-  # mutant tested by its package's tests and those of the packages that
-  # import it, over the engine built as ci.yml's go job builds it. A mutant
-  # they do not notice or do not reach fails its shard, as one whose tests
-  # run out of time again alone does. A shard with no package of the change
-  # passes at once. A package's mutants are one shard's and a stopped shard
-  # keeps nothing, and `secret` is a package every other imports, whose
-  # mutants the whole module's tests run for, so a shard may take as long as
-  # a hosted runner gives.
+  # The Go module's (go.sh mutants, gremlins): each file of the change in one
+  # of twelve shards by its place in the sorted list, each mutant tested by
+  # its package's tests and those of the packages that import it, over the
+  # engine built as ci.yml's go job builds it. A mutant they do not notice or
+  # do not reach fails its shard, as one whose tests run out of time again
+  # alone does. A shard with no file of the change passes at once. Every
+  # package imports `internal/native` and most `secret`, each some twelve
+  # files whose mutants run the whole module's tests, so twelve shards take
+  # about one of each. A stopped shard keeps nothing, so one may take as long
+  # as a hosted runner gives.
   go:
     needs: bases
     name: go ${{ matrix.shard }}
@@ -95,7 +95,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -114,7 +114,7 @@ jobs:
       - env:
           BASE: ${{ needs.bases.outputs.go }}
           SHARD: ${{ matrix.shard }}
-          SHARDS: 4
+          SHARDS: ${{ strategy.job-total }}
         run: .github/scripts/go.sh mutants
 
   # The JVM packages' (jvm.sh mutants, PIT): each file of the change in one

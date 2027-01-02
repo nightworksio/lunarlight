@@ -382,7 +382,7 @@ jobs:
           SHARDS: ${{ needs.plan.outputs.python-total }}
         run: .github/scripts/python.sh mutants
 
-  # Every mutant of the Go module (go.sh mutants, gremlins), its packages
+  # Every mutant of the Go module (go.sh mutants, gremlins), its files
   # dealt over 14 shards, two a night (whole.py), each mutant tested by its
   # package's tests and those of the packages that import it.
   go-whole:

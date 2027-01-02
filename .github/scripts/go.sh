@@ -22,16 +22,16 @@
 #               own code must have run, internal/vectors left out, as it is
 #               the tests' reader of the vectors and no part of the module
 #               published (`module`).
-#   mutants     every mutant of the packages of SHARD of SHARDS (0 of 1
+#   mutants     every mutant of the files of SHARD of SHARDS (0 of 1
 #               where they are unset), by gremlins at the version
-#               .github/tools.json pins: each package whose place in the
+#               .github/tools.json pins: each file whose place in the
 #               sorted list is SHARD modulo SHARDS, and where BASE names a
-#               commit, only those with a file changed since it, and only
-#               the lines it changed. Each mutant is tested by its package's
+#               commit, only those changed since it, and only the lines it
+#               changed. Each mutant is tested by its package's
 #               tests and those of every package that imports it. One they
 #               do not notice fails, as one they do not reach does, one
 #               whose tests run out of time again when run alone, and one
-#               they judge only now and then. A shard with no package to
+#               they judge only now and then. A shard with no file to
 #               mutate says so and passes.
 #   module <dir> writes the module as it is published into <dir>: the
 #               packages without their tests, the engine, the licences and
@@ -121,20 +121,23 @@ crossed() {
   fi
 }
 
-# The directories of the module's packages this shard mutates, relative to
-# it, internal/vectors and testdata aside: every one, or those with a file
-# of their own, tests aside, that BASE's change added or changed.
+# The files of the module that are mutated, tests, internal/vectors and
+# testdata aside, sorted, from the paths of `git` <argument>... .
+sources() {
+  (cd "$module" && git "$@" -- '*.go' ':!:*_test.go' ':!:internal/vectors' ':!:testdata' | LC_ALL=C sort -u)
+}
+
+# Those of them this shard mutates: of every one, or of those BASE's change
+# added or changed, each whose place in the list is SHARD modulo SHARDS. So
+# each is one shard's, and those of a package, neighbours in the list, are
+# dealt over as many: every package imports internal/native, so each of its
+# mutants runs the whole module's tests.
 mutable() {
-  local shard="${SHARD:-0}" shards="${SHARDS:-1}" packages
-  packages="$(cd "$module" && git ls-files -- '*.go' ':!:*_test.go' ':!:internal/vectors' ':!:testdata' | xargs -n 1 dirname | LC_ALL=C sort -u)"
+  local listed=(ls-files)
   if [[ -n "${BASE:-}" ]]; then
-    local changed
-    changed="$(cd "$module" && git diff --name-only --relative --diff-filter=d "$BASE" HEAD -- '*.go' ':!:*_test.go' ':!:testdata' \
-      | xargs -n 1 dirname | LC_ALL=C sort -u)"
-    packages="$(LC_ALL=C comm -12 <(echo "$packages") <(echo "$changed"))"
+    listed=(diff --name-only --relative --diff-filter=d "$BASE" HEAD)
   fi
-  [[ -n "$packages" ]] || return 0
-  awk -v shard="$shard" -v shards="$shards" '(NR - 1) % shards == shard' <<<"$packages"
+  sources "${listed[@]}" | awk -v shard="${SHARD:-0}" -v shards="${SHARDS:-1}" '(NR - 1) % shards == shard'
 }
 
 # What a step does, which the first failure in it ends.
@@ -204,18 +207,23 @@ done_by() {
         echo "go: gremlins ${pinned} mutates the module, and the command on the PATH is ${found:-missing}; install-tool.sh gremlins installs it" >&2
         exit 1
       fi
-      local paths=()
-      while IFS= read -r package; do
-        paths+=("./${package}")
-      done < <(mutable)
-      if [[ "${#paths[@]}" -eq 0 ]]; then
-        echo "go: shard ${SHARD:-0} of ${SHARDS:-1} has no package to mutate${BASE:+ changed since ${BASE}}"
+      local own others excluded=(--exclude-files '^(internal/vectors|testdata)/')
+      own="$(mutable)"
+      if [[ -z "$own" ]]; then
+        echo "go: shard ${SHARD:-0} of ${SHARDS:-1} has no file to mutate${BASE:+ changed since ${BASE}}"
         return
       fi
-      echo "go: shard ${SHARD:-0} of ${SHARDS:-1} mutates ${paths[*]}"
+      echo "go: shard ${SHARD:-0} of ${SHARDS:-1} mutates ${own//$'\n'/ }"
+      # gremlins takes directories, each with all below it, and the module's
+      # root is a package, so a shard's files are told by leaving out every
+      # other: it holds each expression to a file's path from the module.
+      others="$(LC_ALL=C comm -23 <(sources ls-files) <(echo "$own") | sed 's/[.]/\\./g' | paste -sd'|' -)"
+      if [[ -n "$others" ]]; then
+        excluded+=(--exclude-files "^(${others})\$")
+      fi
       (cd "$module" && gremlins unleash --cross-package --threshold-efficacy 100 --threshold-mcover 100 \
         --fail-on timed-out,errored,flaky --retry-timed-out --confirm-kills 1 \
-        --exclude-files '^(internal/vectors|testdata)/' ${BASE:+--diff "$BASE"} "${paths[@]}")
+        "${excluded[@]}" ${BASE:+--diff "$BASE"} .)
       ;;
     cross)
       held

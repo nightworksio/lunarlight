@@ -52,7 +52,7 @@ NATIVE_SHARDS = 7
 # made in place and its package's tests run with it, some seconds each:
 # a day and more in all, so four shards a night, each within three hours.
 PYTHON_SHARDS = 28
-# The Go module, some fourteen thousand lines in about twenty packages,
+# The Go module, some sixteen thousand lines in about ninety files,
 # each mutant built and tested with its package and those that import it.
 GO_SHARDS = 14
 # The JVM packages, some two hundred files, PIT finding first which tests
