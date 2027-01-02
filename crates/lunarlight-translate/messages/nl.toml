@@ -1,248 +1,244 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.bad_url]
-message = "de API is niet alleen de URL van een host via HTTPS, of via HTTP naar een toegestane host"
-state = "draft"
+message = "de API is geen kale URL van een host via HTTPS, of via HTTP naar een toegestane host"
+state = "reviewed"
 source = "36ca4d8343e89d99"
 
 [kind.bad_project]
 message = "het project of de locatie is er geen die Google noemt"
-state = "draft"
+state = "reviewed"
 source = "03df9bec129a3f95"
 
 [kind.bad_region]
 message = "de regio is er geen die Azure noemt"
-state = "draft"
+state = "reviewed"
 source = "5743ffd973f1dad1"
 
 [kind.bad_glossary]
 message = "de woordenlijst is er geen die de dienst aanneemt"
-state = "draft"
+state = "reviewed"
 source = "c69f1b8fc758adfa"
 
 [kind.bad_language]
 message = "de tag noemt geen taal"
-state = "draft"
+state = "reviewed"
 source = "d9dc8ffbaf385a3e"
 
 [kind.no_texts]
 message = "er is geen tekst om te vertalen"
-state = "draft"
+state = "reviewed"
 source = "3ab0e50a3554bb72"
 
 [kind.unsupported]
 message = "de dienst neemt niets aan van het gevraagde soort"
-state = "draft"
+state = "reviewed"
 source = "63a01488ad4914a0"
 
 [kind.too_many]
 message = "er zijn meer teksten dan de dienst in één keer aanneemt"
-state = "draft"
+state = "reviewed"
 source = "ab53cdf436a8d388"
 
 [kind.too_large]
 message = "de teksten zijn langer dan de dienst in één keer aanneemt"
-state = "draft"
+state = "reviewed"
 source = "4497f3a94b8899ba"
 
 [kind.unauthorized]
 message = "de dienst weigerde de sleutel"
-state = "draft"
+state = "reviewed"
 source = "c1aa09d737081dae"
 
 [kind.rate_limited]
 message = "het maximale aantal verzoeken aan de service is bereikt"
-state = "draft"
+state = "reviewed"
 source = "2a7a7f5bcb80da79"
 
 [kind.quota]
 message = "het account heeft uitgegeven wat het mag"
-state = "draft"
+state = "reviewed"
 source = "febf9232ba1efe93"
 
 [kind.overloaded]
 message = "de dienst kan nu niet antwoorden"
-state = "draft"
+state = "reviewed"
 source = "b286f2f90115faca"
 
 [kind.unsupported_language]
 message = "de dienst vertaalt niet tussen deze talen"
-state = "draft"
+state = "reviewed"
 source = "9aefa0609c961a14"
 
 [kind.not_found]
 message = "wat het verzoek noemt is er niet"
-state = "draft"
+state = "reviewed"
 source = "f4f1563d69fc1989"
 
 [kind.rejected]
 message = "de dienst weigerde het verzoek zoals het is geschreven"
-state = "draft"
+state = "reviewed"
 source = "969c0dd3068e2419"
 
 [kind.server_error]
 message = "de dienst faalde aan zijn kant"
-state = "draft"
+state = "reviewed"
 source = "daf30399fbecdf2c"
 
 [kind.too_long]
 message = "het antwoord van de dienst is langer dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "004e857b4c956d6d"
 
 [kind.too_deep]
 message = "het antwoord van de dienst is dieper genest dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "3c3aca4d782756f0"
 
 [kind.malformed]
 message = "het antwoord van de dienst is niet de JSON die zijn API schrijft"
-state = "draft"
+state = "reviewed"
 source = "ba613b426b8bfc89"
 
 [kind.unanswered]
 message = "er kwam geen antwoord"
-state = "draft"
+state = "reviewed"
 source = "6c689b71c6a35296"
 
 [part.text]
 message = "{$what}, tekst {$index :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "9b21f91511af9d6f"
 
 [part.wait]
 message = "{$what}; wacht {$seconds :integer useGrouping=never}s"
-state = "draft"
+state = "reviewed"
 source = "b6372bea01e4306f"
 
 [lost.dropped]
 message = "de dienst liet een deel weg dat behouden blijft"
-state = "draft"
+state = "reviewed"
 source = "3d14ab45fb07256f"
 
 [lost.repeated]
 message = "de dienst schreef een deel dat behouden blijft meer dan eens"
-state = "draft"
+state = "reviewed"
 source = "544bcff78cd6f776"
 
 [lost.markup]
 message = "de dienst schreef opmaak die niet was verstuurd"
-state = "draft"
+state = "reviewed"
 source = "1a2839672d0f4aab"
 
 [explained.written.what]
 message = "De dienst, of de gevraagde taal, is niet geschreven zoals de dienst het leest."
-state = "draft"
+state = "reviewed"
 source = "c79010a54802f8d2"
 
 [explained.written.todo]
 message = "Noem de API bij zijn HTTPS-URL, het project en de locatie van Google en de regio van Azure zoals elk ze noemt, en elke taal bij een tag die er een noemt."
-state = "draft"
+state = "reviewed"
 source = "88e5a22f30078940"
 
 [explained.glossary.what]
 message = "De woordenlijst is er geen die de dienst aanneemt."
-state = "draft"
+state = "reviewed"
 source = "27f4e60a59cfcc7d"
 
 [explained.glossary.todo]
 message = "Noem een woordenlijst bij zijn id, en geef een nieuwe een naam, ten minste één woordenboek van elk paar talen eenmaal, en termen zonder stuurtekens of spaties aan hun uiteinden."
-state = "draft"
+state = "reviewed"
 source = "9023ccbd65d525d0"
 
 [explained.no_texts.what]
 message = "Er is geen tekst om te vertalen."
-state = "draft"
+state = "reviewed"
 source = "c8bdb78a2c69a4c5"
 
 [explained.no_texts.todo]
 message = "Geef ten minste één tekst."
-state = "draft"
+state = "reviewed"
 source = "20f24880b70bb374"
 
 [explained.unsupported.what]
 message = "De dienst neemt niets aan van het gevraagde soort."
-state = "draft"
+state = "reviewed"
 source = "e905fe7bacf6ee9c"
 
 [explained.unsupported.todo]
 message = "Laat het weg voor deze dienst, zoals een beleefdheidsvorm die hij niet kan aanhouden of een woordenlijst die hij niet leest, of vraag een dienst die het aanneemt."
-state = "draft"
+state = "reviewed"
 source = "7ea026ff2fbcf09c"
 
 [explained.too_much.what]
 message = "De teksten zijn meer, of langer, dan de dienst in één verzoek aanneemt."
-state = "draft"
+state = "reviewed"
 source = "1b4d1fb7e0c34018"
 
 [explained.too_much.todo]
 message = "Verdeel ze in batches zoals de grenzen van de dienst toestaan, en een tekst die op zichzelf te lang is in delen."
-state = "draft"
+state = "reviewed"
 source = "eaea0d9414fdffdb"
 
 [explained.unauthorized.what]
 message = "De dienst weigerde de sleutel."
-state = "draft"
+state = "reviewed"
 source = "6420deabc062dfd9"
 
 [explained.unauthorized.todo]
 message = "Geef een sleutel of een token die de dienst heeft uitgegeven, met toegang tot vertalen."
-state = "draft"
+state = "reviewed"
 source = "015ec741e5eb91cb"
 
 [explained.quota.what]
 message = "Het account heeft uitgegeven wat het mag."
-state = "draft"
+state = "reviewed"
 source = "e232fa821e11f1de"
 
 [explained.quota.todo]
 message = "Verhoog de limiet van het account, voeg tegoed toe of zet de facturering aan; wachten helpt niet."
-state = "draft"
+state = "reviewed"
 source = "00058443e5dfb843"
 
 [explained.language.what]
 message = "De dienst vertaalt niet tussen deze talen."
-state = "draft"
+state = "reviewed"
 source = "34a08a78abb2e402"
 
 [explained.language.todo]
 message = "Vraag een andere dienst, of vertaal via een taal waar beide naar en van worden vertaald."
-state = "draft"
+state = "reviewed"
 source = "1e80663477764688"
 
 [explained.not_found.what]
 message = "Wat het verzoek noemt is er niet."
-state = "draft"
+state = "reviewed"
 source = "38f2f0157a70dcfd"
 
 [explained.not_found.todo]
 message = "Noem een woordenlijst die de dienst heeft."
-state = "draft"
+state = "reviewed"
 source = "c3a5896ec448651e"
 
 [explained.rejected.what]
 message = "De dienst weigerde het verzoek zoals het is geschreven."
-state = "draft"
+state = "reviewed"
 source = "c27de432912a492f"
 
 [explained.rejected.todo]
 message = "Lees wat de dienst zei en wijzig het verzoek."
-state = "draft"
+state = "reviewed"
 source = "5ff0215e68b4a8fe"
 
 [explained.lost.what]
 message = "De vertaling van de dienst bevat de delen niet die behouden blijven zoals ze zijn verstuurd."
-state = "draft"
+state = "reviewed"
 source = "a523d7ce37962edf"
 
 [explained.lost.means]
 message = "De vertaling van deze tekst is niet gebruikt; de andere van het verzoek wel."
-state = "draft"
+state = "reviewed"
 source = "3cab9627de25ebc0"
 
 [explained.lost.todo]
 message = "Vraag het opnieuw, of stuur de tekst met minder behouden delen, en meld de dienst als hij hetzelfde antwoordt."
-state = "draft"
+state = "reviewed"
 source = "b51c85b7f35ef856"
